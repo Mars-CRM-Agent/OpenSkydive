@@ -5,6 +5,8 @@
 //   OPENSKYDIVE_URL=http://127.0.0.1:18795 node bench/cost/run.js --providers a,b,c
 //        [--scenarios calculator,reminder] [--reps 2] [--label before] [--out <file.jsonl>] [--resume]
 //
+// A provider written name@base, name@skip, name@merge or name@both is one side of the speed-switch
+// comparison (once.js --side); the sides interleave and rotate each rep like providers.
 // --resume skips every cell already in the out file with the same label (harness errors run again).
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -26,7 +28,7 @@ const done = new Set();
 if (args.includes("--resume") && existsSync(out)) {
   for (const l of readFileSync(out, "utf8").split("\n").filter(Boolean)) {
     const r = JSON.parse(l);
-    if (r.label === label && !r.error) done.add(`${r.provider}|${r.scenario}|${r.rep}`);
+    if (r.label === label && !r.error) done.add(`${r.provider}${r.side ? `@${r.side}` : ""}|${r.scenario}|${r.rep}`);
   }
 }
 
@@ -35,7 +37,8 @@ for (let rep = 1; rep <= reps; rep++) {
   const order = [...providers.slice(k), ...providers.slice(0, k)];
   for (const scenario of scenarios) for (const provider of order) {
     if (done.has(`${provider}|${scenario}|${rep}`)) continue;
-    const r = spawnSync(process.execPath, [once, scenario, provider, "--label", label, "--rep", String(rep), "--out", out], { stdio: "inherit", env: process.env });
+    const [name, side] = provider.split("@");
+    const r = spawnSync(process.execPath, [once, scenario, name, "--label", label, "--rep", String(rep), "--out", out, ...(side ? ["--side", side] : [])], { stdio: "inherit", env: process.env });
     if (r.status === 2) process.exit(2);
   }
 }

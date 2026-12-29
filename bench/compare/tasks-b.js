@@ -4,8 +4,8 @@
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { axIndex } from "./backends.js";
-import { SCRATCH, axFind, isRunning, openBackground, quitIfStarted, run, sleep, until } from "./apps.js";
-import { applescript, asq, axDump } from "./osa.js";
+import { SCRATCH, axFind, isRunning, markStarted, openBackground, quitIfStarted, run, sleep, until } from "./apps.js";
+import { applescript, asq, axDump, axVerticalBar } from "./osa.js";
 import { closeFinderWindow, finderWindow, longFolder } from "./tasks-a.js";
 
 const SETTINGS = "com.apple.systempreferences";
@@ -17,7 +17,21 @@ const FINDER = "com.apple.finder";
 
 const previewImage = async () => (await axFind(PREVIEW, (e) => e.role === "AXImage" && e.size?.[0] > 10))?.size ?? null;
 const stickies = async () => (await axDump(FREEFORM, 600)).filter((e) => e.role === "AXLayoutItem" && e.desc === "sticky note");
-const verticalBar = async () => (await axDump(FINDER, 6000)).filter((e) => e.w === 0 && e.role === "AXScrollBar" && e.orient === "AXVerticalOrientation").at(-1);
+const verticalBar = () => axVerticalBar(FINDER);
+
+// The scroll position once it has stopped changing: Finder restores a folder's saved position after
+// the window appears, so a first read can be empty or about to jump.
+async function settledBar() {
+  let last = NaN;
+  const hit = await until(async () => {
+    const b = await verticalBar();
+    const same = b === last;
+    last = b;
+    return same ? { b } : null;
+  }, 8000, 500);
+  if (!hit) throw new Error("the list view's scroll bar never settled on a value");
+  return hit.b;
+}
 
 // Global screen point -> pixel of the last frame the executor captured of app.
 async function toPixels(x, app, point) {
@@ -41,9 +55,15 @@ export const TASKS_B = [
     what: "AX text of the About pane holds the macOS version (sw_vers) and chip (sysctl)",
     async setup() {
       const was = await isRunning(SETTINGS);
-      await run("open", ["-g", "x-apple.systempreferences:com.apple.SystemProfiler.AboutExtension"]);
-      await until(async () => (await axFind(SETTINGS, (e) => e.role === "AXWindow" && e.title === "About", 50)), 15000, 300);
-      return { was, version: await run("sw_vers", ["-productVersion"]), chip: await run("sysctl", ["-n", "machdep.cpu.brand_string"]) };
+      markStarted(SETTINGS, was);
+      try {
+        await run("open", ["-g", "x-apple.systempreferences:com.apple.SystemProfiler.AboutExtension"]);
+        await until(async () => (await axFind(SETTINGS, (e) => e.role === "AXWindow" && e.title === "About", 50)), 15000, 300);
+        return { was, version: await run("sw_vers", ["-productVersion"]), chip: await run("sysctl", ["-n", "machdep.cpu.brand_string"]) };
+      } catch (e) {
+        await quitIfStarted(SETTINGS, was);
+        throw e;
+      }
     },
     run: (x) => x.ax(SETTINGS),
     async check(s, text) {
@@ -61,7 +81,12 @@ export const TASKS_B = [
       const png = join(SCRATCH, "bench.png");
       if (!existsSync(png)) await run("sips", ["-s", "format", "png", "/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/GenericApplicationIcon.icns", "--out", png]);
       await openBackground(PREVIEW, [png]);
-      return { was, before: await until(previewImage, 5000) };
+      try {
+        return { was, before: await until(previewImage, 5000) };
+      } catch (e) {
+        await quitIfStarted(PREVIEW, was);
+        throw e;
+      }
     },
     async run(x) {
       const i = axIndex(await x.ax(PREVIEW), /^button Description: zoom in\b/);
@@ -74,8 +99,8 @@ export const TASKS_B = [
       return { ok: !!after, detail: `image ${s.before} -> ${after ?? await previewImage()}` };
     },
     async cleanup(x, s) {
-      await applescript(`tell application id ${asq(PREVIEW)} to close (every window whose name is "bench.png")`);
-      await quitIfStarted(PREVIEW, s.was);
+      try { await applescript(`tell application id ${asq(PREVIEW)} to close (every window whose name is "bench.png")`); }
+      finally { await quitIfStarted(PREVIEW, s.was); }
     },
   },
   {
@@ -100,9 +125,12 @@ export const TASKS_B = [
       return { ok: !!got, detail: got ? `"${s.company}" ${heading(got) ? "heading shown" : "row selected"}` : `"${s.company}" not selected (row value: ${row?.value?.slice(0, 40)})` };
     },
     async cleanup(x, s) {
-      const i = axIndex(await x.ax(STOCKS), /^text .*Business News/);
-      if (i !== null) await x.click(STOCKS, i);
-      await quitIfStarted(STOCKS, s.was);
+      try {
+        const i = axIndex(await x.ax(STOCKS), /^text .*Business News/);
+        if (i !== null) await x.click(STOCKS, i);
+      } finally {
+        await quitIfStarted(STOCKS, s.was);
+      }
     },
   },
   {
@@ -179,9 +207,13 @@ export const TASKS_B = [
       return { ok: !!got, detail: `sticky ${s.from} -> ${got ?? (await stickies()).map((e) => e.pos).join(" ")}` };
     },
     async cleanup(x, s) {
-      if (!s.moved) return;
-      const back = [s.centre[0] + 150, s.centre[1] + 80];
-      await x.drag(FREEFORM, await toPixels(x, FREEFORM, back), await toPixels(x, FREEFORM, s.centre));
+      try {
+        if (!s.moved) return;
+        const back = [s.centre[0] + 150, s.centre[1] + 80];
+        await x.drag(FREEFORM, await toPixels(x, FREEFORM, back), await toPixels(x, FREEFORM, s.centre));
+      } finally {
+        await quitIfStarted(FREEFORM, s.was);
+      }
     },
   },
   {
@@ -191,9 +223,13 @@ export const TASKS_B = [
     what: "scroll the list view of a 150-file folder 3 pages (down from the top half, up from the bottom half: Finder restores a folder's position); the scroll bar value moves that way",
     async setup() {
       const id = await finderWindow(longFolder());
-      const before = await until(verticalBar, 5000);
-      const v = Number(before?.value ?? NaN);
-      return { id, before: v, direction: v > 0.5 ? "up" : "down" };
+      try {
+        const v = await settledBar();
+        return { id, before: v, direction: v > 0.5 ? "up" : "down" };
+      } catch (e) {
+        await closeFinderWindow(id).catch(() => {});
+        throw e;
+      }
     },
     async run(x, s) {
       const i = axIndex(await x.ax(FINDER), /^outline Description: list view\b/);
@@ -201,8 +237,8 @@ export const TASKS_B = [
       await x.scroll(FINDER, i, s.direction, 3);
     },
     async check(s) {
-      const v = await until(async () => { const b = Number((await verticalBar())?.value); return (s.direction === "down" ? b > s.before + 0.05 : b < s.before - 0.05) ? b : null; }, 3000);
-      return { ok: v !== null, detail: `scroll ${s.direction}: bar ${s.before} -> ${v ?? (await verticalBar())?.value}` };
+      const hit = await until(async () => { const b = await verticalBar(); return (s.direction === "down" ? b > s.before + 0.05 : b < s.before - 0.05) ? { b } : null; }, 3000);
+      return { ok: Boolean(hit), detail: `scroll ${s.direction}: bar ${s.before} -> ${hit ? hit.b : await verticalBar()}` };
     },
     cleanup: (x, s) => closeFinderWindow(s.id),
   },

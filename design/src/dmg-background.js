@@ -3,6 +3,7 @@
 // which sits inside a dashed drop ring; the brand's rounded pointer rides the arrow to say "drag". Original art.
 // Usage: node design/src/dmg-background.js (needs playwright-core and Google Chrome, as render.js does).
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DMG } from './dmg-layout.js';
@@ -11,7 +12,7 @@ import { splitRingPointer } from './ring.js';
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'dmg');
 const PW = process.env.PLAYWRIGHT_CORE
   || '/Volumes/MarsWork/Workspaces/Mars_agent/Mars_CRM/web/node_modules/playwright-core/index.js';
-const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = process.env.CHROME_PATH || join(homedir(), '.local/bin/mars-headless-chrome');
 const r2 = (n) => Math.round(n * 100) / 100;
 
 /** The arrow: a shallow arc over the gap between the icons, and a round chevron head along its end tangent. */

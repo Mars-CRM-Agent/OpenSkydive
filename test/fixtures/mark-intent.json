@@ -1,0 +1,454 @@
+{
+  "about": "Marking on request (src/point/invoke.js, MarkIntent.swift, MarkIntent.cs): every sentence and every session here is checked on all three.",
+  "intent": [
+    {
+      "text": "标注一下",
+      "intent": "invoke",
+      "bare": true
+    },
+    {
+      "text": "我来标注",
+      "intent": "invoke",
+      "bare": true
+    },
+    {
+      "text": "標註一下",
+      "intent": "invoke",
+      "bare": true
+    },
+    {
+      "text": "我來標註",
+      "intent": "invoke",
+      "bare": true
+    },
+    {
+      "text": "截图标注",
+      "intent": "invoke",
+      "bare": true
+    },
+    {
+      "text": "截圖標註",
+      "intent": "invoke",
+      "bare": true
+    },
+    {
+      "text": "请帮我标注一下吧。",
+      "intent": "invoke",
+      "bare": true
+    },
+    {
+      "text": "开始标注",
+      "intent": "invoke",
+      "bare": true
+    },
+    {
+      "text": "Let me mark.",
+      "intent": "invoke",
+      "bare": true
+    },
+    {
+      "text": "start annotating",
+      "intent": "invoke",
+      "bare": true
+    },
+    {
+      "text": "圈一下这里",
+      "intent": "invoke",
+      "bare": false
+    },
+    {
+      "text": "圈一下這裡",
+      "intent": "invoke",
+      "bare": false
+    },
+    {
+      "text": "标注一下这个按钮",
+      "intent": "invoke",
+      "bare": false
+    },
+    {
+      "text": "截图标注这里，然后发给测试 bot",
+      "intent": "invoke",
+      "bare": false
+    },
+    {
+      "text": "mark this",
+      "intent": "invoke",
+      "bare": false
+    },
+    {
+      "text": "circle here please",
+      "intent": "invoke",
+      "bare": false
+    },
+    {
+      "text": "别标了，我来标注",
+      "intent": "invoke",
+      "bare": true
+    },
+    {
+      "text": "关闭标注",
+      "intent": "exit",
+      "bare": true
+    },
+    {
+      "text": "别标了",
+      "intent": "exit",
+      "bare": true
+    },
+    {
+      "text": "關閉標註",
+      "intent": "exit",
+      "bare": true
+    },
+    {
+      "text": "別標了",
+      "intent": "exit",
+      "bare": true
+    },
+    {
+      "text": "关闭所有标注",
+      "intent": "exit",
+      "bare": true
+    },
+    {
+      "text": "好的，不要再标了",
+      "intent": "exit",
+      "bare": true
+    },
+    {
+      "text": "Stop marking.",
+      "intent": "exit",
+      "bare": true
+    },
+    {
+      "text": "标注一下，算了别标了",
+      "intent": "exit",
+      "bare": false
+    },
+    {
+      "text": "关闭标注这个",
+      "intent": "exit",
+      "bare": false
+    },
+    {
+      "text": "关闭所有标注，关闭点击标注功能",
+      "intent": "exit",
+      "bare": false
+    },
+    {
+      "text": "标注功能有问题",
+      "intent": null,
+      "bare": false
+    },
+    {
+      "text": "这个标注不对",
+      "intent": null,
+      "bare": false
+    },
+    {
+      "text": "标注的颜色太红了",
+      "intent": null,
+      "bare": false
+    },
+    {
+      "text": "关闭点击标注",
+      "intent": null,
+      "bare": false
+    },
+    {
+      "text": "打开点击标注",
+      "intent": null,
+      "bare": false
+    },
+    {
+      "text": "鼠标一下子没反应了",
+      "intent": null,
+      "bare": false
+    },
+    {
+      "text": "目标一下子就达成了",
+      "intent": null,
+      "bare": false
+    },
+    {
+      "text": "把这个发给测试 bot",
+      "intent": null,
+      "bare": false
+    },
+    {
+      "text": "这里有个按钮，这个是什么",
+      "intent": null,
+      "bare": false
+    },
+    {
+      "text": "the marking feature is broken",
+      "intent": null,
+      "bare": false
+    },
+    {
+      "text": "there is a mark on it",
+      "intent": null,
+      "bare": false
+    }
+  ],
+  "sessions": [
+    {
+      "name": "not asked: pointing words and clicks mark nothing",
+      "clicks": false,
+      "words": false,
+      "steps": [
+        {
+          "heard": "这个"
+        },
+        {
+          "heard": "这个和这里"
+        },
+        {
+          "click": 3
+        },
+        {
+          "end": "这个和这里"
+        },
+        {
+          "click": 2
+        }
+      ],
+      "shots": 0,
+      "delivered": [
+        true
+      ],
+      "armed": false
+    },
+    {
+      "name": "a bare request waits for the next take, which is marked, sent, and ends marking",
+      "clicks": false,
+      "words": false,
+      "steps": [
+        {
+          "heard": "我来标注"
+        },
+        {
+          "end": "我来标注"
+        },
+        {
+          "click": 2
+        },
+        {
+          "heard": "这里"
+        },
+        {
+          "heard": "这里和这里有问题"
+        },
+        {
+          "end": "这里和这里有问题"
+        },
+        {
+          "click": 5
+        }
+      ],
+      "shots": 4,
+      "delivered": [
+        false,
+        true
+      ],
+      "armed": false
+    },
+    {
+      "name": "a request with a pointing word marks at once and ends with its take",
+      "clicks": false,
+      "words": false,
+      "steps": [
+        {
+          "heard": "圈一下"
+        },
+        {
+          "heard": "圈一下这里"
+        },
+        {
+          "click": 1
+        },
+        {
+          "end": "圈一下这里"
+        },
+        {
+          "click": 5
+        }
+      ],
+      "shots": 2,
+      "delivered": [
+        true
+      ],
+      "armed": false
+    },
+    {
+      "name": "a stop ends marking at once and is not sent",
+      "clicks": false,
+      "words": false,
+      "steps": [
+        {
+          "heard": "标注一下"
+        },
+        {
+          "end": "标注一下"
+        },
+        {
+          "click": 1
+        },
+        {
+          "heard": "别标了"
+        },
+        {
+          "click": 3
+        },
+        {
+          "end": "别标了"
+        },
+        {
+          "click": 2
+        }
+      ],
+      "shots": 1,
+      "delivered": [
+        false,
+        false
+      ],
+      "armed": false,
+      "cleared": true
+    },
+    {
+      "name": "a sentence that only mentions marking asks nothing",
+      "clicks": false,
+      "words": false,
+      "steps": [
+        {
+          "heard": "标注功能有问题，这里"
+        },
+        {
+          "click": 2
+        },
+        {
+          "end": "标注功能有问题，这里"
+        }
+      ],
+      "shots": 0,
+      "delivered": [
+        true
+      ],
+      "armed": false
+    },
+    {
+      "name": "voice mode ending ends marking",
+      "clicks": false,
+      "words": false,
+      "steps": [
+        {
+          "heard": "标注一下"
+        },
+        {
+          "end": "标注一下"
+        },
+        {
+          "stop": 1
+        },
+        {
+          "click": 2
+        }
+      ],
+      "shots": 0,
+      "delivered": [
+        false
+      ],
+      "armed": false
+    },
+    {
+      "name": "a click before a bare request ends keeps marking; its shots go with the next request",
+      "clicks": false,
+      "words": false,
+      "steps": [
+        {
+          "heard": "我来标注"
+        },
+        {
+          "click": 2
+        },
+        {
+          "end": "我来标注"
+        },
+        {
+          "click": 2
+        },
+        {
+          "heard": "这里有问题"
+        },
+        {
+          "end": "这里有问题"
+        },
+        {
+          "click": 1
+        }
+      ],
+      "shots": 5,
+      "delivered": [
+        false,
+        true
+      ],
+      "armed": false
+    },
+    {
+      "name": "switches off: 标注一下 still marks clicks and pointing words",
+      "clicks": false,
+      "words": false,
+      "steps": [
+        {
+          "heard": "标注一下"
+        },
+        {
+          "end": "标注一下"
+        },
+        {
+          "click": 2
+        },
+        {
+          "heard": "这里"
+        },
+        {
+          "end": "这里不对"
+        },
+        {
+          "click": 3
+        }
+      ],
+      "shots": 3,
+      "delivered": [
+        false,
+        true
+      ],
+      "armed": false
+    },
+    {
+      "name": "switches the user turned on mark without asking",
+      "clicks": true,
+      "words": true,
+      "steps": [
+        {
+          "heard": "这个"
+        },
+        {
+          "click": 2
+        },
+        {
+          "end": "这个是什么"
+        },
+        {
+          "click": 1
+        }
+      ],
+      "shots": 4,
+      "delivered": [
+        true
+      ],
+      "armed": false
+    }
+  ]
+}

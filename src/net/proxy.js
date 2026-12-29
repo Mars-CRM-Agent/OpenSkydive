@@ -71,16 +71,59 @@ export async function resolveProxy({ env = process.env, platform = process.platf
   return { url: null, source: "none", pac: sys.pac };
 }
 
-// Apply it to fetch and http(s).request for this process; answers one line for the service log.
+// The route this process runs on now: the proxy URL and no_proxy it was given, and the function that undoes it
+// (Node's setGlobalProxyFromEnv answers one). A route is only ever replaced through `restore`: setting an empty
+// route over an earlier one leaves the earlier one in force.
+let current = { url: null, noProxy: null, restore: null };
+
+// Apply it to fetch and http(s).request for this process; answers one line for the service log. Run again, it
+// follows the route as it is now: a proxy turned off since the last run is undone, a new one replaces the old.
 export async function applyProxy(opts = {}) {
   const set = opts.setGlobal ?? http.setGlobalProxyFromEnv;
   let r;
-  try { r = await resolveProxy(opts); } catch (e) { return `proxy: not read (${e.message}); direct`; }
+  try { r = await resolveProxy(opts); } catch (e) { return `proxy: not read (${e.message}); ${current.url ? `still ${redactUrl(current.url)}` : "direct"}`; }
   const pac = r.pac ? ` (a proxy auto-config script is set; scripts are not followed)` : "";
+  if (r.url && typeof set !== "function") return `proxy: ${redactUrl(r.url)} from ${r.source} not used: this Node has no setGlobalProxyFromEnv; direct`;
+  if (r.url !== current.url || (r.url && r.no_proxy !== current.noProxy)) {
+    if (current.url && !current.restore) return `proxy: ${r.url ? redactUrl(r.url) : "none"} from ${r.source}, but this Node cannot undo ${redactUrl(current.url)}: restart OpenSkydive`;
+    current.restore?.();
+    current = { url: null, noProxy: null, restore: null };
+    if (r.url) {
+      const restore = set({ https_proxy: r.url, http_proxy: r.url, no_proxy: r.no_proxy });
+      current = { url: r.url, noProxy: r.no_proxy, restore: typeof restore === "function" ? restore : null };
+    }
+  }
   if (!r.url) return `proxy: ${r.source === "off" ? "off by OPENSKYDIVE_PROXY" : "none"}; direct${pac}`;
-  if (typeof set !== "function") return `proxy: ${redactUrl(r.url)} from ${r.source} not used: this Node has no setGlobalProxyFromEnv; direct`;
-  set({ https_proxy: r.url, http_proxy: r.url, no_proxy: r.no_proxy });
   return `proxy: ${redactUrl(r.url)} from ${r.source}${pac}`;
+}
+
+// The route read once at start goes stale when the user turns a VPN or proxy off or on while the service runs: the
+// browser follows the change, the service does not, and every call it makes fails, a refused connection to the
+// proxy it no longer has (ECONNREFUSED) or a timeout. A call that did not reach its server reads the route again
+// (account api.js `reroute`), so the next try takes the browser's route. When the setting still names the proxy that
+// just failed, the next try goes direct (goDirect); a direct call that fails in turn reads the setting again and takes
+// the proxy back, so the tries alternate between the two routes. Callers at the same moment share one read.
+// Answers {changed, line}.
+let rereading = null;
+export function rerouteProxy(opts = {}) {
+  rereading ??= (async () => {
+    const before = current.url;
+    let line = await applyProxy(opts);
+    if (before && current.url === before && current.restore) line = goDirect(before);
+    return { changed: current.url !== before, line };
+  })().finally(() => { rereading = null; });
+  return rereading;
+}
+
+// A system proxy the browser gets through while the service's calls through it never reach the server (incident
+// 20261228-1752: a Windows v0.1.65 service whose install and sign-in calls all failed after it took the system proxy,
+// while its one call made before the proxy was applied, and the browser on the same address, went through): a
+// TLS-inspecting proxy whose certificate only the system store trusts, or a proxy auto-config that sends the browser
+// direct. Undoes the proxy for this process.
+function goDirect(url) {
+  current.restore();
+  current = { url: null, noProxy: null, restore: null };
+  return `proxy: ${redactUrl(url)} is still set but a call through it did not reach the server; direct`;
 }
 
 // Never log a proxy password.

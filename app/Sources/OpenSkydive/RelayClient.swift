@@ -18,6 +18,8 @@ struct RelayProvider: Decodable, Identifiable, Equatable {
     let key: String
     /// "vision" and/or "planner" when it serves them now.
     let in_use: [String]
+    /// The maker whose mark the card shows (src/model-brand.js); nil keeps the initials tile.
+    var brand: String? = nil
 
     var host: String { base_url.flatMap { URL(string: $0)?.host } ?? base_url ?? "" }
 }
@@ -38,6 +40,7 @@ struct RelayTest: Decodable, Equatable {
     let reply: String?
     let error: String?
     let hint: String?
+    var reason: String? = nil
     let models: [String]?
     let model_listed: Bool?
     /// The format that answered (with format auto, the one detected) and "bearer" when the key went as a bearer token.

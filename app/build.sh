@@ -72,6 +72,7 @@ xcrun metal -std=metal3.1 -mmacosx-version-min=14.0 -O3 \
 cp -R "$APP_DIR"/Resources/*.lproj "$OUT/Contents/Resources/"
 # Model makers' marks for the voice model cards (NOTICE.md: trademarks of their owners).
 cp -R "$APP_DIR/Resources/Brands" "$OUT/Contents/Resources/"
+cp -R "$APP_DIR/Resources/Payment" "$OUT/Contents/Resources/"
 node "$APP_DIR/l10n.js" "$LOC_KEYS" || print -u2 "note: the l10n check found a broken table (see above)"
 #    What's New: the update feed and its screenshots (app/WhatsNew, shots from app/whats-new-shots.js).
 [[ -f "$APP_DIR/WhatsNew/whats-new.json" ]] && rsync -a --delete "$APP_DIR/WhatsNew/" "$OUT/Contents/Resources/WhatsNew/"
@@ -111,16 +112,18 @@ else
 fi
 
 # 4. Service and runtime.
-#    The service is the committed HEAD (bin, src, skills, package.json), so uncommitted work in a shared
-#    checkout never ships; --worktree-service takes the working tree instead.
+#    The service is the committed HEAD (bin, src, skills, package.json, and docs/product, which product_docs
+#    reads), so uncommitted work in a shared checkout never ships; --worktree-service takes the working tree instead.
 SERVICE_SRC="$ROOT"
 if (( ! WORKTREE_SERVICE )); then
   SERVICE_SRC="$APP_DIR/build/service-head"
   rm -rf "$SERVICE_SRC"; mkdir -p "$SERVICE_SRC"
-  git -C "$ROOT" archive HEAD bin src skills package.json | tar -x -C "$SERVICE_SRC"
+  git -C "$ROOT" archive HEAD bin src skills docs/product package.json | tar -x -C "$SERVICE_SRC"
 fi
 rsync -a --delete --exclude test --exclude bench "$SERVICE_SRC/bin" "$SERVICE_SRC/src" "$SERVICE_SRC/skills" "$SERVICE_SRC/package.json" \
   "$ROOT/node_modules" "$OUT/Contents/Resources/service/"
+mkdir -p "$OUT/Contents/Resources/service/docs"
+rsync -a --delete "$SERVICE_SRC/docs/product" "$OUT/Contents/Resources/service/docs/"
 if (( EMBED_NODE )); then
   NODE_BIN=${NODE:-$(command -v node)}
   mkdir -p "$OUT/Contents/Resources/runtime"

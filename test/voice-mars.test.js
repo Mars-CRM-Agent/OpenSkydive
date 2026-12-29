@@ -7,6 +7,7 @@ import { acceptWebSocket, connectWebSocket } from "../src/voice/ws.js";
 import { SegmentMapper, pcm16, marsVoiceWords, forgetRefusal } from "../src/voice/mars.js";
 import { connect } from "node:net";
 import { voiceUpgrade } from "../src/voice/routes.js";
+import { phrasesWithNames } from "../src/voice/names.js";
 
 const PATH = "/api/openskydive/v1/transcriptions/stream";
 
@@ -52,14 +53,18 @@ const account = (base, token, voice = { path: PATH }) => ({ token, api: { base }
 /** 100 ms of audio: speech-like (a 180 Hz tone) or a quiet room. */
 const chunk = (loud) => Buffer.from(Float32Array.from({ length: 1600 }, (_, i) => loud ? 0.25 * Math.sin(2 * Math.PI * 180 * i / 16000) : 0).buffer);
 
-/** One take: 0.5 s of silence, 0.5 s of speech, "Done", and every message back until the socket closes. */
+/**
+ * One take: 0.5 s of silence, 0.5 s of speech, "Done", and every message back until the socket closes. "Done" goes
+ * out once the first partial text is back, or the take was refused: after "Done" the relay sends only settled text
+ * (mars-relay.js), so a "Done" on a timer could overtake the partial on a busy host.
+ */
 async function take(url) {
   const ws = await connectWebSocket(url);
   const got = [];
   const closed = new Promise((r) => ws.on("close", r));
-  ws.on("message", (m) => got.push(JSON.parse(m)));
+  const partial = new Promise((r) => ws.on("message", (m) => { got.push(JSON.parse(m)); if (got.at(-1).is_final === false) r(); }));
   for (let i = 0; i < 10; i++) ws.sendBinary(chunk(i >= 5));
-  await new Promise((r) => setTimeout(r, 100));
+  await Promise.race([partial, closed]);
   ws.send("Done");
   await closed;
   return got;
@@ -70,7 +75,7 @@ test("a take reaches Mars Voice with the token, locale and vocabulary; settled t
   const svc = await service(account(mars.base, "osd_good"));
   try {
     const got = await take(`${svc.url}?model=mars&locale=zh-CN&phrases=OpenSkydive,Device%20Hub`);
-    assert.deepEqual(mars.seen.queries, [{ locale: "zh-CN", phrases: "OpenSkydive,Device Hub" }]);
+    assert.deepEqual(mars.seen.queries, [{ locale: "zh-CN", phrases: phrasesWithNames("OpenSkydive,Device Hub") }]); // the user's words first, then the built-in names (names.js)
     assert.equal(mars.seen.bytes, 32000, "the 0.5 s of speech with its pre-roll, as 16-bit PCM");
     assert.equal(mars.seen.stops, 1);
     const finals = got.filter((r) => r.is_final).map((r) => r.text);

@@ -54,9 +54,25 @@ Thanks for helping. Outside contributions are welcome: bug reports, benchmark re
 - By contributing you agree that your contribution is licensed under the [MIT License](LICENSE).
 - Continuous integration from a first-time contributor's fork runs after a maintainer approves it.
 
+## Contributors wall
+
+A merged pull request, or a reported problem that we confirm and fix, puts your GitHub avatar on the README's
+contributors wall. The list lives in `docs/contributors/contributors.json` (run `node scripts/contributors.js --fetch`
+after changing it). If you would rather not appear there, tell us in an issue and we will remove you.
+
 ## Review
 
 Every pull request is reviewed before it is merged. A small change to Markdown under `docs/` from a contributor who
 already has a merged pull request, signed off and free of conflicts, may be merged after an automated review. A
 maintainer reviews everything else line by line and runs its tests before merging. We may ask for changes, split
 a pull request, or decline one that does not fit the project; we will say why.
+
+### When a maintainer finishes your pull request
+
+If a pull request fits the project but still needs work (a rebase, tests, a fix, or a run on macOS and Windows), a
+maintainer may take it over and finish it in a new pull request instead of sending it back to you. Your commits keep
+you as their author; if they have to be rewritten or squashed, the result carries a `Co-authored-by:` line with the
+name and email from your commits. We never sign off on your behalf: if your commits lack `Signed-off-by:`, we will
+ask you to add it, or to confirm in the pull request that your change may be contributed under the project license
+and the DCO. We reply in your pull request when we take it over, when it is merged and when it ships in a release.
+If you would rather finish it yourself, say so in the pull request.

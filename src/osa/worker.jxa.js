@@ -58,6 +58,14 @@ function runJxa(src, argv) {
   return typeof v === "string" ? v : typeof v === "object" ? JSON.stringify(v) : String(v);
 }
 
+// This process never runs its run loop on its own, so AppKit state that arrives as notifications
+// (NSWorkspace runningApplications, frontmostApplication) would keep the values of its first read:
+// an app started later is missing and the front app never changes (issue #215). One pass of the run
+// loop before each script brings it up to date.
+function fresh() {
+  $.NSRunLoop.currentRunLoop.runModeBeforeDate($.NSDefaultRunLoopMode, $.NSDate.date);
+}
+
 function reply(obj) {
   const data = $(JSON.stringify(obj) + "\n").dataUsingEncoding($.NSUTF8StringEncoding);
   $.NSFileHandle.fileHandleWithStandardOutput.writeData(data);
@@ -80,6 +88,7 @@ function run() {
       let req;
       try { req = JSON.parse(line); } catch (e) { reply({ id: null, ok: false, err: `bad request: ${e.message}` }); continue; }
       try {
+        fresh();
         const out = req.lang === "as" ? runAppleScript(req.src) : runJxa(req.src, (req.argv || []).map(String));
         reply({ id: req.id, ok: true, out });
       } catch (e) {

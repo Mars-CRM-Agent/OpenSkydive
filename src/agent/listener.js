@@ -9,6 +9,7 @@
 import { agentSettings } from "./settings.js";
 import { assertCanRun } from "./permgate.js";
 import { liveProvider, openLive, tidy, NO_LIVE_KEY } from "../voice/live.js";
+import { exitCommand } from "./exitcmd.js";
 
 const HAN = /\p{Script=Han}/u;
 
@@ -79,6 +80,9 @@ export class Listener {
     setTimeout(() => { if (!this.closed) this.connect().catch(() => this.reopen()); }, 300 * this.failures);
   }
 
+  // Words from a call are spoken: such a task works in front (stage.js) and may look at the main screen (docs/screen-context.md).
+  spokenContext() { return { ...this.context, input: "voice" }; }
+
   // The task state in words, for the system instruction and for [context] notes.
   state() {
     const a = this.runs.active;
@@ -107,7 +111,13 @@ export class Listener {
   message(v) {
     this.heard = (this.heard ?? "") + (v.serverContent?.inputTranscription?.text ?? "");
     const calls = v.toolCall?.functionCalls ?? [];
-    if (calls.length) { this.said = tidy(this.heard); this.heard = ""; this.inflight = this.answer(calls).catch(() => {}); }
+    if (calls.length) {
+      this.said = tidy(this.heard);
+      this.heard = "";
+      // "退出" / "stop" (exitcmd.js) is answered by the word list, whatever tool the model picked for it.
+      const exit = exitCommand(this.said);
+      this.inflight = (exit ? this.exit(calls, exit) : this.answer(calls)).catch(() => {});
+    }
     this.onLive(v);
   }
 
@@ -118,9 +128,19 @@ export class Listener {
     this.onAnswer();
   }
 
+  // The user ended the voice session: the task in progress stops, the app collapses the bar (or quits, "app").
+  async exit(calls, kind) {
+    const a = this.runs.active;
+    if (a && !a.result) this.runs.stop(a.id);
+    this.send({ type: "dispatch", action: "exit", exit: kind, text: this.said });
+    this.session?.toolResponse(calls.map((c) => ({ id: c.id, name: c.name, response: { result: "The user ended the voice session." } })));
+    this.onAnswer();
+  }
+
   // Runs one tool call against the run manager; returns what the model is told.
   async dispatch(name, args) {
     const runs = this.runs;
+    if (runs.rt?.consent?.pending) return "Nothing done: the user is answering a payment question."; // audio.js passes the words on
     try {
       const a = runs.active;
       const running = a && !a.result;
@@ -141,7 +161,7 @@ export class Listener {
       if (name === "steer_task" && running) {
         await assertCanRun(runs, a.provider);
         this.send({ type: "dispatch", action: "steer", text, run_id: a.id });
-        runs.steer(a.id, text, this.context);
+        runs.steer(a.id, text, this.spokenContext());
         return "Sent to the running task.";
       }
       if (name !== "start_task" && name !== "steer_task") return `error: unknown tool ${name}`;
@@ -149,7 +169,7 @@ export class Listener {
       await assertCanRun(runs, follow ? a.provider : undefined);
       // The app starts showing the run before the service names it, as for a typed task.
       this.send({ type: "dispatch", action: follow ? "continue" : "start", text });
-      const run = follow ? runs.steer(a.id, text, this.context) : runs.start(text, { context: this.context, thread: "continue" });
+      const run = follow ? runs.steer(a.id, text, this.spokenContext()) : runs.start(text, { context: this.spokenContext(), thread: "continue" });
       this.known.add(run.id);
       this.send({ type: "started", run_id: run.id });
       return follow ? "Continued the last task." : "Started.";

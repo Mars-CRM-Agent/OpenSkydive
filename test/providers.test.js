@@ -1,3 +1,4 @@
+import { once } from "node:events";
 // Relay providers (docs/relay-providers.md): config.json edits keep other keys, keys go to the 0600 key file and
 // never into config.json or results, the MCP actions test before switching, and a restricted token cannot write.
 import { test } from "node:test";
@@ -104,6 +105,7 @@ test("testProvider proves URL, key and model together and never echoes the key",
     const badKey = await testProvider({ name: "t", baseUrl: r.url, model: "gpt-4o", apiKey: "sk-wrong-key-0000000000" });
     assert.equal(badKey.status, 401);
     assert.match(badKey.hint, /key was refused/);
+    assert.equal(badKey.reason, "key");
     assert.ok(!badKey.error.includes("sk-wrong-key-0000000000"));
     const badModel = await testProvider({ name: "t", baseUrl: r.url, model: "gpt-5", apiKey: KEY });
     assert.equal(badModel.ok, false);
@@ -111,6 +113,14 @@ test("testProvider proves URL, key and model together and never echoes the key",
     assert.deepEqual(badModel.models, ["gpt-4o", "other"]);
     const down = await testProvider({ name: "t", baseUrl: "http://127.0.0.1:9/v1", model: "x" });
     assert.match(down.error, /unreachable/);
+    assert.equal(down.models, undefined);
+    const gone = createServer().listen(0, "127.0.0.1");
+    await once(gone, "listening");
+    const { port } = gone.address();
+    await new Promise((done) => gone.close(done));
+    assert.equal((await testProvider({ name: "t", baseUrl: `http://127.0.0.1:${port}/v1`, model: "x" })).reason, "local");
+    const wrongPath = await testProvider({ name: "t", baseUrl: `${r.url}/nope`, model: "gpt-4o", apiKey: KEY, format: "openai" });
+    assert.equal(wrongPath.reason, "endpoint");
   } finally { r.close(); }
 });
 
@@ -145,6 +155,42 @@ test("providers.set over MCP tests first, switches on success, and applies witho
     assert.equal(denied.structuredContent.error, "token_scope_denied");
     const listed = await providerOp(rt, "list");
     assert.equal(listed.providers.find((p) => p.name === "relay").key, "saved");
+  } finally {
+    if (prev === undefined) delete process.env.OPENSKYDIVE_KEYS_FILE; else process.env.OPENSKYDIVE_KEYS_FILE = prev;
+    r.close();
+    s.done();
+  }
+});
+
+test("providers.set(use) and providers.use turn off use_hosted when switching planner, not for vision-only", async () => {
+  const s = sandbox();
+  const r = await relay();
+  const prev = process.env.OPENSKYDIVE_KEYS_FILE;
+  process.env.OPENSKYDIVE_KEYS_FILE = s.env.OPENSKYDIVE_KEYS_FILE;
+  let useHosted = true;
+  const account = {
+    hostedProvider: () => (useHosted ? "openskydive-cloud" : null),
+    setUseHosted: (on) => { useHosted = !!on; return { use_hosted: useHosted }; },
+  };
+  const rt = { cfg: { file: s.file, providers: [{ name: "local-qwen4" }], provider: { name: "local-qwen4" } }, account, log: () => {} };
+  try {
+    const setRes = await providerOp(rt, "set", { name: "relay", base_url: r.url, api_key: KEY, model: "gpt-4o", use: true });
+    assert.equal(setRes.ok, true);
+    assert.equal(useHosted, false);
+    assert.equal(setRes.planner, "relay");
+    assert.equal(setRes.planner_note, undefined);
+    // Turning hosted back on, then switching vision only must keep use_hosted on.
+    useHosted = true;
+    const visRes = await providerOp(rt, "use", { name: "relay", for: "vision" });
+    assert.equal(visRes.ok, true);
+    assert.equal(useHosted, true);
+    assert.equal(visRes.planner, "openskydive-cloud");
+    // Switching both (the Relay card's Use button) turns use_hosted off again.
+    const bothRes = await providerOp(rt, "use", { name: "relay", for: "both" });
+    assert.equal(bothRes.ok, true);
+    assert.equal(useHosted, false);
+    assert.equal(bothRes.planner, "relay");
+    assert.equal(bothRes.planner_note, undefined);
   } finally {
     if (prev === undefined) delete process.env.OPENSKYDIVE_KEYS_FILE; else process.env.OPENSKYDIVE_KEYS_FILE = prev;
     r.close();

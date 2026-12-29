@@ -70,6 +70,10 @@
   <data name="General_BarSize" xml:space="preserve"><value>Command bar size</value></data>
   <data name="General_BarSizeDetail" xml:space="preserve"><value>Text and layout scale together (70% to 160%).</value></data>
   <data name="General_BarSizeHint" xml:space="preserve"><value>Text and size change together. In the bar: Ctrl+- smaller, Ctrl+= larger, Ctrl+0 default; or say "make the bar smaller".</value></data>
+  <data name="General_BarPosition" xml:space="preserve"><value>Command bar position</value></data>
+  <data name="General_BarReset" xml:space="preserve"><value>Reset to center</value></data>
+  <data name="General_BarLock" xml:space="preserve"><value>Lock position</value></data>
+  <data name="General_BarLockHint" xml:space="preserve"><value>On: dragging does not move the command bar. Or just say "lock your position", "move to the top left" or "reset to center".</value></data>
   <data name="General_MessageSeconds" xml:space="preserve"><value>Messages disappear after</value></data>
   <data name="General_MessageSecondsValue" xml:space="preserve"><value>{0} s</value></data>
   <data name="General_MessageSecondsHint" xml:space="preserve"><value>A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them. Missed one? Say “say that again”.</value></data>
@@ -88,7 +92,9 @@
   <data name="Shortcuts_Stop" xml:space="preserve"><value>Stop the current task</value></data>
   <data name="Shortcuts_VoiceKey" xml:space="preserve"><value>Voice input key</value></data>
   <data name="Shortcuts_VoiceKeyDetail" xml:space="preserve"><value>Tap to talk and tap again to send, or hold while speaking.</value></data>
-  <data name="Shortcuts_Hint" xml:space="preserve"><value>Click a shortcut, then press the new keys (Esc cancels). Tap Left Ctrl on its own, anywhere, to open the bar and start talking; tap again to send. Or hold Left Ctrl while you talk and let go to send. While a task runs, a tap stops it and opens the bar for a new instruction. Esc in the bar stops listening, then the task.</value></data>
+  <data name="Shortcuts_Hint" xml:space="preserve"><value>Click a shortcut, then press the new keys (Esc cancels). Tap Left Alt on its own, anywhere, to open the bar and start talking; tap again to send. Or hold Left Alt while you talk and let go to send. While a task runs, a tap stops it and opens the bar for a new instruction. Esc in the bar stops listening, then the task.</value></data>
+  <data name="Shortcuts_HintFmt" xml:space="preserve"><value>Click a shortcut, then press the new keys (Esc cancels). Tap {0} on its own, anywhere, to open the bar and start talking; tap again to send. Or hold {0} while you talk and let go to send. While a task runs, a tap stops it and opens the bar for a new instruction. Esc in the bar stops listening, then the task.</value></data>
+  <data name="Shortcuts_HintOff" xml:space="preserve"><value>Click a shortcut, then press the new keys (Esc cancels). The voice key is off; click the waveform in the bar to speak. Esc in the bar stops listening, then the task.</value></data>
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>Restore default shortcuts</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows Speech</value></data>
   <data name="Voice_SpeakReplies" xml:space="preserve"><value>Voice feedback</value></data>
@@ -293,9 +299,14 @@
   <data name="Shortcuts_Press" xml:space="preserve"><value>Press a shortcut…</value></data>
   <data name="Shortcuts_Taken" xml:space="preserve"><value>{0} is taken by another app. Pick another shortcut.</value></data>
   <data name="Key_LeftCtrl" xml:space="preserve"><value>Left Ctrl</value></data>
+  <data name="Key_RightCtrl" xml:space="preserve"><value>Right Ctrl</value></data>
   <data name="Key_LeftAlt" xml:space="preserve"><value>Left Alt</value></data>
   <data name="Key_RightAlt" xml:space="preserve"><value>Right Alt</value></data>
   <data name="Key_Off" xml:space="preserve"><value>Off</value></data>
+  <data name="VoiceKeyNotice_Title" xml:space="preserve"><value>Voice key is now Left Alt</value></data>
+  <data name="VoiceKeyNotice_Body" xml:space="preserve"><value>To avoid conflicts with everyday Ctrl shortcuts, the default voice key moved to Left Alt. You can switch back in Settings or say "change voice key back to Left Ctrl".</value></data>
+  <data name="VoiceKeyNotice_GotIt" xml:space="preserve"><value>Got it</value></data>
+  <data name="VoiceKeyNotice_KeepLeftCtrl" xml:space="preserve"><value>Use Left Ctrl</value></data>
   <data name="Demo_Groceries" xml:space="preserve"><value>Groceries</value></data>
   <data name="Demo_Notes" xml:space="preserve"><value>Notes</value></data>
   <data name="Demo_Bread" xml:space="preserve"><value>Bread</value></data>
@@ -400,6 +411,9 @@
   <data name="Voice_DoubaoKeyPlaceholder" xml:space="preserve"><value>API Key or Access Token</value></data>
   <data name="Voice_DoubaoSaved" xml:space="preserve"><value>Key saved in Windows Credential Manager. Speech uses Doubao streaming ASR 2.0 with dual-pass correction and semantic smoothing.</value></data>
   <data name="Voice_DoubaoHelp" xml:space="preserve"><value>From the Volcengine speech console: paste an API Key (leave App ID blank), or enter the legacy console's App ID and Access Token. Speech is sent to Volcengine.</value></data>
+  <data name="Voice_DoubaoSaveFailed" xml:space="preserve"><value>Couldn&apos;t save the key in Windows Credential Manager. Try Save again; if it still fails, restart OpenSkydive.</value></data>
+  <data name="Voice_DoubaoKeyRejected" xml:space="preserve"><value>Doubao didn't accept the key. New console: API Key only, App ID blank. Legacy console: App ID with its Access Token. Or switch to Mars Voice.</value></data>
+  <data name="Voice_DoubaoNotActivated" xml:space="preserve"><value>Doubao accepted the key, but its project hasn't activated Doubao streaming ASR 2.0 (hourly), or is out of quota or overdue. Or switch to Mars Voice.</value></data>
   <data name="Voice_AddModel" xml:space="preserve"><value>Add model…</value></data>
   <data name="Voice_AddFolder" xml:space="preserve"><value>Add folder…</value></data>
   <data name="Voice_Name" xml:space="preserve"><value>Name</value></data>
@@ -477,13 +491,33 @@
   <data name="Account_FreeTrial" xml:space="preserve"><value>Free trial</value></data>
   <data name="Account_FreeTrialEnds" xml:space="preserve"><value>Free trial, ends {0}</value></data>
   <data name="Account_Close" xml:space="preserve"><value>Close</value></data>
-  <data name="Account_PlansIntro" xml:space="preserve"><value>Each plan adds credits for the hosted models, plus log upload and long-term memory; higher plans include more credits. A plan runs 30 days and does not renew.</value></data>
-  <data name="Account_PerMonth" xml:space="preserve"><value>/ month</value></data>
   <data name="Account_CurrentPlan" xml:space="preserve"><value>Current plan</value></data>
   <data name="Account_Buy" xml:space="preserve"><value>Buy</value></data>
-  <data name="Account_ChoosePaymentMethod" xml:space="preserve"><value>Choose a payment method</value></data>
   <data name="Account_WeChatPay" xml:space="preserve"><value>WeChat Pay</value></data>
   <data name="Account_Alipay" xml:space="preserve"><value>Alipay</value></data>
+  <data name="Account_Per30Days" xml:space="preserve"><value>/ 30 days</value></data>
+  <data name="Account_NoRenew" xml:space="preserve"><value>30-day plan, no auto-renewal</value></data>
+  <data name="Account_Pay" xml:space="preserve"><value>Pay {0}</value></data>
+  <data name="Account_PayOpening" xml:space="preserve"><value>Opening the payment page…</value></data>
+  <data name="Account_PayAgain" xml:space="preserve"><value>Open the payment page again</value></data>
+  <data name="Account_OtherPlan" xml:space="preserve"><value>Choose another plan</value></data>
+  <data name="Account_PickAgain" xml:space="preserve"><value>Choose a plan again</value></data>
+  <data name="Account_Done" xml:space="preserve"><value>Done</value></data>
+  <data name="Account_OrderExpired" xml:space="preserve"><value>This order passed its payment deadline. Choose a plan again.</value></data>
+  <data name="Account_PayFailed" xml:space="preserve"><value>The payment page did not open. Please try again.</value></data>
+  <data name="Account_PlansFailed" xml:space="preserve"><value>The plans did not load. Close this page and open it again.</value></data>
+  <data name="Account_SwitchDrops" xml:space="preserve"><value>Switching plans starts a new 30 days today; the {1} days left on {0} are not kept.</value></data>
+  <data name="Account_SwitchDropsDay" xml:space="preserve"><value>Switching plans starts a new 30 days today; the 1 day left on {0} is not kept.</value></data>
+  <data name="Account_PayMethod" xml:space="preserve"><value>Payment method</value></data>
+  <data name="Account_Card" xml:space="preserve"><value>Card</value></data>
+  <data name="Account_CardDetail" xml:space="preserve"><value>Card and more, on Stripe</value></data>
+  <data name="Account_AlipayDetail" xml:space="preserve"><value>Pay securely with Alipay</value></data>
+  <data name="Account_WeChatPayDetail" xml:space="preserve"><value>Pay securely with WeChat Pay</value></data>
+  <data name="Account_PurposeStarter" xml:space="preserve"><value>Try hosted models on small tasks</value></data>
+  <data name="Account_PurposePro" xml:space="preserve"><value>Everyday use across apps</value></data>
+  <data name="Account_PurposeMax" xml:space="preserve"><value>Heavy, all-day automation</value></data>
+  <data name="Account_PlanVision" xml:space="preserve"><value>Hosted vision model, no key needed</value></data>
+  <data name="Account_PlanMemory" xml:space="preserve"><value>Log upload and long-term memory</value></data>
   <data name="Account_LogsIntro" xml:space="preserve"><value>These files go to OpenSkydive support so they can find what went wrong. Keys and tokens are removed first; screenshots and screen contents are never sent.</value></data>
   <data name="Account_LogsNote" xml:space="preserve"><value>What happened? (optional)</value></data>
   <data name="Account_Send" xml:space="preserve"><value>Send</value></data>
@@ -493,6 +527,7 @@
   <data name="Agent_NoModel" xml:space="preserve"><value>Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model.</value></data>
   <data name="Agent_NoPlan" xml:space="preserve"><value>Your account has no active plan, so the hosted model is off. Choose a plan under Settings › Account, or add a model under Settings › Model.</value></data>
   <data name="Agent_NoAgent" xml:space="preserve"><value>No agent is connected to the command bar. Connect Antigravity (openskydive antigravity), or switch to Auto or Built-in planner in the Agent menu.</value></data>
+  <data name="Agent_HostedOff" xml:space="preserve"><value>The hosted model is off and the local model is not running. Pick a Mars model in the Agent menu.</value></data>
   <data name="Model_ApiKey" xml:space="preserve"><value>API key</value></data>
   <data name="Model_ApiKeyPaste" xml:space="preserve"><value>Paste a key</value></data>
   <data name="Model_ApiKeySaved" xml:space="preserve"><value>Saved · paste to replace</value></data>
@@ -549,7 +584,7 @@
   <data name="Onb_BenefitModelTitle" xml:space="preserve"><value>Hosted model ready (Mars-2.0 Flare)</value></data>
   <data name="Onb_BenefitModelBody" xml:space="preserve"><value>Works out of the box across Windows apps without setting up Claude Code, Codex or API keys.</value></data>
   <data name="Onb_BenefitVoiceTitle" xml:space="preserve"><value>Mars Voice included</value></data>
-  <data name="Onb_BenefitVoiceBody" xml:space="preserve"><value>Real-time Chinese &amp; English speech recognition (0.08 credits/sec only while listening).</value></data>
+  <data name="Onb_BenefitVoiceBody" xml:space="preserve"><value>Real-time speech recognition, billed only while listening: about 0.012 credits/sec in Chinese and English, about 0.08 in Japanese, Korean and Thai.</value></data>
   <data name="Onb_AccountChecking" xml:space="preserve"><value>Checking account status…</value></data>
   <data name="Onb_AccountSignedIn" xml:space="preserve"><value>Signed in</value></data>
   <data name="Onb_AccountTrialCredits" xml:space="preserve"><value>Free trial: {0} of {1} credits left</value></data>
@@ -580,7 +615,7 @@
   <data name="Onb_Prompt2Sub" xml:space="preserve"><value>Windows Notepad</value></data>
   <data name="Onb_Prompt3" xml:space="preserve"><value>Open Settings and check the current system version</value></data>
   <data name="Onb_Prompt3Sub" xml:space="preserve"><value>Windows Settings</value></data>
-  <data name="Onb_VoiceBillingNote" xml:space="preserve"><value>Mars Voice bills 0.08 credits/sec only while listening. Listening stops automatically when you finish or after 12 s of silence.</value></data>
+  <data name="Onb_VoiceBillingNote" xml:space="preserve"><value>Mars Voice bills only while listening: about 0.012 credits/sec in Chinese and English, about 0.08 in Japanese, Korean and Thai. Listening stops automatically when you finish or after 12 s of silence.</value></data>
   <data name="Onb_VoiceStartBtn" xml:space="preserve"><value>Click to speak</value></data>
   <data name="Onb_VoiceStopBtn" xml:space="preserve"><value>Stop &amp; send</value></data>
   <data name="Onb_VoiceTryAnotherBtn" xml:space="preserve"><value>Try another voice task</value></data>
@@ -621,6 +656,7 @@
   <data name="Relay_NoService" xml:space="preserve"><value>Start the OpenSkydive service to manage relays here.</value></data>
   <data name="Relay_Empty" xml:space="preserve"><value>No relay yet. Add one with its base URL, API key and model, or let an agent set it up.</value></data>
   <data name="Relay_Add" xml:space="preserve"><value>Add a relay</value></data>
+  <data name="Relay_ConnectOpenAI" xml:space="preserve"><value>Connect OpenAI</value></data>
   <data name="Relay_AgentSetup" xml:space="preserve"><value>Let an agent set it up</value></data>
   <data name="Relay_AgentIntro" xml:space="preserve"><value>Paste this into Claude Code, Codex or any agent connected to OpenSkydive, with your relay's details in place of &lt;BASE_URL&gt;, &lt;API_KEY&gt; and &lt;MODEL&gt;. The agent adds the relay, tests it and switches to it.</value></data>
   <data name="Relay_CopyPrompt" xml:space="preserve"><value>Copy prompt</value></data>
@@ -642,6 +678,16 @@
   <data name="Relay_Remove" xml:space="preserve"><value>Remove</value></data>
   <data name="Relay_NoAnswer" xml:space="preserve"><value>The OpenSkydive service did not answer.</value></data>
   <data name="Relay_NotListed" xml:space="preserve"><value>This relay does not list {0}. It lists: {1}</value></data>
+  <data name="Relay_Fail_key" xml:space="preserve"><value>The API key was refused. Check the key, and that it may use this model.</value></data>
+  <data name="Relay_Fail_model" xml:space="preserve"><value>The server does not know this model name. Check the model name.</value></data>
+  <data name="Relay_Fail_endpoint" xml:space="preserve"><value>There is no model API at this address. Check the base URL (the OpenAI format usually ends in /v1).</value></data>
+  <data name="Relay_Fail_quota" xml:space="preserve"><value>The quota or balance is used up. Top up with the provider, or use another key.</value></data>
+  <data name="Relay_Fail_busy" xml:space="preserve"><value>The server is rate limiting. Wait a minute and test again.</value></data>
+  <data name="Relay_Fail_timeout" xml:space="preserve"><value>The server did not answer in time. Check the network or proxy, then test again.</value></data>
+  <data name="Relay_Fail_local" xml:space="preserve"><value>Nothing answers at this address on this computer. Start the model server first.</value></data>
+  <data name="Relay_Fail_network" xml:space="preserve"><value>Cannot reach the server. Check the base URL, the network or the proxy.</value></data>
+  <data name="Relay_Fail_server" xml:space="preserve"><value>The server had an error of its own. Try again later, or ask its operator.</value></data>
+  <data name="Relay_Fail_refused" xml:space="preserve"><value>The server refused the request. The reply below says why.</value></data>
   <data name="Relay_EditTitle" xml:space="preserve"><value>Edit {0}</value></data>
   <data name="Relay_SheetIntro" xml:space="preserve"><value>Any OpenAI- or Anthropic-format API: a relay (中转站), a gateway or your own server.</value></data>
   <data name="Relay_Name" xml:space="preserve"><value>Name</value></data>
@@ -731,6 +777,7 @@
   <data name="Fallback_Next_credits" xml:space="preserve"><value>Choose a bigger plan under Settings › Account, or use your own model under Settings › Model.</value></data>
   <data name="Fallback_Next_plan" xml:space="preserve"><value>Choose a plan under Settings › Account, or use your own model under Settings › Model.</value></data>
   <data name="Fallback_Next_key" xml:space="preserve"><value>Paste a valid key under Settings › Model.</value></data>
+  <data name="Fallback_Next_key_live" xml:space="preserve"><value>Paste a valid key under Settings › Model, or set Live video to Off in the command bar&apos;s Agent menu.</value></data>
   <data name="Fallback_Next_model" xml:space="preserve"><value>Check the model name under Settings › Model.</value></data>
   <data name="Fallback_Next_busy" xml:space="preserve"><value>Wait a minute and try again, or pick another model under Settings › Model.</value></data>
   <data name="Fallback_Next_timeout" xml:space="preserve"><value>Check that the service is up and try again, or pick another model under Settings › Model.</value></data>
@@ -753,6 +800,7 @@
   <data name="Fallback_Refunded" xml:space="preserve"><value>{0} credits were refunded.</value></data>
   <data name="Fallback_RefundCap" xml:space="preserve"><value>Today&apos;s refund limit is reached, so these credits stay charged.</value></data>
   <data name="Fallback_RefundUnavailable" xml:space="preserve"><value>The refund could not be made right now.</value></data>
+  <data name="Fallback_RefundSignIn" xml:space="preserve"><value>Sign in to get credits refunded for unfinished tasks — new accounts also get a 30-day free trial with 2,000 credits.</value></data>
   <data name="Fallback_Details" xml:space="preserve"><value>Details: {0}</value></data>
   <data name="Word_Switching" xml:space="preserve"><value>Switched to</value></data>
   <data name="Word_Retrying" xml:space="preserve"><value>Retrying</value></data>
@@ -762,6 +810,8 @@
   <data name="Credits_FreeLeft" xml:space="preserve"><value>{0} free credits left</value></data>
   <data name="Voice_ListeningFallback" xml:space="preserve"><value>Mars Voice unavailable · listening with {0} on this PC</value></data>
   <data name="Voice_MarsFallback" xml:space="preserve"><value>Use an on-device model when Mars Voice is unavailable</value></data>
+  <data name="Voice_MarsLocalFirst" xml:space="preserve"><value>Listen on this PC first</value></data>
+  <data name="Voice_MarsLocalFirstDetail" xml:space="preserve"><value>When on, takes run on a downloaded model on this PC and use no credits. In tests with real speech it was more accurate than Mars Voice in English and less accurate on mixed Chinese-English speech. Mars Voice listens when no model is ready, or when the switch above is off.</value></data>
   <data name="Voice_MarsFallbackDetail" xml:space="preserve"><value>Offline, out of credits or slow to answer, Mars Voice hands the take to your best downloaded model, which runs on this PC at no cost. If none is downloaded, one downloads by itself: Qwen3-ASR with 16 GB of memory or more, else X-ASR.</value></data>
   <data name="Rt_Knowsyourvocabulary" xml:space="preserve"><value>Knows your vocabulary</value></data>
   <data name="Rt_MostaccurateonmixedChineseandEnglishandusesyourvocabularyforproductnamesthetextappearsaftereachpauseneedsabout2GBofmemor" xml:space="preserve"><value>**Most accurate on mixed Chinese and English**, and **uses your vocabulary** for product names; the text appears after each pause; needs about 2 GB of memory</value></data>
@@ -803,10 +853,76 @@
   <data name="Account_DeleteNeedCode" xml:space="preserve"><value>Enter the code we sent you.</value></data>
   <data name="Account_DeleteBadCode" xml:space="preserve"><value>The code is wrong or expired. Send a new one.</value></data>
   <data name="Account_DeleteUnreachable" xml:space="preserve"><value>Could not reach OpenSkydive. Check your network and try again.</value></data>
-  <data name="Voice_NeedsPlan" xml:space="preserve"><value>Voice feedback needs a signed-in plan</value></data>
-  <data name="Voice_Unavailable" xml:space="preserve"><value>Voice feedback is unavailable right now</value></data>
-  <data name="Voice_NoWords" xml:space="preserve"><value>Microphone hears sound, but Windows speech produced no text. Download a local model (like X-ASR) or switch voice engine in OpenSkydive Settings › Voice.</value></data>
-  <data name="Voice_WindowsNoWordsFallbackLocal" xml:space="preserve"><value>Windows speech heard no words · switched to {0}, please speak again</value></data>
+  <data name="Voice_NoWords" xml:space="preserve"><value>The microphone hears you, but Windows speech produced no text. Try a local model.</value></data>
+  <data name="Voice_WindowsNoWordsFallbackLocal" xml:space="preserve"><value>{0} now · say again</value></data>
   <data name="Browsers_Mcp" xml:space="preserve"><value>Let connected agents control browsers</value></data>
   <data name="Browsers_McpFooter" xml:space="preserve"><value>Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this.</value></data>
+  <data name="VoiceOutput_Header" xml:space="preserve"><value>Voice output</value></data>
+  <data name="VoiceOutput_Default" xml:space="preserve"><value>Default voice</value></data>
+  <data name="VoiceOutput_Female" xml:space="preserve"><value>Female</value></data>
+  <data name="VoiceOutput_Male" xml:space="preserve"><value>Male</value></data>
+  <data name="Voice_NeedsPlan" xml:space="preserve"><value>Voice feedback needs a signed-in plan</value></data>
+  <data name="Voice_Unavailable" xml:space="preserve"><value>Voice feedback is unavailable right now</value></data>
+  <data name="VoiceOutput_Voices" xml:space="preserve"><value>Voices</value></data>
+  <data name="VoiceOutput_Preview" xml:space="preserve"><value>Preview</value></data>
+  <data name="VoiceOutput_Doubao" xml:space="preserve"><value>Doubao</value></data>
+  <data name="VoiceOutput_SignIn" xml:space="preserve"><value>Sign in to hear the voices</value></data>
+  <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars speaks in this voice. You can also just say "switch to a female voice", "switch to a male voice" or a voice's name, such as "switch to Cedar". Previews are free; spoken feedback costs about 0.3 credits a task. When the online voice is unavailable, Mars stays silent.</value></data>
+  <data name="Consent_Agree" xml:space="preserve"><value>Agree</value></data>
+  <data name="Consent_Pay" xml:space="preserve"><value>Pay</value></data>
+  <data name="Consent_CheckAmount" xml:space="preserve"><value>Check the amount on screen</value></data>
+  <data name="Consent_Seconds" xml:space="preserve"><value>{0} s</value></data>
+  <data name="Consent_StepDifferent" xml:space="preserve"><value>That amount doesn't match. Say it again, or click Pay</value></data>
+  <data name="Consent_StepOnlyAmount" xml:space="preserve"><value>Say only the amount, or click Pay</value></data>
+  <data name="Consent_StepClick" xml:space="preserve"><value>Click Pay to confirm this amount</value></data>
+  <data name="Consent_StepSay" xml:space="preserve"><value>Say the amount, or click Pay</value></data>
+  <data name="Consent_Decline" xml:space="preserve"><value>Decline</value></data>
+  <data name="Consent_AgreeHelp" xml:space="preserve"><value>Allow this one action</value></data>
+  <data name="Consent_DeclineHelp" xml:space="preserve"><value>Do not do it, and stop the task</value></data>
+  <data name="Consent_ButtonsOnly" xml:space="preserve"><value>Tap {0} or {1}</value></data>
+  <data name="Preview_Consent" xml:space="preserve"><value>Pay ¥99 to Blue Hill Coffee. Do you agree?</value></data>
+  <data name="Onb_VoiceWatchFirst" xml:space="preserve"><value>Watch it once first: in 10–20 seconds it opens Calculator and works out the answer. No need to stop it.</value></data>
+  <data name="Onb_OwnTaskPrompt" xml:space="preserve"><value>Now your own task: name an app you use and one step for it to take, for example “Open WeChat and send hello to File Transfer.”</value></data>
+  <data name="Onb_OwnTplWeChat" xml:space="preserve"><value>WeChat</value></data>
+  <data name="Onb_OwnTplWeChatStart" xml:space="preserve"><value>Open WeChat, </value></data>
+  <data name="Onb_OwnTplFolder" xml:space="preserve"><value>Folder</value></data>
+  <data name="Onb_OwnTplFolderStart" xml:space="preserve"><value>Open File Explorer, </value></data>
+  <data name="Onb_OwnTplExcel" xml:space="preserve"><value>Excel</value></data>
+  <data name="Onb_OwnTplExcelStart" xml:space="preserve"><value>Open Excel, </value></data>
+  <data name="Onb_OwnTaskDone" xml:space="preserve"><value>Your own task is done!</value></data>
+  <data name="Onb_OwnTaskFailHint" xml:space="preserve"><value>Can't find the app? Use its full name from the Start menu, or open it first. Don't stop halfway: it takes about 12 seconds on average.</value></data>
+  <data name="Onb_KeyOpenToday" xml:space="preserve"><value>Next time today you want to do this, press {0} to call it.</value></data>
+  <data name="Menu_CopyDiagnosticId" xml:space="preserve"><value>Copy Diagnostic ID</value></data>
+  <data name="Menu_SendDiagnosticLogs" xml:space="preserve"><value>Send Diagnostic Logs…</value></data>
+  <data name="Menu_SendingDiagnosticLogs" xml:space="preserve"><value>Sending Diagnostic Logs…</value></data>
+  <data name="Diag_IdCopied" xml:space="preserve"><value>Diagnostic ID copied</value></data>
+  <data name="Diag_PasteToSupport" xml:space="preserve"><value>Paste it to support.</value></data>
+  <data name="Diag_IdFailed" xml:space="preserve"><value>Could not read the diagnostic ID</value></data>
+  <data name="Diag_ConsentTitle" xml:space="preserve"><value>Send diagnostic logs to OpenSkydive support?</value></data>
+  <data name="Diag_ConsentBody" xml:space="preserve"><value>Your name, email, computer name, folder paths, keys and tokens are removed first. What you type or say and what is on screen are never sent.</value></data>
+  <data name="Diag_Sent" xml:space="preserve"><value>Logs sent</value></data>
+  <data name="Diag_NotSent" xml:space="preserve"><value>Logs not sent</value></data>
+  <data name="Diag_SentBody" xml:space="preserve"><value>Code {0} is copied. Paste it to support.</value></data>
+  <data name="Diag_SignedOut" xml:space="preserve"><value>Sending logs without signing in is not available yet. Sign in to OpenSkydive, then send them again.</value></data>
+  <data name="Diag_TooManyUploads" xml:space="preserve"><value>Too many logs were sent recently. Try again later.</value></data>
+  <data name="Diag_TooManyInstalls" xml:space="preserve"><value>Too many new installs on this network today to send logs without signing in. Sign in and send them again, or try tomorrow.</value></data>
+  <data name="Diag_TooLarge" xml:space="preserve"><value>The logs are too large to send. Copy the diagnostic ID and paste it to support instead.</value></data>
+  <data name="Diag_Unavailable" xml:space="preserve"><value>The server cannot take the logs right now. Try again later.</value></data>
+  <data name="Diag_Unreachable" xml:space="preserve"><value>Could not reach OpenSkydive. Check your network and try again.</value></data>
+  <data name="Board_Scrolled" xml:space="preserve"><value>The page scrolled, so the writing was cleared. Say it again to redraw it.</value></data>
+  <data name="Board_Moved" xml:space="preserve"><value>The window moved, so the writing was cleared. Say it again to redraw it.</value></data>
+
+  <data name="HighRisk_WindowTitle" xml:space="preserve"><value>App Control Request</value></data>
+  <data name="HighRisk_Title" xml:space="preserve"><value>Allow OpenSkydive to control {0}?</value></data>
+  <data name="HighRisk_Body" xml:space="preserve"><value>{0} is a sensitive high-risk app. If you allow this, OpenSkydive can click, type and send shortcuts in {0}. You can revoke permanent access anytime in Settings › Permissions.</value></data>
+  <data name="HighRisk_Deny" xml:space="preserve"><value>Don't Allow</value></data>
+  <data name="HighRisk_AllowOnce" xml:space="preserve"><value>Allow Once</value></data>
+  <data name="HighRisk_AllowAlways" xml:space="preserve"><value>Allow Always</value></data>
+  <data name="HighRisk_Footnote" xml:space="preserve"><value>Allow Once applies to the current task only. Password managers, terminals and iPhone Mirroring are never controlled.</value></data>
+  <data name="HighRisk_SettingsSection" xml:space="preserve"><value>Authorized sensitive apps</value></data>
+  <data name="HighRisk_SettingsEmpty" xml:space="preserve"><value>No sensitive apps are permanently allowed.</value></data>
+  <data name="HighRisk_SettingsLoading" xml:space="preserve"><value>Loading authorized apps…</value></data>
+  <data name="HighRisk_Revoke" xml:space="preserve"><value>Revoke</value></data>
+  <data name="HighRisk_SettingsFooter" xml:space="preserve"><value>Apps you chose "Allow Always" for. Revoking takes effect immediately on the next action. Password managers, terminals and iPhone Mirroring are never controlled.</value></data>
+  <data name="Agent_NeedsKey" xml:space="preserve"><value>Needs key</value></data>
 </root>

@@ -16,6 +16,10 @@ enum VoicePause {
     static let step = 0.5
     static let standard = 2.0
     static func clamp(_ seconds: Double) -> Double { min(max((seconds / step).rounded() * step, range.lowerBound), range.upperBound) }
+    /// Mars Voice ends a burst 2 s after its last voiced frame (src/voice/gate.js HANG) and marks that final an endpoint:
+    /// the pause then counts from the speech end it implies, not from the microphone level, which a noisy room keeps
+    /// "loud" until the 6 s fallback below (7.5 s waits after each command on the Air, 2026-12-24).
+    static let serverHang: TimeInterval = 2
 }
 
 /// Speech onset from the microphone level (SpeechInput.rms, 0-1): a level well above the slowly tracked noise
@@ -23,12 +27,33 @@ enum VoicePause {
 struct SoundGate {
     private var floor: CGFloat = 0.02
     private(set) var last = Date.distantPast
+    /// When the latest run of sound began (after a quarter second of quiet). Taken as new words arrive, it is when
+    /// their sound began, which the echo check compares with when the voice stopped (SpeechInput.wordsOnset).
+    private(set) var burst = Date.distantPast
     /// The microphone has been heard above the floor in this take, so `last` measures the pause.
     var known: Bool { last != .distantPast }
 
     mutating func hear(_ level: CGFloat, at now: Date = Date()) {
         floor = level < floor ? level : floor + (level - floor) * 0.002
-        if level > max(0.08, floor * 3) { last = now }
+        if level > max(0.08, floor * 3) {
+            if now.timeIntervalSince(last) > 0.25 { burst = now }
+            last = now
+        }
+    }
+}
+
+/// The no-words hint and its button to Settings › Voice (issue #136): on for everyone (founder-approved 2026-12-25);
+/// OPENSKYDIVE_VOICE_NO_WORDS_HINT=0 turns it off for checks. While off, a take with sound but no words keeps listening
+/// as in 0.1.48, and only the switch to an installed local model in voice mode applies.
+enum NoWordsHint {
+    private static let defaultOn = true
+
+    static var on: Bool {
+        switch ProcessInfo.processInfo.environment["OPENSKYDIVE_VOICE_NO_WORDS_HINT"] {
+        case "1": return true
+        case "0": return false
+        default: return defaultOn
+        }
     }
 }
 
@@ -126,7 +151,9 @@ extension SpeechInput {
     }
 
     /// Scripted checks also get the lines in OPENSKYDIVE_VOICE_LOG: the unified log drops a busy process's lines.
-    private static func note(_ line: String) {
+    static func logLine(_ line: String) { note(line) }
+
+    static func note(_ line: String) {
         log.notice("\(line, privacy: .public)")
         guard let path = ProcessInfo.processInfo.environment["OPENSKYDIVE_VOICE_LOG"],
               let file = FileHandle(forWritingAtPath: path) ?? (FileManager.default.createFile(atPath: path, contents: nil) ? FileHandle(forWritingAtPath: path) : nil) else { return }
@@ -142,12 +169,15 @@ extension SpeechInput {
     /// The partial an offline local model shows while the user speaks (src/voice/worker.js): speech, no words yet.
     static let speaking = "…"
 
-    /// Joins segments: a space between two Latin words or numbers, nothing between Chinese ones.
+    /// Joins segments: after one that ends in punctuation, a space between two Latin words or numbers and nothing
+    /// between Chinese ones; after one without (a local model or dictation may write none), a comma, so the service
+    /// still sees each segment as a clause: "退出" then "你好" sent as "退出你好" is no exit (src/agent/exitcmd.js).
     static func join(_ parts: [String]) -> String {
         parts.reduce("") { acc, next in
             guard let a = acc.last, let b = next.first else { return acc + next }
             let latin: (Character) -> Bool = { $0.isASCII && ($0.isLetter || $0.isNumber || ",.?!;:".contains($0)) }
-            return acc + (latin(a) && latin(b) ? " " : "") + next
+            let ends = "，,。.!！?？；;、:：".contains(a)
+            return acc + (ends ? (latin(a) && latin(b) ? " " : "") : (latin(a) && latin(b) ? ", " : "，")) + next
         }
     }
 

@@ -1,6 +1,8 @@
 // Resolve a macOS app name (English name, localized name, .app path or bundle id) to its bundle
 // identifier once so foreground checks, window lookups and hit tests compare bundle ids rather than
-// localizedName (which varies by language, e.g. "备忘录" for Notes on a Chinese macOS).
+// localizedName (which varies by language, e.g. "备忘录" for Notes on a Chinese macOS). A name in a
+// language other than the system's ("微信" for WeChat on an English macOS) resolves through the
+// running app's localized InfoPlist.strings.
 import { jxa } from "../osa/pool.js";
 
 const BUNDLE_ID = /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
@@ -53,6 +55,28 @@ function run(argv) {
     const p = str(ws.fullPathForApplication($(q)));
     const bid = bundleIdAt(p);
     if (bid) return bid;
+  }
+  // The app's name in another language than the system's ("微信" or "访达" on an English macOS): the
+  // CFBundleName / CFBundleDisplayName of a running app's localizations, in each lproj's
+  // InfoPlist.strings (most apps) or in one InfoPlist.loctable (Apple's apps).
+  if (!other && /[^\\x00-\\x7f]/.test(raw)) { // ASCII names never take this scan (~1.5 s when nothing matches)
+    const named = (d) => d && !d.isNil() && ['CFBundleName', 'CFBundleDisplayName'].some((k) => str(d.objectForKey($(k))).toLowerCase() === want);
+    for (let i = 0; i < all.count; i++) {
+      const a = all.objectAtIndex(i);
+      const bid = str(a.bundleIdentifier);
+      const path = bid && a.bundleURL && !a.bundleURL.isNil() ? str(a.bundleURL.path) : '';
+      const b = path ? $.NSBundle.bundleWithPath($(path)) : null;
+      if (!b || b.isNil()) continue;
+      const t = b.pathForResourceOfType($('InfoPlist'), $('loctable'));
+      const table = t && !t.isNil() ? $.NSDictionary.dictionaryWithContentsOfFile(t) : null;
+      const tables = table && !table.isNil() ? table.allValues : null;
+      for (let j = 0; tables && j < tables.count; j++) if (named(tables.objectAtIndex(j)) && hit(a, bid)) return bid;
+      const locs = b.localizations;
+      for (let j = 0; locs && !locs.isNil() && j < locs.count; j++) {
+        const p = b.pathForResourceOfTypeInDirectoryForLocalization($('InfoPlist'), $('strings'), $(), locs.objectAtIndex(j));
+        if (p && !p.isNil() && named($.NSDictionary.dictionaryWithContentsOfFile(p)) && hit(a, bid)) return bid;
+      }
+    }
   }
   return other;
 }`;

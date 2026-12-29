@@ -5,6 +5,7 @@
 // probed here: they are reachable as far as this check knows.
 import { connect } from "node:net";
 import { isLocal } from "../status.js";
+import { localBase } from "../local-preset.js";
 
 const PROBE_MS = 1500;
 const FRESH_MS = 20000;
@@ -25,8 +26,9 @@ export function listening(baseUrl, ms = PROBE_MS) {
 }
 
 export class Reach {
-  constructor(probe = listening) {
+  constructor(probe = listening, resolve = localBase) {
     this.probe = probe;
+    this.resolve = resolve; // the built-in preset may be on its alternate port (local-preset.js)
     this.seen = new Map(); // baseUrl -> { up, at, probing }
   }
 
@@ -48,7 +50,7 @@ export class Reach {
     const s = this.seen.get(p.baseUrl);
     if (s?.probing) return s.probing;
     if (s && Date.now() - s.at < FRESH_MS) return Promise.resolve(s.up);
-    const probing = this.probe(p.baseUrl).then((up) => { this.seen.set(p.baseUrl, { up, at: Date.now() }); return up; });
+    const probing = this.resolve(p).then((url) => this.probe(url)).then((up) => { this.seen.set(p.baseUrl, { up, at: Date.now() }); return up; });
     this.seen.set(p.baseUrl, { ...(s ?? { up: undefined, at: 0 }), probing });
     return probing;
   }

@@ -9,6 +9,8 @@ import { readFileSync } from "node:fs";
 // cancellation never shows the hint.
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const win = (p) => read(`app-win/src/OpenSkydive.Win/${p}`);
+// VoiceInput is split in two partial files: the take itself and how it ends.
+const winVoiceInput = () => win("CommandBar/VoiceInput.cs") + win("CommandBar/VoiceInput.End.cs");
 const mac = (p) => read(`app/Sources/OpenSkydive/${p}`);
 const body = (src, start, end) => {
   const i = src.indexOf(start);
@@ -98,16 +100,16 @@ test("Windows and macOS share the same sliding-window SilentSpeechWatch constant
     assert.match(src, /6\.0/, `${label} missing 6.0 s sliding window`);
     assert.match(src, /2\.0/, `${label} missing 2.0 s quiet reset`);
   }
-  const winVoice = win("CommandBar/VoiceInput.cs");
+  const winVoice = winVoiceInput();
   assert.match(winVoice, /public void Stop\(\) \{ userCanceled = true; onEnd = null; End\(null\); \}/);
-  assert.match(winVoice, /!wasCanceled && wasFinishing && !streamingUtterances && silentWatch\.HadSpeech/);
+  assert.match(winVoice, /NoWordsHint\.On && error is null && !wasCanceled && wasFinishing && !streamingUtterances && silentWatch\.HadSpeech/);
   const macVoice = mac("SpeechInput.swift");
   assert.match(macVoice, /func stop\(\) \{ userCanceled = true; onEnd = nil; onNoWords = nil; end\(error: nil\) \}/);
   assert.match(macVoice, /!wasCanceled && wasFinishing && !joinsSegments && !keepsOpen && silentWatch\.hadSpeech\(\) && heard\.isEmpty/);
 });
 
 test("Windows: silent-speech fallback uses only an installed local model, never cloud or auto-download", () => {
-  const voice = win("CommandBar/VoiceInput.cs");
+  const voice = winVoiceInput();
   const handler = body(voice, "void HandleNoWords(double elapsed)", "void Heard(string utt)");
   assert.match(handler, /InstalledModel\(\) is \{ \} model/);
   assert.doesNotMatch(handler, /MarsVoice/, "no-words fallback must not upload speech to Mars Voice");
@@ -120,7 +122,8 @@ test("Windows: silent-speech fallback uses only an installed local model, never 
 test("macOS: silent-speech fallback uses only an installed local model and offers one-click Voice settings", () => {
   const hudVoice = mac("HUDModel+Voice.swift");
   const handler = body(hudVoice, "private func voiceHeardNoWords()", "\n    }\n");
-  assert.match(handler, /LocalVoiceModels\.shared\.installed/);
+  assert.match(handler, /installedVoiceModel, voice\.continuous/);
+  assert.match(hudVoice, /LocalVoiceModels\.shared\.installed/);
   assert.doesNotMatch(handler, /MarsVoice/, "no-words fallback must not upload speech to Mars Voice");
   assert.doesNotMatch(handler, /\.install\(/, "no-words fallback must not auto-download a model");
   assert.match(handler, /offersVoiceSettings = true/);
@@ -135,14 +138,54 @@ test("both platforms localize the silent-speech and re-speak copy in en, zh-Hans
     assert.match(resw, /name="Voice_NoWords"/, `${locale} missing Voice_NoWords`);
     assert.match(resw, /name="Voice_WindowsNoWordsFallbackLocal"/, `${locale} missing Voice_WindowsNoWordsFallbackLocal`);
   }
-  assert.match(win("Strings/en-US/Resources.resw"), /please speak again/);
-  assert.match(win("Strings/zh-Hans/Resources.resw"), /请再说一遍/);
-  assert.match(win("Strings/zh-Hant/Resources.resw"), /請再說一遍/);
+  assert.match(win("Strings/en-US/Resources.resw"), /now · say again/);
+  assert.match(win("Strings/zh-Hans/Resources.resw"), /已改用 \{0\}，请再说</);
+  assert.match(win("Strings/zh-Hant/Resources.resw"), /已改用 \{0\}，請再說</);
   for (const locale of ["zh-Hans", "zh-Hant"]) {
     const strings = read(`app/Resources/${locale}.lproj/Localizable.strings`);
-    assert.match(strings, /Apple speech heard no words · switched to %@, please speak again/, `${locale} missing Apple fallback notice`);
-    assert.match(strings, /Microphone hears sound, but Apple speech produced no text/, `${locale} missing Apple no-words hint`);
+    assert.match(strings, /"%@ now · say again"/, `${locale} missing Apple fallback notice`);
+    assert.match(strings, /The microphone hears you, but Apple speech produced no text/, `${locale} missing Apple no-words hint`);
     assert.match(strings, /"Get X-ASR"/, `${locale} missing Get X-ASR`);
     assert.match(strings, /"Open Settings › Voice"/, `${locale} missing Open Settings › Voice`);
   }
+});
+
+// The no-words hint and its Settings button were approved for release on 2026-12-25: on by default on both platforms.
+// OPENSKYDIVE_VOICE_NO_WORDS_HINT=0 turns it off, so a take with sound but no words keeps listening as in 0.1.48 unless
+// an installed local model can take over.
+test("the no-words hint is on by default on both platforms, and the switch can still turn it off", () => {
+  const winHint = body(win("CommandBar/SpeechTrouble.cs"), "public static class NoWordsHint", "\n}\n");
+  assert.match(winHint, /const bool Default = true;/);
+  assert.match(winHint, /OPENSKYDIVE_VOICE_NO_WORDS_HINT/);
+  const macHint = body(mac("SpeechInput+Pause.swift"), "enum NoWordsHint", "\n}\n");
+  assert.match(macHint, /private static let defaultOn = true/);
+  assert.match(macHint, /OPENSKYDIVE_VOICE_NO_WORDS_HINT/);
+});
+
+test("with the hint off and no local model, neither platform watches for no words or shows the hint", () => {
+  const voice = winVoiceInput();
+  assert.match(voice, /static bool WatchesNoWords\(\) => NoWordsHint\.On \|\| LocalVoiceModels\.Shared\.List is null \|\| InstalledModel\(\) is not null;/);
+  const arms = voice.match(/silentWatch\.Reset\(enabled: true\)/g) ?? [];
+  const guarded = voice.match(/if \(WatchesNoWords\(\)\) \{ silentWatch\.Reset\(enabled: true\); onNoWords = HandleNoWords; \}/g) ?? [];
+  assert.equal(guarded.length, arms.length, "every arming of the no-words watch checks WatchesNoWords");
+  const handler = body(voice, "void HandleNoWords(double elapsed)", "void Heard(string utt)");
+  const guard = handler.indexOf("InstalledModel() is null && !NoWordsHint.On");
+  assert.ok(guard > 0 && guard < handler.indexOf("mic.Stop()"), "hint off: the take keeps listening, nothing is torn down");
+
+  const speech = mac("SpeechInput.swift");
+  assert.doesNotMatch(speech, /silentWatch\.reset\(enabled: true\)/);
+  assert.match(speech, /silentWatch\.reset\(enabled: watchesNoWords\)/);
+  const hudVoice = mac("HUDModel+Voice.swift");
+  assert.match(hudVoice, /watchesNoWords: NoWordsHint\.on \|\| \(voice\.continuous && \(LocalVoiceModels\.shared\.list == nil \|\| installedVoiceModel != nil\)\)/);
+  const macHandler = body(hudVoice, "private func voiceHeardNoWords()", "\n    }\n");
+  assert.ok(macHandler.indexOf("if !NoWordsHint.on { listen(); return }") < macHandler.indexOf("offersVoiceSettings = true"));
+});
+
+test("the fallback line names the model by its first word and stays short enough for the bar", async () => {
+  // The bar's status line has room for about 25 Latin characters on macOS (it shares the row with the placeholder).
+  assert.match(read("app/Sources/OpenSkydive/HUDModel+Voice.swift"), /String\(ui: "\\\(model\.shortName\) now · say again"\)/);
+  assert.match(win("CommandBar/VoiceInput.cs"), /Loc\.Format\("Voice_WindowsNoWordsFallbackLocal", model\.ShortName\)/);
+  const { MODELS } = await import("../src/voice/catalog.js");
+  const longest = Math.max(...MODELS.map(m => m.name.split(" ")[0].length));
+  assert.ok(`${"x".repeat(longest)} now · say again`.length <= 26, "the English fallback line no longer fits the bar");
 });

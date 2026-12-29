@@ -4,7 +4,7 @@
 // clipboard back when the plan ends. Reads (frames, OCR, AX, waits) stay in the background.
 import { FrontSession } from "./executor/front-input.js";
 import { platform } from "./platform/index.js";
-import { appWindows } from "./wintitles.js";
+import { appWindows, capturesBlocked, isMainTitle, topWindowId } from "./wintitles.js";
 
 // The executor can drive an app in the foreground: the macOS native helper (it keeps the window of
 // the last frame), or any executor that brings its own frontSession (tests).
@@ -17,6 +17,12 @@ export function canFront(x) {
 // With a window title the session drives that window (no clicks: no frame of it to measure them on)
 // and checks before every key that the window still carries that title.
 async function openSession(x, app, title) {
+  // With captures blocked nobody can see which chat the main window has open, so keys sent there
+  // could reach anyone.
+  if (!title && capturesBlocked(await (x.appWindows ?? appWindows)(app))) {
+    throw new Error(`${app} blocks screenshots, so the chat open in its main window cannot be checked; nothing was sent. Send with window set to the chat's own window title; if it has none, ask the user to double-click the chat in the chat list to open it in its own window`);
+  }
+  if (title && isMainTitle(title)) throw new Error(`${JSON.stringify(title)} is ${app}'s main window, not one chat's own window; nothing was sent`);
   if (typeof x.frontSession === "function") return x.frontSession(app, title ? { window: title } : undefined);
   if (title) return titledSession(x, app, title);
   if (!x.lastSize(app)) await x.frame(app);
@@ -35,11 +41,15 @@ async function titledSession(x, app, title) {
     throw new Error(`${app} has no window titled ${q(title)} (its windows: ${open}); open the chat as its own window first (double-click it in the chat list); nothing was sent`);
   }
   await x.reset();
+  let session = null;
   const check = async () => {
     const now = (await appWindows(app)).find((v) => v.id === w.id);
     if (!now || now.title !== title) throw new Error(`the ${app} window is no longer titled ${q(title)}; nothing more was sent`);
+    // Another window of the app (the main one, another chat) may hold the keyboard.
+    if ((await topWindowId(session.frame.pid)) !== w.id) throw new Error(`the ${app} window ${q(title)} is not the app's front window; nothing more was sent`);
   };
-  return new FrontSession(app, { window: w, deps: { check } }).start();
+  session = new FrontSession(app, { window: w, deps: { check } });
+  return session.start();
 }
 
 export async function frontPlan(engine, args, hooks = {}) {
@@ -47,9 +57,12 @@ export async function frontPlan(engine, args, hooks = {}) {
   let session = null;
   const open = async () => (session ??= await openSession(x, args.app, args.window));
   const fx = Object.create(x);
-  fx.click = async (_app, target) => { await (await open()).click(target); return "ok"; };
-  fx.type = async (_app, text) => (await open()).type(text);
-  fx.key = async (_app, spec) => (await open()).key(spec);
+  // The payment check stands in front of this route too (consent/guard.js): it asks before the app comes forward.
+  const checked = (name, send) => async (app, arg) => (x.checkStep ? x.checkStep(name, app, [arg], ([a]) => send(a)) : send(arg));
+  fx.click = checked("click", async (target) => { await (await open()).click(target); return "ok"; });
+  if (args.window) await x.draftInto?.(args.app, { to: args.window, sure: true }); // openSession checks that title before anything is sent
+  fx.type = checked("type", async (text) => (await open()).type(text));
+  fx.key = checked("key", async (spec) => (await open()).key(spec));
   // One paste per type step: chunks would be separate cmd+V presses for nothing.
   const sub = new engine.constructor(fx, engine.vision, { pollMs: engine.pollMs, typeChunkSize: 1_000_000 });
   sub.front = true;

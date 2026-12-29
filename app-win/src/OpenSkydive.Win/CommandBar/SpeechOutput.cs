@@ -19,7 +19,6 @@ public sealed class SpeechOutput : IDisposable
     public static SpeechOutput Shared { get; } = new();
 
     static readonly TimeSpan EchoWindow = TimeSpan.FromSeconds(5);
-    static readonly Regex Unit = new(@"[\u3400-\u9fff]|[a-z0-9]+", RegexOptions.Compiled);
     const uint WAVE_MAPPER = unchecked((uint)-1);
     const uint CALLBACK_NULL = 0, WHDR_DONE = 1;
 
@@ -54,6 +53,22 @@ public sealed class SpeechOutput : IDisposable
 
     public bool IsSpeaking { get { lock (gate) return queued.Count > 0; } }
 
+    /// <summary>When the voice last became audible and last fell silent (<see cref="QuietMs"/>).</summary>
+    DateTime? audibleAt, quietAt;
+
+    /// <summary>How long the voice had been silent at <paramref name="onset"/> (when the sound of a take's last words began),
+    /// in ms: 0 when it was playing then or has played since, null when it has not played lately. Sent with the take as
+    /// voice_quiet_ms: a short reply said after the voice stopped is the user's even in the voice's words (src/agent/echo-reply.js).</summary>
+    public int? QuietMs(DateTime onset)
+    {
+        lock (gate)
+        {
+            if (audibleAt is not { } a || (DateTime.UtcNow - a).TotalSeconds >= 60) return null;
+            if (queued.Count > 0 || quietAt is not { } q || a > onset || onset == DateTime.MinValue) return 0;
+            return Math.Max(0, (int)(onset - q).TotalMilliseconds);
+        }
+    }
+
     /// <summary>A chunk of the planner's voice: PCM16 LE mono at <paramref name="sampleRate"/>.</summary>
     public void Play(byte[] pcm, int sampleRate, string key)
     {
@@ -76,7 +91,7 @@ public sealed class SpeechOutput : IDisposable
             }
             queued.Add((header, data));
             poll ??= new Timer(_ => Reap(), null, 50, 50);
-            if (first) Log($"audible {key}"); // the e2e logs measure latency from the event to here
+            if (first) { audibleAt = DateTime.UtcNow; Log($"audible {key}"); } // the e2e logs measure latency from the event to here
         }
     }
 
@@ -146,14 +161,10 @@ public sealed class SpeechOutput : IDisposable
     public bool BargeIn(string partial)
     {
         if (!IsSpeaking) return false;
-        var said = RecentLines.SelectMany(Units).ToHashSet();
-        if (Units(partial).Count(u => !said.Contains(u)) < 2) return false;
+        if (EchoWords.Own(partial, RecentLines).Count < 2) return false; // echo, misheard numerals included
         Stop($"barge-in {partial}");
         return true;
     }
-
-    /// <summary>CJK characters one by one, Latin words and numbers whole (as src/agent/voicecmd.js units).</summary>
-    public static IEnumerable<string> Units(string text) => Unit.Matches(text.ToLowerInvariant()).Select(m => m.Value);
 
     bool Open(int sampleRate)
     {
@@ -201,6 +212,7 @@ public sealed class SpeechOutput : IDisposable
 
     void Ended()
     {
+        quietAt = DateTime.UtcNow;
         for (var i = 0; i < recent.Count; i++) if (recent[i].End is null) recent[i] = (recent[i].Key, recent[i].Text, DateTime.UtcNow);
     }
 

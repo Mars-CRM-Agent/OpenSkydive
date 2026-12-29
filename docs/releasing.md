@@ -11,7 +11,8 @@ Releases are batched and published only after a maintainer confirms them. Each r
 node bin/release.js status            # shipped commits since the last v* tag, next version, ready candidate
 node bin/release.js prepare           # candidate of origin/main: fresh clone, version commit, npm ci, npm test,
                                       # app/build.sh --notarize; nothing is pushed
-node bin/release.js publish --version X.Y.Z --yes   # after confirmation: push the version commit, tag, release
+node bin/release.js publish --version X.Y.Z --yes   # after confirmation: push the version commit, wait for its
+                                      # Windows tests (up to 40 minutes), then tag and release
 node bin/release.js discard           # drop a ready candidate
 ```
 
@@ -34,6 +35,8 @@ node bin/release.js discard           # drop a ready candidate
   to the folder (layout `design/src/dmg-layout.js`, art `node design/src/dmg-background.js`), signed with the app's
   Developer ID, notarized and stapled (`spctl` must accept it). The candidate records it as `dmg` and `dmg_sha256`;
   `publish` refuses a missing or changed image.
+- After `publish`, `src/release/prune.js` removes what each published version can rebuild from its tag
+  (`node_modules`, build intermediates, the second copy of the app); installers, notes and dSYMs stay.
 - `publish` uploads `OpenSkydive-X.Y.Z.dmg`, the same image again as `OpenSkydive.dmg`, and the zip to GitHub
   Releases, then uploads the versioned files (`OpenSkydive-X.Y.Z.dmg`, `OpenSkydive-X.Y.Z.zip`,
   `OpenSkydive-Setup-X.Y.Z.exe`) and `latest.json` to the configured object-storage bucket (`src/release/oss.js`).
@@ -47,16 +50,52 @@ node bin/release.js discard           # drop a ready candidate
     `OPENSKYDIVE_OSS_ACCESS_KEY_ID` and `OPENSKYDIVE_OSS_ACCESS_KEY_SECRET` (or a local `~/.config/openskydive/release.json`
     outside the repository). When unconfigured, `publish` skips the OSS step cleanly; `node bin/release.js sync-cdn --version X.Y.Z`
     re-uploads an already-published GitHub release after verifying SHA-256 digests.
-- `publish` refuses when `origin/main` moved after `prepare` (prepare again) or when the zip changed.
+- `publish` refuses when `origin/main` moved after `prepare` (prepare again) or when the zip changed. The candidate's
+  own version commit on main, pushed by an earlier `publish` that stopped at the Windows tests, does not count as moved.
 - The candidate and its clone live in `~/.local/state/openskydive/release` (`OPENSKYDIVE_RELEASE_DIR` overrides).
+
+## Hard release hold
+
+`~/.local/state/openskydive/release-hold.json` (`reason`, `by`, `at`, optional `until_note`) is the shared hard hold
+switch read by both `cpu-watchdog` and `bin/release.js`. File existence alone activates the hold; corrupt or unreadable
+files also fail closed as held.
+
+- `node bin/release.js publish` checks the hold file at startup (before pushing the version commit) and again after the
+  Windows test wait (before tagging, creating the GitHub release, or uploading to OSS). There is no bypass flag.
+- `node bin/release.js prepare` and `node bin/release.js status` are unaffected; `status` includes a `hold` field
+  describing the active hold (or `null`).
+- Enable or lift the hold via `cpu-watchdog osd-release --hold '<reason>'` and `cpu-watchdog osd-release --resume`.
+
+## Windows tests
+
+`prepare` runs `npm test` on the Mac only. The Windows tests run on Cloud Build ([ci.md](ci.md)), so `publish` first
+pushes the version commit to `main`, which starts `osd-windows`, and then waits for that run
+(`src/release/windows-ci.js`). It tags and uploads only when a run of exactly that commit is `SUCCESS` and its step
+output says `{"tests":"full","exit":0}`. It stops, names the reason and the run's link, and leaves no tag, GitHub
+release or upload behind when:
+
+- the run failed, was cancelled or timed out;
+- the run skipped the tests, or does not say that it ran them;
+- no such run finished within 40 minutes;
+- the results could not be read five times in a row (`gcloud auth print-access-token` must work on the release host).
+
+No flag skips this. Run `publish` where a wait of up to 40 minutes survives (in the background, not under a short
+command timeout). After a stop, the version commit is already on `main`:
+
+- The tests found a problem: fix it on `main`, then `prepare` again. The version stays the same, and the candidate is
+  the new head without another version commit.
+- The run itself broke, or the head's only run skipped the tests: `ci/gcp/run.sh windows <commit>`, then the same
+  `publish` command again. A passing rerun of the same commit counts.
 
 ## Update check in the app
 
 The app reads `https://api.github.com/repos/Mars-CRM-Agent/OpenSkydive/releases/latest` 10 s after launch,
-every 24 h and from **Check for Updates…** (app menu and menu bar menu). Background auto-update stays on GitHub
-Releases for now: the GitHub API provides signed/canonical asset SHA-256 digests alongside release notes and
-draft/prerelease filtering, and background downloads are non-blocking; interactive website downloads use
-`https://openskydive.bot/download/*` for immediate mainland China CDN acceleration. For a scripted check,
+every 24 h and from **Check for Updates…** (app menu and menu bar menu). The feed stays on the GitHub API: it
+provides canonical asset SHA-256 digests alongside release notes and draft/prerelease filtering. The archive itself
+(Mac `OpenSkydive-X.Y.Z.zip`, Windows `OpenSkydive-Setup-X.Y.Z.exe`) is fetched through
+`https://openskydive.bot/download/<versioned name>` first, so mainland China gets the CDN mirror like the website
+buttons, with the GitHub asset URL as the fallback; the bytes are checked against the feed digest either way
+(`downloadURLs` in `UpdateInstaller.swift`, `DownloadUrls` in `UpdateInstaller.cs`; issue #213). For a scripted check,
 `OPENSKYDIVE_UPDATE_FEED=file:///path/release.json` replaces the feed and `--update-result <path>` writes one
 check's outcome as JSON.
 
@@ -110,7 +149,8 @@ the signature status of each staged exe and dll).
 
 `node bin/release.js prepare` builds the Windows installer of the same version commit after the macOS assets:
 it archives the commit, copies it to `OPENSKYDIVE_WIN_HOST` (an SSH alias) under `OPENSKYDIVE_WIN_DIR` (default
-`%USERPROFILE%\openskydive-release`), runs `package.ps1` there as a one-shot scheduled task in the signed-in user's
+`D:\openskydive-release` when `D:\` exists on the build host, else `%USERPROFILE%\openskydive-release`), runs
+`package.ps1` there as a one-shot scheduled task in the signed-in user's
 session (so a dropped SSH connection does not kill the build), and copies the installer back. The candidate records
 it as `windows` (`setup`, `setup_sha256`, `signed`). `prepare --no-windows` skips the step.
 `node bin/release.js windows --version X.Y.Z [--ref <rev>]` builds a trial installer of any commit the same way and

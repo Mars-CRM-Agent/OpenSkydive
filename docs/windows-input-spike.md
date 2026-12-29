@@ -72,7 +72,8 @@ background thread keeps.
    `Microsoft.UI.Content.*`, `ApplicationFrameWindow`), Chromium (`Chrome_*`).
 2. `click`: classic → posted button messages (any button, count, `hold_ms`, `ctrl`/`shift`/`alt` held in the
    thread's key state). XAML → MSAA at the point: `accSelect` for list, tree, row and tab items, else the default
-   action of the hit or its nearest ancestor (plain left click only). Element targets click their centre the
+   action of the hit or its nearest ancestor (plain left click only). Since 2026-12-28 a XAML click MSAA cannot do
+   (Paint's toolbar and palette, a collapsed combo box, right and double clicks) goes through brief focus instead. Element targets click their centre the
    same way. Chromium, and anything without an action → `needs-focus`.
 3. `type`: posted `WM_CHAR` to the target thread's focus window; `\n` and `\t` as keys. Chromium → `needs-focus`.
 4. `key`: classic → posted key messages with modifiers held in the thread's key state; XAML → a character key

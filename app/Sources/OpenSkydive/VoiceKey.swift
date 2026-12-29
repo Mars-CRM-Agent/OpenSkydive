@@ -163,7 +163,7 @@ final class VoiceKeyMonitor {
             if down { interrupt("modifier \(code)") }
             return
         }
-        if flags.contains(key.flag) {
+        if key.isPressed(in: flags) {
             guard flags.intersection(Self.others).subtracting(key.flag).isEmpty else { cancel(); return }
             guard !down else { return }
             down = true
@@ -197,5 +197,24 @@ final class VoiceKeyMonitor {
         holdTimer = nil
         down = false
         holding = false
+    }
+}
+
+extension VoiceKey {
+    /// The NX_DEVICE* bit of this very key. The shared flag (.maskControl, ...) stays set while another
+    /// source holds the same modifier (the other Control, a Caps Lock remapped to Control, a Karabiner
+    /// virtual keyboard), so the release of this key read as still down and the hold never ended.
+    var deviceBit: UInt64? {
+        switch self {
+        case .leftControl: return 0x0000_0001
+        case .rightOption: return 0x0000_0040
+        case .rightCommand: return 0x0000_0010
+        default: return nil
+        }
+    }
+
+    func isPressed(in flags: CGEventFlags) -> Bool {
+        if let bit = deviceBit { return flags.rawValue & bit != 0 }
+        return flags.contains(flag)
     }
 }

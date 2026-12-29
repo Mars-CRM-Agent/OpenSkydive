@@ -81,6 +81,9 @@ public static class ActiveHotkeys
     /// <summary>The default before 0.1.6, migrated once by AppPrefs.</summary>
     public const string OldDefaultLauncher = "Ctrl+Space";
     public const string DefaultStop = "Ctrl+Alt+Esc";
+    public const string DefaultVoiceKey = "LeftAlt";
+    /// <summary>The voice key default before Left Alt, migrated once by AppPrefs.</summary>
+    public const string OldDefaultVoiceKey = "LeftCtrl";
 
     static bool suspended;
 
@@ -109,10 +112,11 @@ public static class ActiveHotkeys
         _ => null
     };
 
-    /// <summary>"LeftCtrl" -> "Left Ctrl" in the app language (macOS "Left ⌃" with the platform-word swap).</summary>
+    /// <summary>"LeftAlt" -> "Left Alt" in the app language.</summary>
     public static string VoiceKeyLabel(string code) => code switch
     {
         "LeftCtrl" => Loc.T("Key_LeftCtrl"),
+        "RightCtrl" => Loc.T("Key_RightCtrl"),
         "LeftAlt" => Loc.T("Key_LeftAlt"),
         "RightAlt" => Loc.T("Key_RightAlt"),
         "Off" => Loc.T("Key_Off"),

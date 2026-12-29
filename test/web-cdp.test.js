@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, existsSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { activePort, envPorts, openBackground, openPage, WebPage } from "../src/web-core/web-cdp.js";
 import { webRoute } from "../src/executor/web-route.js";
@@ -18,7 +18,7 @@ function fakeWs(answers = {}) {
 
 test("the DevTools port comes from the env or the browser's DevToolsActivePort file", () => {
   assert.deepEqual([...envPorts("chrome=9222, edge=x,brave=9333")], [["chrome", 9222], ["brave", 9333]]);
-  const read = (f) => { assert.match(f, /Google\/Chrome\/DevToolsActivePort$/); return "9229\n/devtools/browser/abc\n"; };
+  const read = (f) => { assert.equal(f, join(homedir(), "Library", "Application Support", "Google", "Chrome", "DevToolsActivePort")); return "9229\n/devtools/browser/abc\n"; };
   assert.deepEqual(activePort("chrome", { os: "darwin", read }), { port: 9229, path: "/devtools/browser/abc" });
   assert.deepEqual(activePort("edge", { os: "win32", env: { LOCALAPPDATA: "C:\\L" }, read: (f) => { assert.match(f, /Microsoft\\Edge\\User Data/); return "9300\n/devtools/browser/x"; } }), { port: 9300, path: "/devtools/browser/x" });
   assert.equal(activePort("safari", { os: "darwin", read }), null, "Safari has no DevTools port");

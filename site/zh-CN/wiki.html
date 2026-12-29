@@ -134,9 +134,9 @@
       <h2>自带原生内核，无需 ChatGPT 或 Codex。</h2>
       <div class="cards">
         <article><h3>辅助功能（macOS）</h3><p>让内置助手 <code>OpenSkydiveNative.app</code> 读取界面元素并在后台点击、输入，不移动你的鼠标。</p></article>
-        <article><h3>屏幕录制（macOS）</h3><p>通过 ScreenCaptureKit 只捕获目标应用的单个窗口，即使被其他窗口遮挡也能看清。</p></article>
+        <article><h3>屏幕录制（macOS）</h3><p>用来捕获目标应用的窗口，即使被其他窗口遮挡也能看清。语音任务和屏幕标注还会截取整个屏幕，发给执行任务的模型，密码管理器的窗口会先涂黑。你通过 MCP 连接的 agent 也可以自己截取这种图。浏览器里的密码管理器扩展面板不会涂黑，请先关掉它。</p></article>
         <article><h3>麦克风（按需）</h3><p>仅在你语音输入任务时使用；支持 Whisper、SenseVoice、Parakeet 本地语音模型离线转写。</p></article>
-        <article><h3>Windows 11</h3><p>提供桌面应用与 Rust <code>native-win</code> 执行器；经典 Win32、资源管理器与 XAML 可后台执行，Chromium/Electron 会提示 <code>needs-focus</code>。</p></article>
+        <article><h3>Windows</h3><p>支持 Windows 10（19041+）和 11，提供桌面应用与 Rust <code>native-win</code> 执行器；经典 Win32、资源管理器与 XAML 可后台执行，Chromium/Electron 短暂聚焦后交还前台，开放调试端口时走 CDP，终端和密码管理器会提示 <code>needs-focus</code>。</p></article>
       </div>
       <p class="muted" style="max-width:760px;margin-top:16px">提示：如果系统设置隐私列表里没出现 OpenSkydive，直接把引导浮窗里的应用图标拖进列表并打开开关即可。随时可用 <code>openskydive://permissions</code> 重新打开权限页。</p>
     </section>
@@ -146,7 +146,7 @@
       <h2>打字、说话、随时纠偏，设置也能一句话改好。</h2>
       <ul class="ticks">
         <li><strong>唤出与关闭：</strong>默认 <code>Ctrl+Space</code>（macOS）、<code>Ctrl+Alt+Space</code>（Windows），或点击程序坞图标；快捷键可在「设置 → 通用」自定义。</li>
-        <li><strong>语音输入：</strong>轻按左 Control 开始说话，或按住左 Control 说话；可在「设置 → 语音」下载本地模型并配置词汇替换表。</li>
+        <li><strong>语音输入：</strong>轻按左 Control（macOS）或左 Alt（Windows）开始说话，或按住说话；可在「设置 → 语音」下载本地模型并配置词汇替换表。</li>
         <li><strong>随时纠偏或停止：</strong>任务运行中直接发新消息即可实时改道；按 <code>Ctrl+Option+Esc</code> 随时中止。</li>
         <li><strong>原地改设置：</strong>直接在命令栏说“打开设置”“把输入框变大一点”或“把 OpenSkydive 换成中文/英文/繁體中文”即可生效。</li>
         <li><strong>OpenSkydive 自我问答：</strong>在命令栏直接问 OpenSkydive 自己的功能、鼠标、权限或快捷键，它会通过内置 <code>product_docs</code> 查阅这份官方文档并准确回答。</li>
@@ -187,6 +187,7 @@
   <footer class="wrap">
     <div class="foot-row">
       <span><img src="/assets/openskydive-512.png" alt="" width="20" height="20"> OpenSkydive · MIT 许可证</span>
+      <a href="privacy.html">隐私政策</a>
       <a href="https://github.com/Mars-CRM-Agent/OpenSkydive/blob/main/README.zh-CN.md">GitHub</a>
     </div>
     <p class="fine">OpenSkydive 是独立的开源项目，与 OpenAI 及本页提到的任何客户端都没有隶属、背书或关联关系；这些名称仅用于标明兼容的软件。</p>

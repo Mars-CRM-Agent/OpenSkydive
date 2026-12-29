@@ -7,11 +7,14 @@
 // and the agent memory (~/.local/state/openskydive/agent-memory.json): the last runs and the
 // current thread, shown to the planner as context. POST /agent/memory/reset clears it.
 import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync } from "node:fs";
+import { cleanVoice } from "./voiceconf.js";
 import { dirname, join } from "node:path";
 import { loadConfig } from "../config.js";
 import { isCloud } from "../account/index.js";
 import { SYSTEM_PROMPT } from "./tools.js";
+import { identityNote } from "./identity.js";
 import { reasoningLevel, withReasoning, checkLevel, CLAUDE_EFFORTS } from "./reasoning.js";
+import { asksScreen } from "../apps/words.js";
 
 export const DECIDERS = ["auto", "mcp", "local"];
 export const SPEEDS = {
@@ -76,6 +79,11 @@ export function saveAgentSettings(rt, patch = {}) {
   // Live video and the pinned pick (decider.js): a false or empty value removes the key, as the app's Settings do.
   if (patch.realtime !== undefined) { if (patch.realtime) next.realtime = true; else delete next.realtime; }
   if (patch.plannerPinned !== undefined) { if (patch.plannerPinned) next.plannerPinned = true; else delete next.plannerPinned; }
+  // The live model's voice (voiceconf.js): a patch merges into the stored {name, pace}; defaults remove the key.
+  if (patch.voice !== undefined) { const v = cleanVoice({ ...(next.voice ?? {}), ...patch.voice }); if (v) next.voice = v; else delete next.voice; }
+  // The Claude Code decider the service starts itself (claude-decider.js): true brings it back on the next start.
+  if (patch.claudeAuto !== undefined) { if (patch.claudeAuto) next.claudeAuto = true; else delete next.claudeAuto; }
+  if (patch.antigravityAuto !== undefined) { if (patch.antigravityAuto) next.antigravityAuto = true; else delete next.antigravityAuto; }
   if (patch.beforeLive !== undefined) { if (patch.beforeLive) next.beforeLive = String(patch.beforeLive); else delete next.beforeLive; }
   if (patch.claudeModel !== undefined) {
     const m = String(patch.claudeModel).trim();
@@ -157,12 +165,13 @@ export class AgentMemory {
 // is being made again, and that run's answer ("I have created …") would read as already done.
 const sameWords = (a, b) => String(a).trim().toLowerCase().replace(/\s+/g, " ") === String(b).trim().toLowerCase().replace(/\s+/g, " ");
 
-export function systemPrompt(settings, past = [], current = "") {
-  let s = SYSTEM_PROMPT;
+// `provider`: the planner of this run, named only for a question about the model (identity.js).
+export function systemPrompt(settings, past = [], current = "", provider = null) {
+  let s = `${identityNote(provider)}\n\n${SYSTEM_PROMPT}`;
   const runs = (Array.isArray(past) ? past : past.load()).filter((r) => !current || !sameWords(r.instruction, current));
   if (runs.length) {
     s += `\n\nRecent tasks, newest last (context only: an answer is what was said then, not the screen now; do not redo them unless asked. What blocked them, such as a locked screen or a missing window, may have changed since: look again with a tool before you answer from them):\n` +
-      runs.map((r) => `- "${r.instruction}" -> ${r.state === "stopped" ? "(stopped by the user)" : `${r.ok ? "" : "(not finished) "}${String(r.answer).slice(0, 200)}`}`).join("\n");
+      runs.map((r) => `- "${r.instruction}" -> ${r.state === "stopped" ? "(stopped by the user)" : `${r.ok ? "" : "(not finished) "}${asksScreen(r.instruction) ? "(told what was on the screen then; it may have changed)" : String(r.answer).slice(0, 200)}`}`).join("\n");
   }
   if (typeof settings.instructions === "string" && settings.instructions.trim()) {
     s += `\n\nThe user's standing instructions:\n${settings.instructions.trim().slice(0, 4000)}`;

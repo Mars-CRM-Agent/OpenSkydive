@@ -6,9 +6,10 @@
 // It queues itself on the host-wide live queue (`openskydive queue --app <each scenario app>`)
 // with FOCUS_STEAL_OK=1, then: silence the other tools -> clean frame (lib/clean.js) -> scenario
 // setup -> park its windows in the recorded region -> readback must fail -> record -> tool.start
-// (t0 = Return, or the POST for OpenSkydive) -> readback every 250 ms until it passes or the
-// timeout (180 s; 10 s after the tool says it is done) -> stop the tool -> 3.5 s tail -> stop
-// recording -> reset, restore -> append a row to <out>/results.json and write a contact sheet.
+// (t0 = Return, or the POST for OpenSkydive) -> readback every 2 s until it passes or the
+// timeout (180 s; 4 s after the tool says it is done) -> stop the tool -> 3.5 s tail -> stop
+// recording -> reset, restore -> transcode the recording (lib/take-cleanup.js: the test machine is restored
+// first) -> append a row to <out>/results.json and write a contact sheet.
 // Pass is the scenario's own readback, never the tool's answer; ms runs from t0 to the start of
 // the readback that passed. --rehearse does everything up to typing the prompt, then clears it:
 // no recording, no Return, no row.
@@ -20,12 +21,16 @@ import { TOOLS } from "./drivers/index.js";
 import { TOOL_BUNDLES, TOOL_OWNERS, silence, unsilence } from "./drivers/common.js";
 import { RECT, frameWatch, park, preflight, privacyMasks, restore } from "./lib/clean.js";
 import { follower } from "./lib/follow.js";
+import { pollRound } from "./lib/poll.js";
 import { appNames, apps, hidePids, mainDisplay, windows } from "./lib/mac.js";
 import { Recorder } from "./lib/recorder.js";
 import { appendRow, outDir } from "./lib/results.js";
 import { loadScenario } from "./lib/scenarios.js";
+import { requeueEnv } from "./lib/requeue-guard.js";
+import { onInterrupt, takeCleanup } from "./lib/take-cleanup.js";
 import { contactSheet } from "./lib/sheet.js";
 import { sleep } from "./lib/sh.js";
+import { SPAWN_EACH } from "../compare/osa.js";
 
 // Window owners of the tool being recorded. The other tools' windows count as dirty: another session's
 // OpenSkydive observe reopened its command bar, listening, in the middle of a Freefall take.
@@ -36,10 +41,20 @@ const positional = args.filter((a, i) => !a.startsWith("--") && !["--out", "--ti
 const [scenarioId, toolId] = positional;
 const rehearse = args.includes("--rehearse");
 const timeoutS = Number(flag("--timeout") ?? 180);
+// Every poll round starts short-lived GUI clients (the readback's osascripts, the frame watch's and the
+// follower's window lists), and WindowServer keeps one Mach port per exited client until logout: at
+// 250 ms a failing 180 s take left 1.3k-2k of them (2026-12-23). Rounds start POLL_MS apart, and the
+// loop stops DONE_GRACE_MS after the tool reports done. `ms` resolution is POLL_MS (row.poll_ms).
+const POLL_MS = 2000;
+const DONE_GRACE_MS = 4000;
 
 async function main() {
   if (!scenarioId || !TOOLS[toolId]) {
     console.error("usage: take.js <scenario> <osd|skydive|freefall> [--out <dir>] [--timeout <s>] [--rehearse]");
+    return 2;
+  }
+  if (SPAWN_EACH) {
+    console.error("take: OSD_BENCH_OSA=spawn starts one osascript per call; it is for step-loop.js's control run only");
     return 2;
   }
   const scenario = await loadScenario(scenarioId);
@@ -63,21 +78,10 @@ async function main() {
     rmSync(saved, { force: true });
   }
 
-  const cleanup = async () => {
-    if (live.done) return;
-    live.done = true;
-    const errors = [];
-    const step = async (name, f) => { try { await f(); } catch (e) { errors.push(`${name}: ${e.message}`); } };
-    if (live.running) await step("stop", () => tool.stop());
-    if (live.rec) await step("recorder", async () => { live.result = await live.rec.stop(); });
-    await step("reset", () => scenario.reset());
-    await step("disarm", () => tool.disarm());
-    await step("unsilence", () => unsilence(live.undo));
-    if (live.state) errors.push(...(await restore(live.state)));
-    if (errors.length) row.cleanup_errors = errors;
-    else rmSync(saved, { force: true });
-  };
-  for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, async () => { row.error = `interrupted (${sig})`; await cleanup(); process.exit(130); });
+  const cleanup = takeCleanup({ live, row, tool, scenario, unsilence, restore, done: () => rmSync(saved, { force: true }) });
+  // A signal, also one during the normal end below, waits for that same end before it exits 130.
+  const interrupted = onInterrupt({ live, row, cleanup });
+  for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => interrupted(sig));
 
   try {
     live.undo = await silence(family);
@@ -128,6 +132,8 @@ async function main() {
   } finally {
     await cleanup();
   }
+  // The signal handler prints the row and exits 130; an interrupted take is never appended as a result.
+  if (live.interrupted) return new Promise(() => {});
   if (rehearse) {
     delete row.maskRects;
     console.log(JSON.stringify({ rehearse: row.error ? "failed" : "ok", ...row }, null, 1));
@@ -145,7 +151,8 @@ async function record(scenario, tool, file, dir, row, live) {
   delete row.maskRects;
   if (existsSync(file)) renameSync(file, join(dir, `${tool.id}-${Date.now()}.mov`));
   const display = await mainDisplay();
-  live.rec = new Recorder({ file, crop: RECT, scale: display.scale, masks });
+  // The guard ends the recording on its own after the task timeout plus setup, readback and the 3.5 s tail.
+  live.rec = new Recorder({ file, crop: RECT, scale: display.scale, masks, maxSeconds: timeoutS + 120 });
   await live.rec.start();
   const watch = frameWatch([...ownOwners(tool.family ?? tool.id), ...(await appNames(scenario.apps))], live.state);
   // Windows the task opens later are moved into the region as they appear (lib/follow.js).
@@ -157,10 +164,7 @@ async function record(scenario, tool, file, dir, row, live) {
   let last = null, passAt = null, doneAt = null, passReadMs = null, maxReadMs = 0;
   while (Date.now() < t0 + timeoutS * 1000) {
     const at = Date.now();
-    const timed = scenario.readback().catch((e) => ({ pass: false, detail: `readback error: ${e.message}` }))
-      .then((r) => ({ r, ms: Date.now() - at }));
-    follow?.sample(at - t0);
-    const [{ r: rb, ms: readMs }] = await Promise.all([timed, watch.sample(at - t0)]);
+    const { rb, readMs } = await pollRound({ scenario, watch, follow, at, t0 });
     last = rb;
     maxReadMs = Math.max(maxReadMs, readMs);
     // The pass time is the start of the first passing readback; readback_ms (its duration) is the resolution.
@@ -169,9 +173,9 @@ async function record(scenario, tool, file, dir, row, live) {
     if (st?.state === "done") {
       doneAt ??= Date.now();
       row.tool_answer = String(st.text ?? "").slice(0, 300);
-      if (Date.now() - doneAt > 10000) break;
+      if (Date.now() - doneAt > DONE_GRACE_MS) break;
     }
-    await sleep(Math.max(0, 250 - (Date.now() - at)));
+    await sleep(Math.max(0, POLL_MS - (Date.now() - at)));
   }
   const endAt = passAt ?? Date.now();
   // Bring the result window forward after passAt is recorded so the 3.5 s tail shows it clearly (timing is untouched).
@@ -184,12 +188,13 @@ async function record(scenario, tool, file, dir, row, live) {
   if (tool.stats) row.tool_stats = await tool.stats().catch(() => null);
   await watch.sample(Date.now() - t0);
   if (follow) { await follow.sample(Date.now() - t0); row.followed = follow.moved(); }
-  const r = await live.rec.stop();
-  live.rec = null;
-  Object.assign(row, { pass: Boolean(passAt), ms: endAt - t0, detail: last?.detail ?? null, file,
+  // The capture ends here; the transcode waits until cleanup has restored the test machine (lib/take-cleanup.js).
+  await live.rec.end();
+  Object.assign(row, { pass: Boolean(passAt), ms: endAt - t0, detail: last?.detail ?? null, file, dirty: watch.dirty(),
+    readback_ms: passReadMs, readback_ms_max: maxReadMs, poll_ms: POLL_MS });
+  live.fill = (r) => Object.assign(row, {
     t0_offset_s: +((t0 - r.startWall) / 1000).toFixed(3), end_offset_s: +((endAt - r.startWall) / 1000).toFixed(3),
-      frames: r.frames, duration_s: r.duration, recorder: r.backend, recording_short_s: r.short_s, dirty: watch.dirty(),
-    readback_ms: passReadMs, readback_ms_max: maxReadMs });
+    frames: r.frames, duration_s: r.duration, recorder: r.backend, recording_short_s: r.short_s });
     if (!passAt) row.failure = doneAt ? "the tool finished but the readback did not pass" : `no pass within ${timeoutS} s`;
 }
 
@@ -198,7 +203,7 @@ function requeue(scenario) {
   const self = fileURLToPath(import.meta.url);
   const q = ["queue", ...scenario.apps.flatMap((a) => ["--app", a]), "--", process.execPath, self, ...args];
   return new Promise((ok) => {
-    const child = spawn("openskydive", q, { stdio: "inherit", env: { ...process.env, FOCUS_STEAL_OK: "1" } });
+    const child = spawn("openskydive", q, { stdio: "inherit", env: requeueEnv({ FOCUS_STEAL_OK: "1" }) });
     child.on("exit", (code) => ok(code ?? 1));
   });
 }

@@ -6,13 +6,29 @@ Status: verified end to end on 2026-12-15 over native Streamable HTTP (`http://1
 |---|---|
 | Client | WorkBuddy AI for macOS 5.11.4 (`com.workbuddy.workbuddy-ai`, official `workbuddy.ai` arm64 DMG) |
 | Transport | Native Streamable HTTP (`type: "http"`, stateless) |
-| Config file | `~/.workbuddy-ai/mcp.json` |
+| Config file | `~/.workbuddy-ai/mcp.json` (international), `~/.workbuddy/mcp.json` (mainland China) |
 | Tools seen | 2 (`observe`, `act`) |
+
+## Two editions
+
+WorkBuddy ships two editions that read different files. Writing the other edition's file does nothing:
+the server never appears under Custom connectors.
+
+| Edition | macOS bundle id | User MCP file |
+|---|---|---|
+| International (workbuddy.ai) | `com.workbuddy.workbuddy-ai` | `~/.workbuddy-ai/mcp.json` |
+| Mainland China (workbuddy.cn) | `com.tencent.workbuddy.mac` | `~/.workbuddy/mcp.json` |
+
+The end-to-end run above used the international edition. For the mainland China edition (5.13.2, checked
+2026-12-25) the path comes from [Tencent's MCP guide](https://www.codebuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/MCP-Guide)
+and the app's own `dataFolderName` (`.workbuddy`). The app's bundled CLI, pointed at that folder, connected
+to OpenSkydive with the entry below. A signed-in chat in that edition has not been run. On Windows the same
+folder names are expected under `%USERPROFILE%`; not verified.
 
 ## Setup
 
 1. Ensure OpenSkydive.app is running and its service is healthy (`curl -s http://127.0.0.1:18790/health`).
-2. Add `openskydive` to `~/.workbuddy-ai/mcp.json` (back up the file first if it already exists):
+2. Add `openskydive` to your edition's MCP file (table above) (back up the file first if it already exists):
 
    ```json
    {
@@ -25,7 +41,7 @@ Status: verified end to end on 2026-12-15 over native Streamable HTTP (`http://1
    }
    ```
 
-3. Restart WorkBuddy AI if it was already running so the user MCP provider picks up `~/.workbuddy-ai/mcp.json`.
+3. Restart WorkBuddy AI if it was already running so the user MCP provider picks up the file.
 4. In WorkBuddy AI, open **Experts · Skills · Connectors → Connectors → Custom connectors**, locate `openskydive`, and click **Trust**. WorkBuddy immediately probes the server (`state=ready`) and indexes `observe` and `act` in `~/.workbuddy-ai/mcp-tool-list.json`.
 
 ## Verify

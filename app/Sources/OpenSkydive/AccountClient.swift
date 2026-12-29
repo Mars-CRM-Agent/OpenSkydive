@@ -1,7 +1,8 @@
 // Client for the service's optional account routes (src/account/routes.js, docs/account.md):
 //   GET /account, POST /account/login -> {url}, /account/refresh, /account/logout, /account/hosted {enabled}
-//   GET /account/plans, POST /account/checkout {plan, currency, method?} -> {url}
-//   GET /account/logs (files to send), POST /account/logs {note} -> {id}
+//   GET /account/plans, POST /account/checkout {plan, currency, method?} -> {url}, POST /account/funnel {name, props}
+//   GET /account/logs (files to send), POST /account/logs {note} -> {id} (signed out too)
+//   GET /account/diag-id -> {id, kind, install_id} (the menu bar's "Copy Diagnostic ID": MenuDiagnostics.swift)
 //   GET /account/memory, POST /account/memory {enabled}, DELETE /account/memory/<id>
 //   POST /account/usage-log {enabled} (docs/usage-log.md)
 //   GET /account/skills (no text), GET /account/skills/<id> (with text), POST /account/skills/sync
@@ -42,6 +43,12 @@ struct AccountStatus: Decodable, Equatable {
         let left = limit - (c.used ?? 0)
         return left > 0 ? left : nil
     }
+}
+
+/// What "Copy Diagnostic ID" copies: `kind` is `user` (signed in) or `install`.
+struct DiagnosticID: Decodable, Equatable {
+    let id: String
+    let kind: String
 }
 
 struct AccountPlan: Decodable, Identifiable, Equatable {
@@ -110,10 +117,26 @@ struct AccountClient {
     }
 
     func plans() async throws -> AccountPlansResult { try await call("GET", "account/plans") }
-    func logFiles() async throws -> [AccountFile] { (try await call("GET", "account/logs") as Files).files }
-    func sendLogs(note: String) async throws -> String {
-        (try await call("POST", "account/logs", ["note": note, "client": "macOS app"], timeout: 90) as Ticket).id
+    /// One purchase-funnel event (PurchaseFunnel); never waits for a service that is not there.
+    func funnel(_ name: String, _ props: [String: Any]) async throws {
+        let _: Empty = try await call("POST", "account/funnel", ["name": name, "props": props], timeout: 5, patience: 0)
     }
+    /// The log upload, through the service or, while it is down, without it (OfflineLogs, #157).
+    func logFiles() async throws -> [AccountFile] {
+        do { return (try await call("GET", "account/logs", patience: 2) as Files).files }
+        catch let e as AccountError where e.code == Self.noService { return try await OfflineLogs.files() }
+    }
+    func sendLogs(note: String) async throws -> String {
+        do { return (try await call("POST", "account/logs", ["note": note, "client": "macOS app"], timeout: 90, patience: 2) as Ticket).id }
+        catch let e as AccountError where e.code == Self.noService { return try await OfflineLogs.send(note: note, client: "macOS app") }
+    }
+    /// The User ID signed in, else this install's ID; read by the service's own command while the service is down.
+    func diagnosticId() async throws -> DiagnosticID {
+        do { return try await call("GET", "account/diag-id", patience: 2) }
+        catch let e as AccountError where e.code == Self.noService { return try await OfflineLogs.diagnosticId() }
+    }
+    /// The code of a call nobody answered on the service port (not running, or restarting).
+    static let noService = "no_service"
     func memory() async throws -> [MemoryNote] { (try await call("GET", "account/memory") as Notes).notes }
     func skillList() async throws -> SkillList { try await call("GET", "account/skills") }
     func skill(_ id: String) async throws -> SkillInfo { try await call("GET", "account/skills/\(escape(id))") }
@@ -146,7 +169,7 @@ struct AccountClient {
     }
 
     private func call<T: Decodable>(_ method: String, _ path: String, _ body: [String: Any]? = nil,
-                                    timeout: TimeInterval = 20) async throws -> T {
+                                    timeout: TimeInterval = 20, patience: Int = 20) async throws -> T {
         // `path` arrives escaped (escape(_:)); appendingPathComponent would escape its `%` a second time.
         let root = base.absoluteString.replacingOccurrences(of: "/+$", with: "", options: .regularExpression)
         guard let url = URL(string: "\(root)/\(path)") else { throw AccountError(message: "bad URL") }
@@ -156,7 +179,7 @@ struct AccountClient {
             req.setValue("application/json", forHTTPHeaderField: "content-type")
             req.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
-        let (data, resp) = try await Self.sendWaitingForService(req)
+        let (data, resp) = try await Self.sendWaitingForService(req, patience: patience)
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
@@ -173,7 +196,7 @@ struct AccountClient {
         var waited = 0
         while true {
             do { return try await URLSession.shared.data(for: req) } catch let e as URLError where serviceAbsent(e) {
-                guard waited < patience else { throw AccountError(message: String(ui: "OpenSkydive is still starting up. Please try again in a moment.")) }
+                guard waited < patience else { throw AccountError(message: String(ui: "OpenSkydive is still starting up. Please try again in a moment."), code: noService) }
                 waited += 1
                 try await Task.sleep(for: .seconds(1))
             }

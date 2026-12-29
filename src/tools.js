@@ -9,13 +9,15 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { setProviderSource } from "./relay/chain.js";
 import { ListToolsRequestSchema, CallToolRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { loadConfig } from "./config.js";
 import { createExecutor } from "./executor/native/backend.js";
+import { bindScope } from "./executor/native/bind.js";
 import { Vision } from "./vision/index.js";
 import { Engine } from "./engine.js";
 import { describeScreen } from "./agent/screen.js";
+import { AppInventory } from "./apps/inventory.js"; import { screenPicture } from "./apps/screen-picture.js";
 import { imageSize } from "./vision/grounding.js";
 import { agentName, resolveStep } from "./step.js";
 import { observeApp } from "./screentext.js";
@@ -29,9 +31,11 @@ import { mcpBrowserRefusal } from "./executor/mcp-browser.js";
 import { DISCOVERY_TOOLS, isDiscoveryTool, callDiscoveryTool } from "./discovery/index.js";
 import { Points } from "./point/index.js";
 import { pointConfig } from "./point/config.js";
+import { ConsentGate, consentScope, withConsentScope } from "./consent/index.js";
+import { addGrant, hasGrant } from "./executor/highrisk-grants.js";
+import { VERSION } from "./version.js";
 
-// The package's own version, so a release's version commit (package.json only) reaches /health and MCP.
-export const VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+export { VERSION };
 
 const COND = {
   type: "object",
@@ -39,7 +43,7 @@ const COND = {
   properties: { ax_contains: { type: "string" }, ax_absent: { type: "string" }, screen_changed: { type: "boolean" }, vision: { type: "string" } },
 };
 const APP = { type: "string", description: "Bundle id, app name or .app path" };
-const MAX_WIDTH = { type: "number", description: "Cap the screenshot's width in pixels (e.g. 1280): a smaller image returns faster; click coordinates are then in that image's pixels" };
+const MAX_WIDTH = { type: "number", description: "Cap the screenshot's width in pixels (e.g. 1280): a smaller image returns faster and costs the model fewer tokens; click coordinates are then in that image's pixels" };
 const STATE = { type: "string", description: "AX tree returned after the plan: \"full\" (default), \"none\", or \"a|b\" for only the lines containing a or b" };
 
 export const TOOLS = [
@@ -93,10 +97,14 @@ export class Runtime {
     setProviderSource(() => this.cfg.providers); // provider fallbacks resolve by name (src/relay/chain.js)
     if (!deps.log) mkdirSync(cfg.logDir, { recursive: true });
     this.log = deps.log ?? ((m) => appendFileSync(join(cfg.logDir, "openskydive.log"), `${new Date().toISOString()} ${process.pid} ${m}\n`));
-    this.executor = deps.executor ?? createExecutor(cfg.executor, this.log);
-    this.engine = new Engine(this.executor, deps.vision ?? new Vision(cfg.provider), { pollMs: cfg.pollMs });
+    this.consent = deps.consent ?? new ConsentGate({ log: this.log, grant: addGrant, hasGrant }); // payment & high-risk consent (consent/)
+    this.executor = deps.executor ?? createExecutor(cfg.executor, this.log, undefined, this.consent);
+    this.engine = new Engine(this.executor, deps.vision ?? new Vision(cfg.provider), { pollMs: cfg.pollMs, consent: this.consent });
     // The windows on screen, named to the built-in planner when a run starts (agent/screen.js); tests with a fake executor get none.
     this.screen = deps.executor ? deps.screen ?? null : () => describeScreen({ client: this.executor?.client });
+    // The apps this computer has (apps/inventory.js), for the runs a user starts; none in unit tests unless given.
+    this.apps = deps.apps ?? (deps.executor || process.env.NODE_TEST_CONTEXT ? null : new AppInventory({ log: this.log }));
+    this.picture = deps.picture ?? (deps.executor || process.env.NODE_TEST_CONTEXT ? null : screenPicture(this.executor)); // the main screen, for a task the user speaks (apps/screen-picture.js)
     this.judge = !deps.executor; // the planner's answers get a verdict (agent/verify.js); scripted test brains have none to give
     this.lanes = new Lanes();
     this.desk = deps.desk ?? null;
@@ -121,7 +129,7 @@ export class Runtime {
   // calls inside one model turn and ends the turn with endTurn(apps). label names the request in
   // /health; signal (its client's) drops it while it still waits; owner (the agent session) with
   // indexed (the plan clicks AX element indices) refuses indices another agent's read renumbered.
-  async run(fn, { reset = true, app = null, exclusive = false, shared = false, label = null, signal = null, owner = null, indexed = false } = {}) {
+  async run(fn, { reset = true, app = null, exclusive = false, shared = false, label = null, signal = null, owner = null, scope = owner, indexed = false } = {}) {
     const appKey = app && (this.executor.concurrent || owner) ? await this.appKey(app) : null;
     const key = exclusive || this.desk === "all" || !this.executor.concurrent ? null : appKey;
     // The desk comes before the lanes: while another process holds the front, this process's
@@ -133,7 +141,7 @@ export class Runtime {
         if (waitedMs > 1000) this.log(`queue: ${label ?? app ?? "request"} waited ${waitedMs} ms for its lane`);
         const prev = indexed && owner && appKey ? this.owners.get(appKey) : null;
         if (prev && prev.owner !== owner) throw renumbered(app, prev);
-        try { return await fn(); } finally {
+        try { return await bindScope.run(scope, fn); } finally { // scope: the run window bindings belong to (native/bind.js)
           if (owner && appKey) this.owners.set(appKey, { owner, label });
           if (reset) await this.executor.reset(...(key === null ? [] : [app]));
         }
@@ -171,7 +179,7 @@ export class Runtime {
   // to interrupt an act and to show its steps on the HUD.
   // hooks.owner (default the client's name) is the agent session that owns element indices it read;
   // hooks.queued (the MCP request's signal) drops the call while it waits for its lane.
-  async call(name, args = {}, client = "unknown", { owner, queued = null, grant = null, ...hooks } = {}) {
+  async call(name, args = {}, client = "unknown", { owner, queued = null, grant = null, scope, ...hooks } = {}) {
     const t0 = Date.now();
     if (isDiscoveryTool(name)) {
       const result = await callDiscoveryTool(this, name, args, client, { owner, queued, grant, ...hooks });
@@ -214,7 +222,10 @@ export class Runtime {
               this.onStep({ ...ev, source: "mcp", agent: agentName(client), agent_id: `mcp:${client}`, t: Date.now() });
             },
           };
-          const { image: img, ...rest } = await this.engine.plan(args, effective);
+          // Carry run scope (payment + high-risk once grants) or create a per-call scope for direct MCP clients.
+          const cur = consentScope();
+          const scopeObj = cur.run ? cur : { client: agentName(client), signal: hooks.signal ?? queued, once: cur.once ?? new Set() };
+          const { image: img, ...rest } = await withConsentScope(scopeObj, () => this.engine.plan(args, effective));
           used({ ok: rest.ok, failed: rest.failed });
           if (args.app && rest.state && (!args.state || args.state === "full")) this.latest.set(args.app, rest.state);
           const shift = rest.ok && args.steps?.findLast?.((s) => s && "shift" in s);
@@ -223,7 +234,7 @@ export class Runtime {
           return formatActResult({ app: args.app, rest, mode, extras });
         }
         throw new Error(`unknown tool ${name}`);
-      }, { ...lane, label, signal: queued, owner: who });
+      }, { ...lane, label, signal: queued, owner: who, scope: scope ?? who });
       this.log(`${client} ${name} ${args.app} ok=${!result.isError} ${Date.now() - t0}ms owner=${who.slice(0, 20)}`);
       return result;
     } catch (e) {

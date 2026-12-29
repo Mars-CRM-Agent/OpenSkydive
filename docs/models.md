@@ -18,6 +18,10 @@ Configure providers in `~/.config/openskydive/config.json`, or with `OPENSKYDIVE
 }
 ```
 
+The `local-qwen4` entry as shipped also finds an oMLX server on its default port: when nothing answers on
+8130, requests go to `http://127.0.0.1:8000/v1` if the server there lists `qwen4`. An edited `baseUrl` or
+`model` is used as written.
+
 `convention` sets how the model writes coordinates: `norm1000` (Qwen native `point_2d`), `norm1000yx`
 (Gemini native `[y, x]` on a 0-1000 grid), `norm1` (fractions) or `pixels`. A wrong convention puts clicks in
 the wrong place, so benchmark a new model first with `node bench/grounding-conventions.js <provider>`, which

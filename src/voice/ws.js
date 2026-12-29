@@ -55,13 +55,16 @@ function wrap(socket, { mask = false, head = Buffer.alloc(0) } = {}) {
     }
   };
   socket.on("data", (chunk) => { buf = Buffer.concat([buf, chunk]); read(); });
-  socket.on("close", finish);
-  socket.on("error", finish);
+  // Frames that came in the handshake's own packet (`head`) are read a moment later, once the caller has set its
+  // handlers. A peer that hangs up at once can end the socket before that moment: read them before closing.
+  const over = () => { if (!closed) read(); finish(); };
+  socket.on("close", over);
+  socket.on("error", over);
   // A peer that leaves without a close frame (a dropped .NET ClientWebSocket, a killed app) sends only FIN; an
   // upgraded server socket is half-open then and never emits "close", so a relay would keep its own upstream
   // socket open with no audio. FIN ends this side too.
-  socket.on("end", () => { socket.end(); finish(); });
-  if (buf.length) setImmediate(read);
+  socket.on("end", () => { over(); socket.end(); });
+  if (buf.length) setImmediate(() => { if (!closed) read(); });
 
   return {
     send: (text) => frame(1, Buffer.from(text, "utf8")),

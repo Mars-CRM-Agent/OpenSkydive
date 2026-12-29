@@ -1,15 +1,17 @@
 // Release steps: status, prepare (a notarized candidate from a fresh clone of origin/main), publish (only on
-// an explicit confirmation) and discard. A candidate lives in ~/.local/state/openskydive/release until it is
+// an explicit confirmation and a passing Windows test run) and discard. A candidate lives in ~/.local/state/openskydive/release until it is
 // published or replaced; publish refuses a candidate whose base is no longer origin/main (docs/releasing.md).
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { addEntry } from "./changelog.js";
 import { loadOssConfig, uploadReleaseToOss } from "./oss.js";
 import { bumpVersion, draftNotes, nextVersion, shipped } from "./plan.js";
+import { pruneReleases } from "./prune.js";
 import { buildWindows } from "./windows.js";
+import { requireWindowsBuild } from "./windows-ci.js";
 
 export const REPO = "Mars-CRM-Agent/OpenSkydive";
 const URL = `https://github.com/${REPO}`;
@@ -23,6 +25,78 @@ const log = (line) => process.stderr.write(`release: ${line}\n`);
 
 export function readCandidate() {
   try { return JSON.parse(readFileSync(CANDIDATE, "utf8")); } catch { return null; }
+}
+
+/** Shared hard release hold file (~/.local/state/openskydive/release-hold.json). */
+export function holdPath() {
+  return join(homedir(), ".local/state/openskydive/release-hold.json");
+}
+
+/**
+ * Reads the shared release hold file. File existence alone enables the hold; corrupt or unreadable files fail closed
+ * as held. Returns null only when the file does not exist (ENOENT).
+ */
+export function readReleaseHold() {
+  const path = holdPath();
+  try {
+    lstatSync(path);
+  } catch (err) {
+    if (err && err.code === "ENOENT") return null;
+    return {
+      active: true,
+      path,
+      corrupt: true,
+      error: `stat failed: ${err?.message ?? String(err)}`,
+      reason: `release hold file unreadable: ${err?.message ?? String(err)}`,
+    };
+  }
+  let raw;
+  try {
+    raw = readFileSync(path, "utf8");
+  } catch (err) {
+    return {
+      active: true,
+      path,
+      corrupt: true,
+      error: `read failed: ${err?.message ?? String(err)}`,
+      reason: `release hold file unreadable: ${err?.message ?? String(err)}`,
+    };
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return {
+        active: true,
+        path,
+        corrupt: true,
+        error: "expected JSON object",
+        reason: "release hold file corrupt (expected JSON object)",
+      };
+    }
+    const reason = typeof parsed.reason === "string" && parsed.reason.trim()
+      ? parsed.reason.trim()
+      : "release hold active (no reason specified)";
+    return { ...parsed, active: true, path, reason };
+  } catch (err) {
+    return {
+      active: true,
+      path,
+      corrupt: true,
+      error: `invalid JSON: ${err?.message ?? String(err)}`,
+      reason: `release hold file corrupt: ${err?.message ?? String(err)}`,
+    };
+  }
+}
+
+function assertNoReleaseHold(stage) {
+  const hold = readReleaseHold();
+  if (!hold) return;
+  const parts = [`release hold active (${stage}): ${hold.reason}`];
+  if (hold.by) parts.push(`by ${hold.by}`);
+  if (hold.at) parts.push(`at ${hold.at}`);
+  if (hold.until_note) parts.push(`(${hold.until_note})`);
+  parts.push(`[${hold.path}]`);
+  throw new Error(parts.join(" "));
 }
 
 /** Shipped commits on origin/main since the last v* tag, the next version and whether a candidate is due. */
@@ -46,7 +120,7 @@ export function status(repo) {
   const pending = candidate?.state === "ready" ? candidate : null;
   const changed = lastTag ? commits.length > 0 : true;
   return { head, last_tag: lastTag, next_version: nextVersion(lastTag, pkg.version), commits, candidate: pending,
-    due: changed && !(pending && pending.base === head) };
+    due: changed && !(pending && pending.base === head), hold: readReleaseHold() };
 }
 
 /** Builds a notarized candidate of origin/main from a fresh clone, and its Windows installer; never pushes. */
@@ -98,14 +172,19 @@ export async function prepare(repo, { notesOnly = false, windows = true } = {}) 
   return candidate;
 }
 
-/** Publishes the ready candidate: version commit to main, tag, GitHub release, and OSS CDN upload (when configured). */
-export async function publish(repo, version, { unsignedWindows = false, skipOss = false } = {}) {
+/**
+ * Publishes the ready candidate: version commit to main, then, once the osd-windows run of that commit passed
+ * (windows-ci.js; no flag skips it), tag, GitHub release, and OSS CDN upload (when configured). After a stop at the
+ * gate the version commit stays on main and publish can be run again for the same candidate.
+ */
+export async function publish(repo, version, { unsignedWindows = false, skipOss = false } = {}, { gate = requireWindowsBuild, gh = (args) => sh("gh", args) } = {}) {
+  assertNoReleaseHold("before publish");
   const c = readCandidate();
   if (!c || c.state !== "ready") throw new Error("no ready candidate (node bin/release.js prepare)");
   if (c.version !== version) throw new Error(`the ready candidate is v${c.version}, not v${version}`);
   git(repo, "fetch", "-q", "origin");
   const head = git(repo, "rev-parse", "origin/main");
-  if (head !== c.base) throw new Error(`origin/main moved from ${c.base.slice(0, 7)} to ${head.slice(0, 7)}; prepare again`);
+  if (head !== c.base && head !== c.commit) throw new Error(`origin/main moved from ${c.base.slice(0, 7)} to ${head.slice(0, 7)}; prepare again`);
   if (createHash("sha256").update(readFileSync(c.zip)).digest("hex") !== c.sha256) throw new Error("the candidate zip changed since prepare");
   if (!c.dmg || createHash("sha256").update(readFileSync(c.dmg)).digest("hex") !== c.dmg_sha256) throw new Error("the candidate disk image is missing or changed since prepare");
   const winAssets = windowsAssets(c, { unsignedWindows });
@@ -114,10 +193,13 @@ export async function publish(repo, version, { unsignedWindows = false, skipOss 
   const stable = join(STATE, version, "OpenSkydive.dmg");
   copyFileSync(c.dmg, stable);
   const src = join(STATE, version, "src");
-  if (c.commit !== c.base) git(src, "push", "-q", "origin", "HEAD:refs/heads/main");
+  if (head !== c.commit) git(src, "push", "-q", "origin", `${c.commit}:refs/heads/main`);
+  const windowsRun = await gate(c.commit, { log });
+  log(`Windows tests passed: ${windowsRun.logUrl ?? windowsRun.id}`);
+  assertNoReleaseHold("before tag and upload");
   git(src, "tag", "-a", `v${version}`, c.commit, "-m", `OpenSkydive v${version}`);
   git(src, "push", "-q", "origin", `v${version}`);
-  const url = sh("gh", ["release", "create", `v${version}`, c.dmg, stable, c.zip, ...winAssets, "--repo", REPO, "--title", `OpenSkydive v${version}`,
+  const url = gh(["release", "create", `v${version}`, c.dmg, stable, c.zip, ...winAssets, "--repo", REPO, "--title", `OpenSkydive v${version}`,
     "--notes-file", c.notes, "--verify-tag"]);
   const publishedAt = new Date().toISOString();
   const changelog = recordChangelog(src, version, publishedAt.slice(0, 10), c.notes);
@@ -135,8 +217,14 @@ export async function publish(repo, version, { unsignedWindows = false, skipOss 
       });
     }
   }
-  const done = { ...c, state: "published", url, published_at: publishedAt, changelog, ...(oss ? { oss: oss.uploaded } : {}) };
+  const done = { ...c, state: "published", url, published_at: publishedAt, windows_run: windowsRun.logUrl ?? windowsRun.id, changelog, ...(oss ? { oss: oss.uploaded } : {}) };
   writeFileSync(CANDIDATE, `${JSON.stringify(done, null, 2)}\n`);
+  // The release is out: a failed cleanup is reported, never thrown.
+  try {
+    log(`build output removed: ${pruneReleases(STATE).join(", ") || "none"}`);
+  } catch (e) {
+    log(`build output not removed: ${e.message}`);
+  }
   return done;
 }
 
@@ -146,6 +234,8 @@ export async function publish(repo, version, { unsignedWindows = false, skipOss 
  */
 export function recordChangelog(src, version, date, notesPath) {
   try {
+    // main may have moved while publish waited for the Windows tests.
+    git(src, "pull", "-q", "--ff-only", "origin", "main");
     const path = join(src, "CHANGELOG.md");
     const before = existsSync(path) ? readFileSync(path, "utf8") : "";
     const after = addEntry(before, version, date, readFileSync(notesPath, "utf8"), URL);

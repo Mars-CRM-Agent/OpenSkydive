@@ -4,7 +4,7 @@
 // by its path: this host also runs other Chrome copies (browser gateways) with the same bundle id.
 import { copyFileSync } from "node:fs";
 import { join } from "node:path";
-import { FIXTURES, ROOT, applescript, asq, clearState, ensureRoot, fail, focusTake, pass, saveState, sh, sleep, until } from "./lib.js";
+import { FIXTURES, ROOT, applescript, asq, clearState, ensureRoot, fail, focusTake, loadState, pass, saveState, sh, sleep, until } from "./lib.js";
 
 const ID = "game-2048";
 const CHROME_PATH = "/Applications/Google Chrome.app";
@@ -22,6 +22,38 @@ const titles = () => applescript(`tell ${CHROME}
   set AppleScript's text item delimiters to linefeed
   return out as text
 end tell`, 5000).then((s) => s.split("\n").filter(Boolean));
+
+// The Mac's other Chrome windows (its own pages, bookmarks) sat in the frame around and over the game until the
+// tool brought the game forward (round 9, 2026-12-22): they are minimised for the take and restored by reset().
+const minimiseOthers = () => applescript(`tell ${CHROME}
+  set out to {}
+  repeat with w in windows
+    if not (minimized of w) then
+      set mine to false
+      repeat with t in tabs of w
+        if (URL of t as text) contains ${asq(URL_PART)} then set mine to true
+      end repeat
+      if not mine then
+        set end of out to (id of w as text)
+        set minimized of w to true
+      end if
+    end if
+  end repeat
+  set AppleScript's text item delimiters to ","
+  return out as text
+end tell`, 15000).then((s) => s.split(",").filter(Boolean));
+
+async function restoreOthers() {
+  const ids = loadState(ID)?.minimised ?? [];
+  if (!ids.length) return;
+  await applescript(`tell ${CHROME}
+    repeat with i in {${ids.map(Number).join(", ")}}
+      try
+        set minimized of (first window whose id is (i as integer)) to false
+      end try
+    end repeat
+  end tell`, 15000).catch(() => {});
+}
 
 async function closeGameWindows() {
   await applescript(`tell ${CHROME}
@@ -54,7 +86,7 @@ export default {
         if (count of tabs of window i) is 1 and (URL of active tab of window i) is "chrome://newtab/" then close window i
       end repeat
     end tell`).catch(() => {});
-    saveState(ID, {});
+    saveState(ID, { minimised: [...(loadState(ID)?.minimised ?? []), ...(await minimiseOthers())] });
   },
   async readback() {
     let list;
@@ -65,6 +97,7 @@ export default {
   },
   async reset() {
     await closeGameWindows();
+    await restoreOthers();
     clearState(ID);
   },
   // Reference solution: a focus take on Chrome that presses the 20 arrow keys with cliclick.

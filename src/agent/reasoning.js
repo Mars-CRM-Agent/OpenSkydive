@@ -12,10 +12,13 @@
 // Claude Code decider: agent.claudeModel and agent.claudeEffort, read when `openskydive claude`
 // starts the session (launch.js); a running session keeps the model and effort it started with.
 
+import { isOpenAIReasoningModel } from "../relay/openai-compat.js";
+
 export const STYLES = {
   template: ["off", "low", "medium", "high"],
   deepseek: ["off", "high", "max"],
   openai: ["low", "medium", "high"],
+  "openai-reasoning": ["low", "medium", "high", "xhigh", "max"],
 };
 export const CLAUDE_MODELS = ["opus", "sonnet", "haiku"];
 export const CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"];
@@ -23,10 +26,22 @@ export const DEFAULT_CLAUDE_EFFORT = "low";
 
 // Output budget of a planner turn at a level: thinking tokens count against max_tokens, and a turn
 // cut off mid-thought never reaches its tool call.
-const MAX_TOKENS = { off: 1024, low: 4096, medium: 8192, high: 16384, max: 32768 };
+const MAX_TOKENS = { off: 1024, low: 4096, medium: 8192, high: 16384, xhigh: 24576, max: 32768 };
+
+// First-party endpoints whose thinking switch is known, for a provider the user added by base URL
+// alone (issue #221). Their planner default is "off": a thinking model otherwise reasons a full
+// round before every action, the way the server defaults it.
+const KNOWN_HOSTS = { "api.deepseek.com": "deepseek" };
+const knownStyle = (p) => {
+  if (p?.reasoningStyle !== undefined) return null;
+  try { return KNOWN_HOSTS[new URL(p.baseUrl).hostname] ?? null; } catch { return null; }
+};
 
 export function reasoningStyle(p) {
   if (STYLES[p?.reasoningStyle]) return p.reasoningStyle;
+  const known = knownStyle(p);
+  if (known) return known;
+  if (p?.format !== "anthropic" && isOpenAIReasoningModel(p?.model)) return "openai-reasoning";
   const body = p?.agentExtraBody ?? p?.extraBody ?? {};
   return body.chat_template_kwargs?.reasoning_effort !== undefined ? "template" : null;
 }
@@ -40,7 +55,8 @@ export function reasoningLevel(p, settings = {}) {
   const picked = settings.reasoningBy?.[p.name];
   if (levels.includes(picked)) return picked;
   if (reasoningStyle(p) === "template" && levels.includes(settings.reasoning)) return settings.reasoning;
-  return levels.includes(p.reasoningDefault) ? p.reasoningDefault : null;
+  const fallback = p.reasoningDefault ?? (knownStyle(p) ? "off" : undefined);
+  return levels.includes(fallback) ? fallback : null;
 }
 
 // Provider config with the level in agentExtraBody (and a turn budget that fits it).

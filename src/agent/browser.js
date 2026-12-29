@@ -56,7 +56,7 @@ const LS_PLIST = () => join(homedir(), "Library/Preferences/com.apple.LaunchServ
 
 export const systemProbe = (os = platform.name, run = exec) => os === "win32"
   ? {
-    fallback: "msedge.exe",
+    kind: "win32", fallback: "msedge.exe",
     async defaultBrowser() {
       const id = winProgId(await run("reg", ["query", USER_CHOICE, "/v", "ProgId"]));
       return id ? winImage(await run("reg", ["query", `HKCR\\${id}\\shell\\open\\command`, "/ve"])) : null;
@@ -64,16 +64,32 @@ export const systemProbe = (os = platform.name, run = exec) => os === "win32"
     running: async () => winRunning(await run("tasklist", ["/FO", "CSV", "/NH"])),
   }
   : {
-    fallback: "Safari",
+    kind: "darwin", fallback: "Safari",
     defaultBrowser: async () => macDefault(await run("/usr/bin/plutil", ["-extract", "LSHandlers", "json", "-o", "-", LS_PLIST()])),
     running: async () => macRunning(await run("/usr/bin/lsappinfo", ["list"])),
   };
 
 /** The app a generic browser stands for: {app} or, for a quit with several browsers open and none the default, {error}. */
+// Opening needs only the default browser: the running list (tasklist on Windows, 2 to 4 s on a busy PC, measured
+// 2026-12-23) is read only for a quit or when no default is set. The default is kept for a minute.
+let cachedDefault = null;
+const DEFAULT_TTL_MS = 60_000;
+async function defaultOf(probe, now = Date.now()) {
+  if (probe.kind && cachedDefault && cachedDefault.probe === probe.kind && now - cachedDefault.at < DEFAULT_TTL_MS) return cachedDefault.app;
+  const app = await probe.defaultBrowser().catch(() => null);
+  if (probe.kind && app) cachedDefault = { probe: probe.kind, app, at: now };
+  return app;
+}
+
 export async function whichBrowser(tool, probe = systemProbe()) {
-  const [def, open] = await Promise.all([probe.defaultBrowser().catch(() => null), probe.running().catch(() => [])]);
   const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
-  if (tool !== "quit_app") return { app: def ?? open[0] ?? probe.fallback };
+  if (tool !== "quit_app") {
+    const def = await defaultOf(probe);
+    if (def) return { app: def };
+    const open = await probe.running().catch(() => []);
+    return { app: open[0] ?? probe.fallback };
+  }
+  const [def, open] = await Promise.all([probe.defaultBrowser().catch(() => null), probe.running().catch(() => [])]);
   if (def && open.some((b) => same(b, def))) return { app: def };
   if (open.length === 1) return { app: open[0] };
   if (!open.length) return { app: def ?? probe.fallback }; // answers "was not running: nothing to quit"

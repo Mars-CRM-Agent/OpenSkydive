@@ -14,11 +14,12 @@ mod post;
 mod send;
 mod surface;
 
+pub use brief_focus::is_high_risk;
 use keyname::{Key, Mod};
 use serde_json::{Map, Value};
 use surface::{child_at, focus_of, hwnd, kind, Kind};
 use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::Accessibility::IUIAutomationElement;
+use windows::Win32::UI::Accessibility::{IUIAutomationElement, UIA_TogglePatternId};
 
 /// The target window: HWND, owner pid and its DWM extended frame bounds (x, y, w, h) in
 /// physical pixels, the same rect `window` reports and frames cover.
@@ -72,6 +73,13 @@ fn element_centre(el: &IUIAutomationElement) -> Result<(i32, i32), String> {
 
 pub fn click_element(el: &IUIAutomationElement, win: &Win, button: &str, count: u32) -> Reply {
     let p = element_centre(el)?;
+    // XAML toggle switches answer the MSAA press and stay as they were (Settings), so click them
+    // for real. Asking for the pattern is a read and takes no focus.
+    let toggles = unsafe { el.GetCurrentPattern(UIA_TogglePatternId) }.is_ok();
+    if toggles && kind(child_at(hwnd(win.hwnd), p.0, p.1)) == Kind::Xaml {
+        cover::check(win, p.0, p.1)?;
+        return brief_focus::click(win, p, button, count, 22, &[]);
+    }
     click_screen(win, p, button, count, 22, &[])
 }
 
@@ -97,14 +105,21 @@ fn click_at(win: &Win, target: HWND, (x, y): (i32, i32), button: &str, count: u3
             done("message", surface::class(target))
         }
         Kind::Xaml => {
-            if button != "left" || count != 1 || !mods.is_empty() || hold > 1000 {
-                return Err("needs-focus: XAML windows take only a plain left click in the background (through MSAA)".into());
+            if button == "left" && count == 1 && mods.is_empty() && hold <= 1000 {
+                let r = msaa::click(target, x, y).or_else(|e| {
+                    if target != top && !e.ends_with(msaa::DISABLED) { msaa::click(top, x, y) } else { Err(e) }
+                });
+                match r {
+                    Ok(what) => return done("msaa", what),
+                    // a real click on a disabled control does nothing and would pass for done
+                    Err(e) if e.ends_with(msaa::DISABLED) => return Err(e),
+                    Err(_) => {}
+                }
             }
-            let r = msaa::click(target, x, y).or_else(|e| if target != top { msaa::click(top, x, y) } else { Err(e) });
-            match r {
-                Ok(what) => done("msaa", what),
-                Err(e) => Err(format!("needs-focus: XAML ignores background mouse messages and MSAA found no action ({e})")),
-            }
+            // No background route (WinUI 3 toolbars, combo boxes, right and double clicks): a real
+            // click with the window briefly in front, as for Chromium. Our own windows must be clear.
+            cover::check(win, x, y)?;
+            brief_focus::click(win, (x, y), button, count, hold, mods)
         }
         Kind::Chromium => brief_focus::click(win, (x, y), button, count, hold, mods),
     }

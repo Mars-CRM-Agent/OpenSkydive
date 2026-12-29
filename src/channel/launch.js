@@ -20,7 +20,7 @@ import { systemPrompt } from "./instructions.js";
 
 const BIN = resolve(fileURLToPath(new URL("../../bin/openskydive.js", import.meta.url)));
 export const SERVER = "openskydive";
-export const ALLOWED = ["observe", "act", "act_together", "open_app", "open_settings", "resize_bar", "change_settings", "reply"].map((t) => `mcp__${SERVER}__${t}`);
+export const ALLOWED = ["observe", "act", "act_together", "open_app", "open_settings", "resize_bar", "place_bar", "change_settings", "reply"].map((t) => `mcp__${SERVER}__${t}`);
 
 // The value of --<flag> in extra (as "--flag v" or "--flag=v"), or "".
 export function extractFlag(extra = [], flag) {

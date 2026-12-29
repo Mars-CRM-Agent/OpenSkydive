@@ -17,66 +17,44 @@ internal static class OnboardingGeekPage
 {
     private const string GuideUrl = "https://github.com/Mars-CRM-Agent/OpenSkydive/blob/main/docs/models.md";
 
-    public static UIElement Build(Action onContinue, Action? onOpenModel)
+    public static UIElement Build(OnboardingFit fit, Action onContinue, Action? onOpenModel)
     {
-        var cols = new Grid { Padding = new Thickness(48, 90, 48, 28), ColumnSpacing = 48 };
-        cols.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(440) });
-        cols.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(450) });
-        cols.Children.Add(BuildNeedsCard());
-
-        var right = new Grid();
-        right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        right.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-        var head = new StackPanel { Spacing = 10 };
-        head.Children.Add(new TextBlock { Text = Loc.T("Onb_GeekTitle"), FontSize = 36, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = new SolidColorBrush(Colors.White), TextWrapping = TextWrapping.Wrap });
-        head.Children.Add(new TextBlock { Text = Loc.T("Onb_GeekSubtitle"), FontSize = 14, Foreground = new SolidColorBrush(OnboardingWindow.Secondary), TextWrapping = TextWrapping.Wrap });
-        right.Children.Add(head);
-
-        var steps = new StackPanel { Spacing = 14 };
+        var steps = fit.Set(new StackPanel(), s => s.Spacing = fit.Of(14, 9));
         steps.Children.Add(MakeStep(1, Loc.T("Onb_GeekStep1Title"), Loc.T("Onb_GeekStep1Body")));
         steps.Children.Add(MakeStep(2, Loc.T("Onb_GeekStep2Title"), Loc.T("Onb_GeekStep2Body")));
         steps.Children.Add(MakeStep(3, Loc.T("Onb_GeekStep3Title"), Loc.T("Onb_GeekStep3Body")));
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 2, 0, 0) };
+        var actions = new WrapRow { Spacing = 10, Margin = new Thickness(0, 2, 0, 0) };
         if (onOpenModel is not null) actions.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Onb_GeekOpenModel"), onOpenModel));
         actions.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Onb_GeekGuide"), OpenGuide, accent: false));
         steps.Children.Add(actions);
-        var card = new Border
+        var card = fit.Set(new Border
         {
-            Margin = new Thickness(0, 20, 0, 16), VerticalAlignment = VerticalAlignment.Top,
             Background = new SolidColorBrush(Color.FromArgb(18, 255, 255, 255)),
             BorderBrush = new SolidColorBrush(Color.FromArgb(26, 255, 255, 255)), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(18), Padding = new Thickness(18, 16, 18, 16), Child = steps
-        };
-        Grid.SetRow(card, 1);
-        right.Children.Add(card);
+            CornerRadius = new CornerRadius(18), Child = steps
+        }, c => (c.Margin, c.Padding) = (new Thickness(0, fit.Of(20, 12), 0, fit.Of(16, 10)), new Thickness(18, fit.Of(16, 12), 18, fit.Of(16, 12))));
 
-        var next = OnboardingWindow.MakePrimaryButton(Loc.T("Onb_Continue"), wide: true, onContinue);
-        Grid.SetRow(next, 2);
-        right.Children.Add(next);
-        Grid.SetColumn(right, 1);
-        cols.Children.Add(right);
-        return cols;
+        return OnboardingWindow.MakeSplitPage(fit, BuildNeedsCard(fit),
+            [OnboardingWindow.MakeSplitHead(fit, Loc.T("Onb_GeekTitle"), Loc.T("Onb_GeekSubtitle")), card],
+            OnboardingWindow.MakePrimaryButton(fit, Loc.T("Onb_Continue"), wide: true, onContinue));
     }
 
-    private static Border BuildNeedsCard()
+    private static Border BuildNeedsCard(OnboardingFit fit)
     {
-        var items = new StackPanel { Spacing = 16, VerticalAlignment = VerticalAlignment.Center };
-        var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        title.Children.Add(new TextBlock { Text = Loc.T("Onb_GeekNeedsTitle"), FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = new SolidColorBrush(Colors.White) });
-        title.Children.Add(OnboardingEditionPage.MakeTag(Loc.T("Edition_Geek")));
-        items.Children.Add(title);
+        var items = fit.Set(new StackPanel { VerticalAlignment = VerticalAlignment.Center }, s => s.Spacing = fit.Of(16, 10));
+        items.Children.Add(OnboardingWindow.MakeRow(8, 0,
+            new TextBlock { Text = Loc.T("Onb_GeekNeedsTitle"), FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = new SolidColorBrush(Colors.White), TextWrapping = TextWrapping.Wrap },
+            OnboardingEditionPage.MakeTag(Loc.T("Edition_Geek"))));
         items.Children.Add(OnboardingAccountPage.MakeBenefitRow("\uE7B3", Loc.T("Onb_GeekNeedModelTitle"), Loc.T("Onb_GeekNeedModelBody")));
         items.Children.Add(OnboardingAccountPage.MakeBenefitRow("\uE8D7", Loc.T("Onb_GeekNeedKeyTitle"), Loc.T("Onb_GeekNeedKeyBody")));
         items.Children.Add(OnboardingAccountPage.MakeBenefitRow("\uE90F", Loc.T("Onb_GeekNeedDeployTitle"), Loc.T("Onb_GeekNeedDeployBody")));
-        return new Border
+        return fit.Set(new Border
         {
-            Width = 440, Height = 440, CornerRadius = new CornerRadius(18),
+            CornerRadius = new CornerRadius(18),
             Background = new SolidColorBrush(Color.FromArgb(18, 255, 255, 255)),
             BorderBrush = new SolidColorBrush(Color.FromArgb(26, 255, 255, 255)), BorderThickness = new Thickness(1),
-            Padding = new Thickness(28), VerticalAlignment = VerticalAlignment.Center, Child = items
-        };
+            VerticalAlignment = VerticalAlignment.Center, Child = items
+        }, c => (c.MinHeight, c.Padding) = (fit.Of(440, 0), new Thickness(fit.Of(28, 18))));
     }
 
     private static Grid MakeStep(int number, string title, string body)
@@ -88,10 +66,10 @@ internal static class OnboardingGeekPage
         {
             Width = 22, Height = 22, CornerRadius = new CornerRadius(11), VerticalAlignment = VerticalAlignment.Top,
             Background = new SolidColorBrush(OnboardingWindow.Accent),
-            Child = new TextBlock { Text = number.ToString(), FontSize = 12, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = new SolidColorBrush(Colors.White), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+            Child = new TextBlock { Text = number.ToString(), FontSize = 12, IsTextScaleFactorEnabled = false, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = new SolidColorBrush(Colors.White), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
         });
         var text = new StackPanel { Spacing = 2 };
-        text.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Colors.White) });
+        text.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Colors.White), TextWrapping = TextWrapping.Wrap });
         text.Children.Add(new TextBlock { Text = body, FontSize = 12, Foreground = new SolidColorBrush(OnboardingWindow.Secondary), TextWrapping = TextWrapping.Wrap });
         Grid.SetColumn(text, 1);
         g.Children.Add(text);

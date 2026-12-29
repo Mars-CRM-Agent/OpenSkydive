@@ -8,6 +8,12 @@ import { HIGH_RISK } from "./approvals.js";
 import { CdpSocket, httpJson } from "./cdp-ws.js";
 
 const EXTRA_BLOCKED = new Set(["termius.exe"]);
+// The image name only selects candidates. Confirm the running Windows package
+// on every input, without reusing the executor's cached lane PID.
+const NATIVE_APPS = new Map([
+  ["notepad.exe", "microsoft.windowsnotepad_8wekyb3d8bbwe!app"],
+  ["mspaint.exe", "microsoft.paint_8wekyb3d8bbwe!app"],
+]);
 const MOD_BITS = { alt: 1, opt: 1, option: 1, ctrl: 2, control: 2, super: 2, cmd: 2, command: 2, primary: 2, meta: 4, win: 4, windows: 4, shift: 8 };
 const NAMED_KEYS = {
   return: ["Enter", "Enter", 13, "\r"], enter: ["Enter", "Enter", 13, "\r"],
@@ -81,7 +87,7 @@ function queryWin32Port(img) {
     const ps = `$p = Get-CimInstance Win32_Process -Filter "Name='${img.replace(/'/g, "")}'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match '--remote-debugging-port=(\\d+)' } | Select-Object -First 1; if ($p -and $p.CommandLine -match '--remote-debugging-port=(\\d+)') { $Matches[1] }`;
     execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], { windowsHide: true, timeout: 3000 }, (e, out) => {
       const n = Number(String(out || "").trim());
-      resolve(!e && n > 0 && n < 65536 ? n : null);
+      resolve(e ? undefined : n > 0 && n < 65536 ? n : null);
     });
   });
 }
@@ -91,9 +97,10 @@ export class CdpBridge {
     this.log = log;
     this.httpJson = deps.httpJson ?? httpJson;
     this.createSocket = deps.createSocket ?? ((url) => new CdpSocket(url));
+    this.identify = deps.identify;
     this.probePort = deps.probePort ?? (process.platform === "win32" ? queryWin32Port : async () => null);
     this.envPorts = deps.ports ? new Map(Object.entries(deps.ports).map(([k, v]) => [imageKey(k), Number(v)])) : null;
-    this.cache = new Map(); // imageKey -> { port, at }
+    this.cache = new Map(); // imageKey -> { port, at, pid }
     this.sockets = new Map(); // port -> { ws, dpr }
   }
 
@@ -102,10 +109,27 @@ export class CdpBridge {
     const img = imageKey(app);
     const configured = (this.envPorts ?? parseEnvPorts()).get(img);
     if (configured) return configured;
+    let pid; // the running target, only when the helper says it is this image
+    if (this.identify) {
+      try {
+        const identity = await this.identify(app);
+        if (identity.pid > 0 && identity.image === img) {
+          pid = identity.pid;
+          const packaged = NATIVE_APPS.get(img);
+          if (packaged && identity.aumid?.toLowerCase() === packaged) {
+            this.cache.delete(img);
+            return null;
+          }
+        }
+      } catch { /* Older or unavailable helper: keep normal port discovery. */ }
+    }
+    // A process's command line cannot change, so an answer about a known pid holds as long as the
+    // target is that process. Querying again costs a PowerShell start (2 to 3 s) before the input.
     const hit = this.cache.get(img);
-    if (hit && Date.now() - hit.at < 5000) return hit.port;
-    const port = await this.probePort(img);
-    this.cache.set(img, { port, at: Date.now() });
+    if (hit && hit.pid === pid && (hit.kept || Date.now() - hit.at < 5000)) return hit.port;
+    const answer = await this.probePort(img);
+    const port = answer ?? null;
+    this.cache.set(img, { port, at: Date.now(), pid, kept: pid !== undefined && answer !== undefined });
     return port;
   }
 

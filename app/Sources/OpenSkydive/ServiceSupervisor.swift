@@ -16,6 +16,10 @@ struct ServiceHealth: Decodable, Equatable {
     var model: String?
     var models: ModelStatus?
     var decider: DeciderStatus?
+    var pid: Int?
+    var host: ServiceHost? // ServiceOrphan.swift (#224)
+    var agent: ServiceAgent?
+    var lanes: ServiceLanes?
 }
 
 @MainActor
@@ -31,6 +35,9 @@ final class ServiceSupervisor: ObservableObject {
     private var stopping = false
     private var failures = 0
     private var restartDelay: Double = 2
+    var checkedLegacyOrphan = false
+    /// Where the current child began writing service.log: its exit reason is looked for after this (ServiceRecovery).
+    var logStart: UInt64 = 0
 
     /// "Service: running (hosted by the app) · Mars-2.0 Flare", for the menu bar menu.
     var summary: String { String(ui: "Service: \(status)") }
@@ -88,7 +95,10 @@ final class ServiceSupervisor: ObservableObject {
         var refusals = 0
         for _ in 0..<10 {
             let answer = await probeAnswer()
-            if let h = answer.health { health = h; mode = child == nil ? .external : .owned; return }
+            if let h = answer.health {
+                if await replaceOrphan(h) { break } // its host app is gone (ServiceOrphan.swift)
+                health = h; mode = child == nil ? .external : .owned; return
+            }
             refusals = answer.refused ? refusals + 1 : 0
             if refusals >= 2 { break }
             try? await Task.sleep(nanoseconds: 800_000_000)
@@ -99,6 +109,7 @@ final class ServiceSupervisor: ObservableObject {
     private func tick() async {
         guard mode != .probing, mode != .starting else { return }
         if let h = await probe() {
+            if mode == .external, await replaceOrphan(h) { spawn(); return }
             health = h
             failures = 0
             mode = child == nil ? .external : .owned
@@ -127,6 +138,7 @@ final class ServiceSupervisor: ObservableObject {
         ModelKeys.add(to: &env, config: ConfigFile.defaultURL) // keys pasted in Settings > Model (Keychain)
         p.environment = env
         let log = Self.logFile()
+        logStart = log?.offsetInFile ?? 0
         p.standardOutput = log
         p.standardError = log
         p.terminationHandler = { [weak self] proc in
@@ -156,7 +168,7 @@ final class ServiceSupervisor: ObservableObject {
         let status = proc.terminationStatus
         child = nil
         guard !stopping else { return }
-        mode = .down(String(ui: "exited with status \(String(status))"))
+        mode = .down(exitReason(status))
         if status == Self.portInUse, moveToFreePort() { return }
         // A clean exit is a restart someone asked for (SIGTERM, `openskydive restart`): start again
         // at once. A crash backs off.
@@ -203,8 +215,11 @@ final class ServiceSupervisor: ObservableObject {
         p.waitUntilExit()
     }
 
+    /// Also after the service exited (#157): starts it now, skipping any back-off delay a crash left.
     func restartOwnedService() {
         stopOwnedService()
+        restartDelay = 2
+        failures = 0
         spawn()
     }
 

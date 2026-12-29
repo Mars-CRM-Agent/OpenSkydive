@@ -4,6 +4,7 @@ pub mod apps;
 pub mod args;
 pub mod capture;
 pub mod display;
+pub mod encode;
 pub mod focus;
 pub mod geom;
 pub mod launch;
@@ -11,8 +12,10 @@ pub mod ocr;
 pub mod quit;
 pub mod pipe;
 pub mod printwin;
+pub mod protocol;
 pub mod router;
 pub mod router_input;
+pub mod screen;
 pub mod session;
 pub mod shared;
 pub mod uia;
@@ -27,6 +30,13 @@ pub fn run() -> i32 {
     let Some(_instance) = session::single_instance(&path) else {
         return 0; // Another helper serves this pipe.
     };
+    let mut owners = crate::instance::owner_pids(std::env::var("OPENSKYDIVE_OWNER_PID").ok().as_deref());
+    for pid in crate::instance::owner_pids(std::env::var("OPENSKYDIVE_APP_PID").ok().as_deref()) {
+        if !owners.contains(&pid) {
+            owners.push(pid);
+        }
+    }
+    session::watch_owners(owners);
     display::watch();
     let Some(sid) = session::user_sid() else {
         session::log("cannot read the user SID");

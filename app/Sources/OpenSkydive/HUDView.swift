@@ -19,7 +19,7 @@ struct HUDView: View {
     var body: some View {
         VStack(spacing: 8) {
             bar
-            status
+            if model.consent == nil { status } else { consentRow }
             CreditsStrip(watch: credits)
             TaskList(board: board)
         }
@@ -42,31 +42,39 @@ struct HUDView: View {
         .padding(.leading, 22)
         .padding(.trailing, 8)
         .frame(width: 560, height: 56)
+        .consentBacking(model.consent != nil, in: Capsule())
         // Dark grey liquid glass; light text on it whatever the system appearance.
         .darkGlass(in: Capsule())
         .overlay { if model.isListening { VoiceGlow(shape: Capsule(), levels: model.levels) } }
     }
 
     @ViewBuilder private var input: some View {
-        if model.isListening {
+        if let consent = model.consent {
+            if let step = consent.step { AmountNotice(step: step) } else { ConsentNotice(text: consent.text, buttonsOnly: consent.buttonsOnly) }
+        } else if model.isListening {
             // One line: the field, which shows the take being recognised and takes typing too (a keystroke
             // ends voice mode and keeps what is in the field); between takes, the voice status ("Sent: …",
             // "Checking: …") on the right, vertically centred.
             HStack(spacing: 12) {
-                TextField(text: Binding(get: { model.text }, set: { model.typed($0) }),
-                          prompt: Text("I'm all ears… or type").foregroundStyle(.primary)) { EmptyView() }
-                    .textFieldStyle(.plain)
-                    // A take streaming in, or the field taking focus, would leave the heard text selected: the caret goes after it.
-                    .onChange(of: model.text) { Self.caretToEnd() }
-                    .onChange(of: model.focusRequest) { Self.caretToEnd() }
-                    .onAppear { Self.caretToEnd() }
-                    .font(.system(size: 17, weight: model.text.isEmpty ? .semibold : .medium))
-                    .focused($focused)
-                    .onSubmit { model.submit() }
+                ZStack(alignment: .leading) {
+                    // The prompt never shrinks: the listening line beside it takes only the room the prompt leaves.
+                    Text("I'm all ears… or type").font(.system(size: 17, weight: .semibold)).fixedSize().hidden()
+                    TextField(text: Binding(get: { model.text }, set: { model.typed($0) }),
+                              prompt: Text("I'm all ears… or type").foregroundStyle(.primary)) { EmptyView() }
+                        .textFieldStyle(.plain)
+                        // A take streaming in, or the field taking focus, would leave the heard text selected: the caret goes after it.
+                        .onChange(of: model.text) { Self.caretToEnd() }
+                        .onChange(of: model.focusRequest) { Self.caretToEnd() }
+                        .onAppear { Self.caretToEnd() }
+                        .font(.system(size: 17, weight: model.text.isEmpty ? .semibold : .medium))
+                        .focused($focused)
+                        .onSubmit { model.submit() }
+                }
                 if model.text.isEmpty {
-                    Text(model.listeningLanguage).font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary)
-                        .lineLimit(1).truncationMode(.tail)
+                    ListeningLine(text: model.listeningLanguage, localModel: model.listeningLocalModel)
+                        .font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .trailing)
+                        .layoutPriority(1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -108,10 +116,12 @@ struct HUDView: View {
     }
 
     /// One control at a time. While listening, a stop button ends voice mode and sends the take in
-    /// progress (Esc discards it); while a run is going, a stop button ends the run (Fn still speaks a
-    /// correction); otherwise the mic.
+    /// progress (Esc discards it); while a run is going, a stop button ends the run and voice together,
+    /// also when the bar was summoned to steer it (Fn still speaks a correction); otherwise the mic.
     @ViewBuilder private var controls: some View {
-        if model.isListening {
+        if model.phase == .running || model.consent != nil {
+            stopButton(action: model.stop).help("Stop (Esc)")
+        } else if model.isListening {
             stopButton(action: model.toggleListening).help("Stop voice mode (Esc discards what you are saying)")
         } else if model.isBusy {
             stopButton(action: model.stop).help("Stop (Esc)")
@@ -139,6 +149,16 @@ struct HUDView: View {
         .buttonStyle(.plain)
     }
 
+    /// While a payment waits for the user: Agree and Decline take the two capsules' place, the rest of the row stays.
+    private var consentRow: some View {
+        HStack(spacing: Pill.gap) {
+            ConsentButtons(answer: model.answerConsent, paying: model.consent?.step != nil)
+            SpeakerToggle(model: model, settings: model.settings)
+            settingsCapsule
+        }
+        .frame(maxWidth: Pill.width)
+    }
+
     /// Two capsules say which model hears voice input and which one plans for the command bar (the MCP tools'
     /// model and quota are in Settings > Service); the gear capsule opens Settings. The row stays during a run: the output card floats
     /// apart from the bar (OutputFloat).
@@ -148,13 +168,13 @@ struct HUDView: View {
             VoiceMenu(model: model, openSettings: openSettings)
                 .help("Click to pick the voice input model. Set each one up in Settings > Voice.")
                 .layoutPriority(1)
-            // Every capsule fits its content; the speaker and the gear keep the row's right end.
+            // The Agent capsule stretches to the speaker, so its left and right outer gaps are both Pill.gap.
             if let models = supervisor.health?.models {
                 agentCapsule(models)
             } else {
                 capsule(statusSymbol, statusText)
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
             SpeakerToggle(model: model, settings: model.settings)
             settingsCapsule
         }
@@ -172,10 +192,10 @@ struct HUDView: View {
     @ViewBuilder private func agentCapsule(_ models: ModelStatus) -> some View {
         if let d = supervisor.health?.decider {
             // A Liquid Glass card that grows out of the capsule (NSMenu cannot draw Liquid Glass).
-            AgentMenu(model: model, supervisor: supervisor, models: models, decider: d)
+            AgentMenu(model: model, supervisor: supervisor, models: models, decider: d, openSettings: openSettings)
                 .help("Click to switch the command bar's decision model. Current: \(models.agent?.model ?? "?") (\(models.agent?.provider ?? "?")).")
         } else {
-            capsule(models.agentSymbol, models.agentLabel)
+            capsule(models.agentSymbol, models.agentLabel, fills: true)
                 .help("The command bar's agent plans with \(models.agent?.model ?? "?") (\(models.agent?.provider ?? "?")).")
         }
     }
@@ -191,11 +211,12 @@ struct HUDView: View {
         return String(s.prefix(head)) + "…" + String(s.suffix(limit - 1 - head))
     }
 
-    /// A capsule that fits its text; a text too long for the row truncates in the middle.
-    private func capsule(_ symbol: String, _ text: String) -> some View {
+    /// A capsule that fits its text, or stretches to fill remaining row width when `fills` is true.
+    private func capsule(_ symbol: String, _ text: String, fills: Bool = false) -> some View {
         HStack(spacing: Pill.spacing) {
             Image(systemName: symbol)
             Text(text).lineLimit(1).truncationMode(.middle)
+                .frame(maxWidth: fills ? .infinity : nil, alignment: .leading)
         }
         .pill()
     }

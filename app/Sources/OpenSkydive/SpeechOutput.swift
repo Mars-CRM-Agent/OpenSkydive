@@ -28,6 +28,9 @@ final class SpeechOutput {
     /// What each generation said (the model's transcription); `end` is nil while it plays.
     private var recent: [(key: String, text: String, end: Date?)] = []
     private static let echoWindow: TimeInterval = 5
+    /// When the voice last became audible and last fell silent (quietMs).
+    private var audibleAt: Date?
+    private var quietAt: Date?
     private var idle: Task<Void, Never>?
     private let logURL = ProcessInfo.processInfo.environment["OPENSKYDIVE_SPEECH_LOG"].map { URL(fileURLWithPath: $0) }
 
@@ -58,7 +61,7 @@ final class SpeechOutput {
             Task { @MainActor in self?.played(epoch: mine) }
         }
         if !player.isPlaying { player.play() }
-        if first { log("audible \(key)") } // the e2e logs measure latency from the event to here
+        if first { audibleAt = Date(); log("audible \(key)") } // the e2e logs measure latency from the event to here
     }
 
     /// What a generation says, as its transcription arrives: the echo filter's words.
@@ -94,23 +97,13 @@ final class SpeechOutput {
     }
 
     /// The user talks over the voice: a partial take with at least two words (CJK characters) of its own stops it.
-    /// Echo of the voice itself never does. Returns true when it stopped speaking.
+    /// Echo of the voice itself never does (EchoWords). Returns true when it stopped speaking.
     @discardableResult
     func bargeIn(_ partial: String) -> Bool {
         guard isSpeaking else { return false }
-        let said = Set(recentLines.flatMap(Self.units))
-        let own = Self.units(partial).filter { !said.contains($0) }
-        guard own.count >= 2 else { return false }
+        guard EchoWords.own(partial, said: recentLines).count >= 2 else { return false }
         stop("barge-in \(partial)")
         return true
-    }
-
-    /// CJK characters one by one, Latin words and numbers whole (as src/agent/voicecmd.js `units`).
-    static func units(_ text: String) -> [String] {
-        let lower = text.lowercased()
-        let pattern = try? NSRegularExpression(pattern: "[\\u3400-\\u9fff]|[a-z0-9]+")
-        let range = NSRange(lower.startIndex..., in: lower)
-        return pattern?.matches(in: lower, range: range).compactMap { Range($0.range, in: lower).map { String(lower[$0]) } } ?? []
     }
 
     private func played(epoch mine: Int) {
@@ -128,7 +121,17 @@ final class SpeechOutput {
         }
     }
 
+    /// How long the voice had been silent at `onset` (when the sound of a take's last words began), in ms: 0 when it
+    /// was playing then or has played since, nil when it has not played lately. Sent with the take as voice_quiet_ms:
+    /// a short reply said after the voice stopped is the user's even in the voice's words (src/agent/echo-reply.js).
+    func quietMs(at onset: Date) -> Int? {
+        guard let audibleAt, Date().timeIntervalSince(audibleAt) < 60 else { return nil }
+        guard !isSpeaking, let quietAt, audibleAt <= onset, onset != .distantPast else { return 0 }
+        return max(0, Int(onset.timeIntervalSince(quietAt) * 1000))
+    }
+
     private func ended(_ how: String) {
+        quietAt = Date()
         for i in recent.indices where recent[i].end == nil { recent[i].end = Date() }
     }
 

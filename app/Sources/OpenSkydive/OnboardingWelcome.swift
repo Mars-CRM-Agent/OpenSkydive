@@ -43,7 +43,7 @@ struct WelcomePage: View {
                 HStack(alignment: .center, spacing: 44) {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(WelcomeScene.allCases) { scene in
-                            FeatureRow(title: scene.title, active: WelcomeScene.at(t) == scene, progress: scene.progress(t)) {
+                            FeatureRow(title: scene.title, active: WelcomeScene.at(t) == scene) {
                                 Image(systemName: scene.symbol).font(.system(size: 26, weight: .medium))
                             } action: {
                                 start = Date().addingTimeInterval(-scene.start)

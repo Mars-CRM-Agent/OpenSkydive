@@ -19,6 +19,14 @@ export class Quits {
     for (const n of names) if (n) this.at.delete(String(n).toLowerCase());
   }
 
+  // Throws when app was quit lately and pidOf() does not find it running (an error counts as not running).
+  async check(app, pidOf) {
+    const s = this.since(app);
+    if (s === null) return;
+    if ((await pidOf().catch(() => 0)) > 0) this.forget(app);
+    else throw notRunning(app, s);
+  }
+
   // Seconds since app was quit, or null when it was not quit lately.
   since(app) {
     const t = this.at.get(String(app).toLowerCase());

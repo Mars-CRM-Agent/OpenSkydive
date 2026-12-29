@@ -8,6 +8,7 @@ import { posix } from "node:path";
 import { axTrusted } from "../executor/axframe.js";
 import { awaitFile } from "./awaitfile.js";
 import { cachedDir } from "./statedir.js";
+import { helperExit } from "./darwin-helper.js";
 
 const { join } = posix;
 const home = () => homedir().replaceAll("\\", "/");
@@ -44,18 +45,23 @@ export function helperExecutable(path) {
 // of the app-hosted service it inherits OpenSkydive.app as its TCC responsible process, so one
 // Accessibility and one Screen Recording grant cover both the app and the helper. Detached and
 // unref'd so it survives a service restart (`openskydive restart`); quit and update stop it via
-// ServiceSupervisor.stopNestedHelper / UpdateInstaller.
+// ServiceSupervisor.stopNestedHelper / UpdateInstaller. A non-default socket gets its own lock beside
+// it, so a test helper never loses the one-instance lock to the user's helper (#224). Resolves with
+// {pid, exited}: exited settles when the helper process ends, so the client need not wait out a
+// helper that is already gone.
 function launchHelper(path, { socket } = {}, spawnFn = nodeSpawn) {
   const exe = helperExecutable(path);
   return new Promise((ok, fail) => {
     const defaultSock = join(home(), ".local/state/openskydive/native.sock");
-    const extra = socket && socket !== defaultSock ? { OPENSKYDIVE_NATIVE_SOCK: socket } : {};
+    const custom = socket && socket !== defaultSock;
+    const lock = custom ? join(posix.dirname(socket), "native.lock") : join(stateDir(), "native.lock");
+    const extra = custom ? { OPENSKYDIVE_NATIVE_SOCK: socket, OPENSKYDIVE_NATIVE_LOCK: lock } : {};
     let child;
     try {
       child = spawnFn(exe, [], { detached: true, stdio: "ignore", env: { ...process.env, ...extra } });
     } catch (e) { fail(new Error(`could not launch ${path}: ${e.message}`)); return; }
     child.once("error", (e) => fail(new Error(`could not launch ${path}: ${e.message}`)));
-    child.once("spawn", () => { child.unref(); ok(); });
+    child.once("spawn", () => { child.unref(); ok({ pid: child.pid, exited: helperExit(child, lock) }); });
   });
 }
 
@@ -108,14 +114,21 @@ async function openApp(app, { front = false, file = null, url = null, exists } =
 // OpenSkydive's own Settings window: the app handles openskydive://settings (app/, AppDelegate).
 // `open -b` sends the URL to that bundle even when another copy registered the scheme first.
 export const APP_BUNDLE = "fun.brezza.openskydive.app";
-function openSettings(run = execFile) {
-  return new Promise((ok, fail) => run("/usr/bin/open", ["-b", APP_BUNDLE, "openskydive://settings"], { timeout: 15000 },
+// pane: a Settings pane to open (agents, model, account, ...), as openskydive://settings?pane=<name>.
+function openSettings(pane = "", run = execFile) {
+  if (typeof pane === "function") [run, pane] = [pane, ""]; // openSettings(run), as tests call it
+  return new Promise((ok, fail) => run("/usr/bin/open", ["-b", APP_BUNDLE, `openskydive://settings${pane ? `?pane=${encodeURIComponent(pane)}` : ""}`], { timeout: 15000 },
     (e) => (e ? fail(new Error(`could not open OpenSkydive Settings: ${e.message}`)) : ok())));
 }
 
-// Another openskydive:// link for the app, such as openskydive://scale?change=smaller (resize_bar, bar.js).
+// Another openskydive:// link for the app, such as openskydive://scale?change=smaller (resize_bar, bar.js). It goes
+// with -g: the user's app stays in front, only the command bar changes.
+// When the service runs inside an OpenSkydive.app bundle (or OPENSKYDIVE_APP_PATH is set), target that
+// exact bundle with `-a` so LaunchServices does not route the URL to a different installed copy.
 function openAppLink(link, run = execFile) {
-  return new Promise((ok, fail) => run("/usr/bin/open", ["-b", APP_BUNDLE, link], { timeout: 15000 },
+  const appPath = process.env.OPENSKYDIVE_APP_PATH || /^(.*\.app)\/Contents\/Resources\/service\//.exec(process.argv[1] || "")?.[1];
+  const target = appPath ? ["-a", appPath] : ["-b", APP_BUNDLE];
+  return new Promise((ok, fail) => run("/usr/bin/open", ["-g", ...target, link], { timeout: 15000 },
     (e) => (e ? fail(new Error(`could not reach the OpenSkydive app: ${e.message}`)) : ok())));
 }
 

@@ -10,9 +10,10 @@ namespace OpenSkydive.CommandBar;
 /// when it is picked and the account includes it (<see cref="MarsVoice"/>), otherwise Windows speech recognition.
 /// Doubao, Mars Voice and local models only need the microphone.
 /// </summary>
-public sealed class VoiceInput : IDisposable
+public sealed partial class VoiceInput : IDisposable
 {
     readonly DispatcherQueue dispatcher;
+    double chunkSeconds = 0.1; // the latest chunk's length, for its level (16 kHz mono 16-bit: 32000 bytes a second)
     readonly MicCapture mic = new();
     WindowsSpeechAsr? winAsr;
     SapiSpeechAsr? sapiAsr;
@@ -41,6 +42,9 @@ public sealed class VoiceInput : IDisposable
     int generation;
 
     string activeEngineLabel = "";
+
+    /// <summary>When the sound of the words heard last began (UtteranceJoiner.Burst).</summary>
+    public DateTime SoundOnset => joiner.WordsOnset;
 
     /// <summary>What the bar shows while this take listens; <see cref="EngineLabelChanged"/> follows a change.</summary>
     public string ActiveEngineLabel
@@ -117,7 +121,7 @@ public sealed class VoiceInput : IDisposable
 
         void OnMain(Action body) => dispatcher.TryEnqueue(() => { if (take == generation) body(); });
         sendJoined = text => { if (!string.IsNullOrEmpty(scripted)) CrashLog.Write($"voice: sent \"{text}\"", null); onPartial(""); onUtterance(text); };
-        void Level(double lvl) => OnMain(() => { joiner.Hear(lvl); silentWatch.Hear(lvl, DateTime.UtcNow); onLevel(lvl); });
+        void Level(double lvl) { var queued = VoiceTrace.Ms; var secs = chunkSeconds; OnMain(() => { if (VoiceTrace.On && VoiceTrace.Ms - queued > 150) VoiceTrace.Write($"level late {VoiceTrace.Ms - queued}ms"); joiner.Hear(lvl, secs); silentWatch.Hear(lvl, DateTime.UtcNow); onLevel(lvl); }); }
         void Partial(string p) => OnMain(() => { if (p.Length > 0) silentWatch.NoteWords(); latest = continuous ? joiner.Partial(p) : p; lastChange = lastActivity = DateTime.UtcNow; onPartial(latest); });
         void Utterance(string u) => OnMain(() =>
         {
@@ -146,21 +150,31 @@ public sealed class VoiceInput : IDisposable
             {
                 var mars = engine == MarsVoice.Engine;
                 var query = mars ? new Dictionary<string, string> { ["locale"] = language, ["phrases"] = string.Join(",", Hotwords(AppPrefs.Shared.Vocabulary)),
-                    ["fallback"] = AppPrefs.Shared.VoiceFallback ? "auto" : "off" }
+                    ["fallback"] = AppPrefs.Shared.VoiceFallback ? "auto" : "off",
+                    ["prefer"] = AppPrefs.Shared.VoiceFallback && AppPrefs.Shared.VoiceLocalFirst ? "local" : "cloud" }
                     // A local model that takes a word list (Qwen3-ASR) hears the vocabulary too.
                     : new Dictionary<string, string> { ["phrases"] = string.Join(",", Hotwords(AppPrefs.Shared.Vocabulary)) };
                 localAsr = new LocalAsr(serviceUrl, engine, Partial, Utterance, () => OnMain(() => End(null)),
                     err => OnMain(() => End(err)), query, mars ? Loc.T("Voice_MarsName") : null,
-                    model => OnMain(() => ActiveEngineLabel = Loc.Format("Voice_ListeningFallback", LocalVoiceModels.Shared.Model(model)?.DisplayName ?? model)));
+                    (model, reason) => OnMain(() => ActiveEngineLabel = Loc.Format(reason == "local-first" ? "Voice_ListeningLocal" : "Voice_ListeningFallback",
+                        LocalVoiceModels.Shared.Model(model)?.DisplayName ?? model)));
+                if (mars) localAsr.OnEndpoint = () => OnMain(joiner.Endpoint);
                 feed = pcm => localAsr?.AppendPcm(pcm);
             }
             // The microphone watchdog: armed now, so a capture that never delivers is caught too.
             var watched = string.IsNullOrEmpty(scripted);
             if (watched) Interlocked.Exchange(ref lastPcm, DateTime.UtcNow.Ticks);
             var inner = feed;
-            feed = pcm => { if (watched) Interlocked.Exchange(ref lastPcm, DateTime.UtcNow.Ticks); inner(pcm); };
+            VoiceTrace.Start(dispatcher);
+            feed = pcm => { if (watched) Interlocked.Exchange(ref lastPcm, DateTime.UtcNow.Ticks); chunkSeconds = pcm.Length / 32000.0; if (VoiceTrace.On) VoiceTrace.Write($"pcm captured {pcm.Length}"); inner(pcm); };
             var micErr = mic.Start(feed, Level, scripted);
-            if (micErr is not null) { Trouble = SpeechTrouble.NoMic; End(SpeechTroubles.Guide(SpeechTrouble.NoMic, "", micErr)); return; }
+            if (micErr is not null)
+            {
+                var micFail = mic.LastFailureTrouble == SpeechTrouble.None ? SpeechTrouble.NoMic : mic.LastFailureTrouble;
+                Trouble = micFail;
+                End(SpeechTroubles.Guide(micFail, "", micErr));
+                return;
+            }
             StartSilenceTimer();
         }
 
@@ -168,7 +182,7 @@ public sealed class VoiceInput : IDisposable
         // so a take would listen forever and hear nothing: say what to turn on instead.
         if (string.IsNullOrEmpty(scripted) && SpeechTroubles.Microphone() is not SpeechTrouble.None and var micTrouble)
         {
-            CrashLog.Write($"voice: microphone unusable ({micTrouble})", null);
+            CrashLog.Write($"voice: microphone unusable ({micTrouble}; {RequirementsChecker.DescribeMicrophoneState()})", null);
             Trouble = micTrouble;
             End(SpeechTroubles.Guide(micTrouble, "", null));
             return;
@@ -189,6 +203,12 @@ public sealed class VoiceInput : IDisposable
         {
             silentWatch.Reset(enabled: false);
             onNoWords = null;
+            if (InstalledModel() is null && !NoWordsHint.On)
+            {
+                // The hint switched off (NoWordsHint): this take keeps listening, as before issue #136.
+                CrashLog.Write($"voice: Windows speech produced no words after {elapsed:0.0} s; no local model installed, hint off", null);
+                return;
+            }
             silenceTimer?.Stop(); silenceTimer = null;
             mic.Stop();
             winAsr?.Dispose(); winAsr = null;
@@ -197,7 +217,7 @@ public sealed class VoiceInput : IDisposable
             if (InstalledModel() is { } model)
             {
                 CrashLog.Write($"voice: Windows speech produced no words after {elapsed:0.0} s; falling back to local:{model.Id}", null);
-                Stream(model.Id, "", Loc.Format("Voice_WindowsNoWordsFallbackLocal", model.DisplayName));
+                Stream(model.Id, "", Loc.Format("Voice_WindowsNoWordsFallbackLocal", model.ShortName));
                 return;
             }
             CrashLog.Write($"voice: Windows speech produced no words after {elapsed:0.0} s; no local model installed", null);
@@ -221,8 +241,7 @@ public sealed class VoiceInput : IDisposable
         if (!string.IsNullOrEmpty(scripted) && Environment.GetEnvironmentVariable("OPENSKYDIVE_TEST_SILENT_WIN_ASR") == "1")
         {
             CrashLog.Write("voice: injected silent WindowsSpeechAsr take (OPENSKYDIVE_TEST_SILENT_WIN_ASR=1)", null);
-            silentWatch.Reset(enabled: true);
-            onNoWords = HandleNoWords;
+            if (WatchesNoWords()) { silentWatch.Reset(enabled: true); onNoWords = HandleNoWords; }
             StartSilenceTimer();
             return;
         }
@@ -235,7 +254,7 @@ public sealed class VoiceInput : IDisposable
             if (err is null)
             {
                 if (finishing) _ = asr.FinishAsync();
-                else { silentWatch.Reset(enabled: true); onNoWords = HandleNoWords; StartSilenceTimer(); }
+                else { if (WatchesNoWords()) { silentWatch.Reset(enabled: true); onNoWords = HandleNoWords; } StartSilenceTimer(); }
                 return;
             }
             trouble = asr.Trouble;
@@ -255,7 +274,7 @@ public sealed class VoiceInput : IDisposable
             {
                 ActiveEngineLabel = Loc.Format("Voice_ListeningOffline", SpeechLanguages.Name(arg));
                 if (finishing) sapi.Finish();
-                else { silentWatch.Reset(enabled: true); onNoWords = HandleNoWords; StartSilenceTimer(); }
+                else { if (WatchesNoWords()) { silentWatch.Reset(enabled: true); onNoWords = HandleNoWords; } StartSilenceTimer(); }
                 return;
             }
             trouble = SpeechTroubles.Worst(trouble, sapi.Trouble);
@@ -286,73 +305,4 @@ public sealed class VoiceInput : IDisposable
 
     /// <summary>Vocabulary terms for Doubao's hotwords and Mars Voice's phrases: "heard =&gt; meant" contributes what is meant.</summary>
     static string[] Hotwords(string vocabulary) => Vocabulary.Terms(vocabulary);
-
-    void StartSilenceTimer()
-    {
-        silenceTimer = dispatcher.CreateTimer();
-        silenceTimer.Interval = TimeSpan.FromMilliseconds(200);
-        silenceTimer.Tick += (_, _) =>
-        {
-            var now = DateTime.UtcNow;
-            var pcm = Interlocked.Read(ref lastPcm);
-            if (pcm != 0 && (now - new DateTime(pcm, DateTimeKind.Utc)).TotalSeconds > 3)
-                End(Loc.T("Voice_MicStopped"));
-            else if (onNoWords is { } noWords && silentWatch.Due(now, out var elapsed))
-                noWords(elapsed);
-            else if (string.IsNullOrEmpty(latest) && (now - lastActivity).TotalSeconds > 45)
-                FinishNow();
-            else if (!streamingUtterances && !string.IsNullOrEmpty(latest) && (now - lastChange).TotalSeconds > 1.6)
-                FinishNow();
-            else if (streamingUtterances && joiner.Due(now, out var quiet))
-            { CrashLog.Write($"voice: pause of {quiet:0.00} s, sending the joined take", null); latest = ""; sendJoined(joiner.Take()); }
-        };
-        silenceTimer.Start();
-    }
-
-    public void FinishNow()
-    {
-        if (finalTimer is not null) return;
-        finishing = true;
-        silenceTimer?.Stop();
-        mic.Stop();
-        doubaoAsr?.Finish();
-        localAsr?.Finish();
-        if (winAsr is not null) _ = winAsr.FinishAsync();
-        sapiAsr?.Finish();
-        finalTimer = dispatcher.CreateTimer();
-        finalTimer.Interval = TimeSpan.FromSeconds(4); finalTimer.IsRepeating = false;
-        finalTimer.Tick += (_, _) => End(null);
-        finalTimer.Start();
-    }
-
-    public void Stop() { userCanceled = true; onEnd = null; End(null); }
-
-    void End(string? error)
-    {
-        Interlocked.Exchange(ref lastPcm, 0);
-        var wasFinishing = finishing;
-        var wasCanceled = userCanceled;
-        finishing = false;
-        userCanceled = false;
-        silenceTimer?.Stop(); silenceTimer = null;
-        finalTimer?.Stop(); finalTimer = null;
-        mic.Stop();
-        doubaoAsr?.Dispose(); doubaoAsr = null;
-        localAsr?.Dispose(); localAsr = null;
-        winAsr?.Dispose(); winAsr = null;
-        sapiAsr?.Dispose(); sapiAsr = null;
-        var hadSilentSpeech = error is null && !wasCanceled && wasFinishing && !streamingUtterances && silentWatch.HadSpeech(DateTime.UtcNow) && string.IsNullOrEmpty(latest);
-        silentWatch.Reset(enabled: false);
-        onNoWords = null;
-        var cb = onEnd; onEnd = null;
-        if (cb is not null && hadSilentSpeech)
-        {
-            CrashLog.Write("voice: Windows speech ended with no words after speech-level audio", null);
-            Trouble = SpeechTrouble.NoWords;
-            error = SpeechTroubles.Guide(SpeechTrouble.NoWords, SpeechLanguages.Name(activeLang), null);
-        }
-        cb?.Invoke(error is null ? (streamingUtterances ? joiner.Take() : latest) : null, error);
-    }
-
-    public void Dispose() => Stop();
 }

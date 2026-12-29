@@ -2,9 +2,9 @@
 // microphone also hears talk with other people, thinking aloud and filler words. Each take is checked
 // here before it becomes a run or a steer. Pure interjections are dropped without a model call; the
 // rest goes to a small model call that sees the task in progress and the agent's last reply, so a
-// short answer to the agent ("按等号", "yes, send it") still counts. Any failure (no model, a
-// timeout, an unreadable answer) counts the take as an instruction: losing a command is worse than
-// running one the user can stop.
+// short answer to the agent ("按等号", "yes, send it") still counts. Without a verdict (no model, a
+// timeout, an unreadable answer) the take is judged by its wording (intent-local.js localVerdict): a request
+// counts, talk to other people does not (founder 2026-12-25: every sentence said to an audience became a task).
 // With `rewrite`, the same call also returns the take cleaned up for the agent ("text"): recognition
 // errors fixed against the user's vocabulary, punctuation added, fillers and false starts dropped. One
 // call does both, so on-device speech recognition plus this rewrite costs no extra round trip.
@@ -12,20 +12,43 @@
 // aloud and be left out. A left-out take is held for a moment (HeldTake) and shown with the next one
 // ("before"): when the model says the new take continues it ("joins"), the two are sent as one.
 
+import { noteAsk, swapAsk } from "./clarify.js";
+import { localVerdict } from "./intent-local.js";
+
 export const INTENT_PROMPT = `You sit between an always-on microphone and an agent that operates the user's Mac.
 Decide whether the user's latest utterance is meant for the agent.
 
 It is meant for the agent (instruction: true) when it asks the agent to do, change, stop or answer something:
 a task, a correction, a follow-up, a reply to a question the agent asked, or a question to the agent.
 Short replies count when they answer the agent's last message (e.g. "按等号", "好的，发吧", "yes", "the second one").
-A request to operate the Mac or an app (open, click, type, calculate, search, write, send, close...) is always meant
-for the agent, whatever the earlier conversation was about.
+A request to operate the Mac or an app (open, click, type, calculate, search, write, send, close...) is meant for
+the agent whatever the earlier conversation was about, also when it is loose, polite or said for others to hear
+("大家注意，放大这张图", "我们给它换个背景色", "okay folks, zoom in on the chart").
 A request about something the user points at on the screen ("I want this effect in our product", "把这个发给…",
 "这里改成蓝色") is meant for the agent: OpenSkydive keeps a shot of where they point.
 
 It is not meant for the agent (instruction: false) when it is talk with another person, a phone call, thinking
 aloud, a song or video playing, filler words, or words that make no sense as a request.
-When unsure, answer true: a missed request is worse than one the user can stop.`;
+Users often narrate to viewers, a class or colleagues while the agent works: they explain how the software works,
+what is on the screen, what the agent just did, how long things take, or what comes next. Narration is not meant
+for the agent even when it begins with or contains an action word: "保存按钮藏在菜单最底下" and "打印之前先预览一下比较好"
+describe, "Open the file menu and you'll see it" and "Paste it twice and it breaks" explain. A request asks the
+agent to act now and says what to act on; a sentence that tells how something is, usually goes, went or will go
+(a fact, a habit, an opinion, an example, a plan for later) is narration. An action named as the subject or
+topic of what is said is narration too, even when the sentence opens with it: what follows describes that action (what
+it is or was like, what one sees after it) instead of asking for it or for a next step ("打开浏览器，曾经是我每天的第一件事", "打开设置以后，最上面那一行是账号",
+"opening the terminal is where most beginners get lost"). So is an action put off or turned down ("打开日历这步回头再说",
+"open Mail? no need"). So is an action word followed by how that action
+used to be, how long or hard it is, or what it is like ("订张机票以前要跑好几趟售票处", "booking a flight meant three phone calls back then"), and
+advice to the listeners about what they themselves should do or watch for ("看的时候注意单位", "that warning can be ignored",
+"记得给视频点个赞"): the listener is meant to act, not the agent. A request to the agent names something to do on the
+screen now, even with a filler or an address in front ("哎，把这段删了", "alright class, underline the verb", "我们把这个数标出来").
+Telling the agent what to do through the audience, in the third person, is a request too: "it", "它" or "他" in
+"tell it to…", "have it…", "make it…", "let it…", "ask it to…", "让它…", "叫它…", "请它…" is the agent, also after a call
+to look ("viewers, tell it to scroll down", "同学们看过来，叫它把上一步撤销"). Saying what the agent did, does or will do
+("watch, it will scroll down", "大家看，它把上一步撤销了") is narration.
+When you cannot tell a request from narration, answer false: an action nobody asked for, on the user's screen in
+front of an audience, is worse than a request the user repeats.`;
 
 const VERDICT_FORMAT = `
 
@@ -39,9 +62,12 @@ vocabulary (use the vocabulary's exact spelling) and homophones that do not fit 
 "open sky dive" → OpenSkydive when it is in the vocabulary), add punctuation, drop filler words, and when the user
 corrects themselves keep only the corrected version. Keep the user's language, meaning and wording otherwise:
 never add details, answer the request or translate it. When nothing needs fixing, return it unchanged.
+Only when the utterance, as heard, could really mean two different things to act on (a heard word that may be an
+app or site name or a different, common word, e.g. "打开 term 后台": the Temu seller center or a terminal), add
+"ask": one short question in the user's language naming both meanings. Leave "ask" out whenever one meaning is clear.
 
 Answer with exactly one JSON object and nothing else, keys in this order:
-{"instruction": true or false, "reason": "<a few words>", "text": "<the rewritten utterance>"}`;
+{"instruction": true or false, "reason": "<a few words>", "text": "<the rewritten utterance>", "ask"?: "<question>"}`;
 
 export const JOIN_PROMPT = `
 
@@ -51,6 +77,7 @@ pauses, so the latest utterance may continue it. If it does, judge the two toget
 
 const FILLER = /^(?:[嗯唔啊呃额哦噢喔哈呵诶欸哎唉嘿哼]|um+|uh+|hm+|mm+|ah+|oh+|er+|erm|huh|hmm+)$/i;
 const TIMEOUT_MS = 8000;
+const READ = /"instruction"\s*:\s*(?:true|false)\b/i;
 
 /** Strips punctuation and spaces; what is left of a filler-only take is a run of interjections. */
 export function isFiller(text) {
@@ -72,6 +99,7 @@ export function joinTakes(a, b) {
 /** The last take left out, given to the next take once if that comes within `windowMs`. */
 export class HeldTake {
   constructor(windowMs = 8000) { this.windowMs = windowMs; this.held = null; }
+  pending(now = Date.now()) { return !!this.held && now - this.held.at <= this.windowMs; }
   hold(text, now = Date.now()) { this.held = { text: String(text).trim().slice(-300), at: now }; }
   take(now = Date.now()) {
     const h = this.held;
@@ -90,6 +118,7 @@ export function parseVerdict(reply) {
       const out = { instruction: o.instruction, reason: typeof o.reason === "string" ? o.reason : "" };
       if (typeof o.text === "string") out.text = o.text;
       if (typeof o.joins === "boolean") out.joins = o.joins;
+      if (typeof o.ask === "string" && o.ask.trim()) out.ask = o.ask.trim();
       return out;
     }
   } catch { /* a truncated or chatty reply: fall back to the patterns below */ }
@@ -109,6 +138,9 @@ export function parseVerdict(reply) {
  */
 export async function classifyIntent(brain, text, context = {}, options = {}) {
   const verdict = await classify(brain, text, context, options);
+  const swap = options.rewrite && verdict.instruction !== false && !verdict.ask ? swapAsk(text, verdict.text, options.vocabulary) : null;
+  if (swap) verdict.ask = swap;
+  noteAsk(text, verdict); // clarify.js: the run of this take asks before it acts
   const { text: rewritten, joins, ...rest } = verdict;
   if (joins && rest.instruction && context.before) {
     const whole = joinTakes(context.before, text);
@@ -128,7 +160,7 @@ export function acceptRewrite(heard, rewritten) {
 async function classify(brain, text, context, options) {
   if (typeof text !== "string" || !text.trim()) return { instruction: false, reason: "empty", by: "filler" };
   if (isFiller(text)) return { instruction: false, reason: "filler words", by: "filler" };
-  if (!brain) return { instruction: true, reason: "no model to check with", by: "fallback" };
+  if (!brain) return localVerdict(text); // intent-local.js: a request-worded take counts, talk does not
   const lines = [];
   if (context.running) lines.push(`Task in progress: ${String(context.running).slice(0, 300)}`);
   if (context.lastAnswer) lines.push(`The agent's last message to the user: ${String(context.lastAnswer).slice(0, 400)}`);
@@ -136,17 +168,22 @@ async function classify(brain, text, context, options) {
   if (options.rewrite && vocabulary.length) lines.push(`The user's vocabulary: ${vocabulary.join(", ")}`);
   if (context.before) lines.push(`Said a moment before (left out on its own): ${String(context.before).slice(0, 300)}`);
   lines.push(`The user's latest utterance: ${text.trim().slice(0, 600)}`);
-  const signal = AbortSignal.timeout(TIMEOUT_MS);
+  // A verdict-only answer opens with "instruction" (VERDICT_FORMAT): the stream is cut once it is read, so the
+  // reason's tokens are not waited for. A rewrite or a join needs the rest of the answer.
+  const enough = new AbortController(), quick = !options.rewrite && !context.before;
+  const signal = quick ? AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), enough.signal]) : AbortSignal.timeout(TIMEOUT_MS);
+  let seen = "";
+  const onText = quick ? (t) => { seen += t; if (READ.test(seen)) enough.abort(new Error("verdict read")); } : undefined;
   try {
     const out = await brain.turn({
       messages: [{ role: "system", content: INTENT_PROMPT + (context.before ? JOIN_PROMPT : "") + (options.rewrite ? REWRITE_PROMPT : VERDICT_FORMAT) },
         { role: "user", content: lines.join("\n") }],
-      signal,
-    });
+      signal, ...(onText && { onText }),
+    }).catch((e) => { if (enough.signal.aborted) return { text: seen, cut: true }; throw e; });
     const verdict = parseVerdict(out.text);
-    if (!verdict) return { instruction: true, reason: "unreadable verdict", by: "fallback" };
+    if (!verdict) return localVerdict(text, "unreadable verdict");
     return { ...verdict, by: "model" };
   } catch (e) {
-    return { instruction: true, reason: `check failed: ${String(e?.message ?? e).slice(0, 80)}`, by: "fallback" };
+    return localVerdict(text, `check failed: ${String(e?.message ?? e).slice(0, 80)}`);
   }
 }

@@ -70,6 +70,10 @@
   <data name="General_BarSize" xml:space="preserve"><value>命令栏大小</value></data>
   <data name="General_BarSizeDetail" xml:space="preserve"><value>文字与布局按同一比例缩放（70% 至 160%）。</value></data>
   <data name="General_BarSizeHint" xml:space="preserve"><value>文字与尺寸一起缩放。在命令栏按 Ctrl+- 缩小、Ctrl+= 放大、Ctrl+0 还原，或说“把命令栏变小一点”。</value></data>
+  <data name="General_BarPosition" xml:space="preserve"><value>命令栏位置</value></data>
+  <data name="General_BarReset" xml:space="preserve"><value>重置居中</value></data>
+  <data name="General_BarLock" xml:space="preserve"><value>锁定位置</value></data>
+  <data name="General_BarLockHint" xml:space="preserve"><value>开启后，拖动不会移动命令栏。也可以直接说“锁定当前位置”“移到左上角”或“重置居中”。</value></data>
   <data name="General_MessageSeconds" xml:space="preserve"><value>消息自动消失时间</value></data>
   <data name="General_MessageSecondsValue" xml:space="preserve"><value>{0} 秒</value></data>
   <data name="General_MessageSecondsHint" xml:space="preserve"><value>任务完成后的结果在这段时间后淡出。鼠标停在上面时不会消失；需要你操作的结果会一直保留，直到你关闭。没来得及看？说“再说一遍”。</value></data>
@@ -88,7 +92,9 @@
   <data name="Shortcuts_Stop" xml:space="preserve"><value>停止当前任务</value></data>
   <data name="Shortcuts_VoiceKey" xml:space="preserve"><value>语音输入键</value></data>
   <data name="Shortcuts_VoiceKeyDetail" xml:space="preserve"><value>轻点开始说话，再点一下发送；也可以按住说话。</value></data>
-  <data name="Shortcuts_Hint" xml:space="preserve"><value>点按一个快捷键，然后按下新的组合键（Esc 取消）。在任何地方单独轻按左 Ctrl，即可打开命令栏并开始说话，再按一次发送。也可以按住左 Ctrl 说话，松开即发送。任务运行时，轻按一下即可停止任务，并打开命令栏重新输入。在命令栏中按 Esc 先停止聆听，再按停止任务。</value></data>
+  <data name="Shortcuts_Hint" xml:space="preserve"><value>点按一个快捷键，然后按下新的组合键（Esc 取消）。在任何地方单独轻按左 Alt，即可打开命令栏并开始说话，再按一次发送。也可以按住左 Alt 说话，松开即发送。任务运行时，轻按一下即可停止任务，并打开命令栏重新输入。在命令栏中按 Esc 先停止聆听，再按停止任务。</value></data>
+  <data name="Shortcuts_HintFmt" xml:space="preserve"><value>点按一个快捷键，然后按下新的组合键（Esc 取消）。在任何地方单独轻按{0}，即可打开命令栏并开始说话，再按一次发送。也可以按住{0}说话，松开即发送。任务运行时，轻按一下即可停止任务，并打开命令栏重新输入。在命令栏中按 Esc 先停止聆听，再按停止任务。</value></data>
+  <data name="Shortcuts_HintOff" xml:space="preserve"><value>点按一个快捷键，然后按下新的组合键（Esc 取消）。语音输入键已关闭；点按命令栏中的波形按钮即可说话。在命令栏中按 Esc 先停止聆听，再按停止任务。</value></data>
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>恢复默认快捷键</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows 语音识别</value></data>
   <data name="Voice_SpeakReplies" xml:space="preserve"><value>语音反馈</value></data>
@@ -293,9 +299,14 @@
   <data name="Shortcuts_Press" xml:space="preserve"><value>请按下快捷键…</value></data>
   <data name="Shortcuts_Taken" xml:space="preserve"><value>{0} 已被其他 App 占用，请换一个快捷键。</value></data>
   <data name="Key_LeftCtrl" xml:space="preserve"><value>左 Ctrl</value></data>
+  <data name="Key_RightCtrl" xml:space="preserve"><value>右 Ctrl</value></data>
   <data name="Key_LeftAlt" xml:space="preserve"><value>左 Alt</value></data>
   <data name="Key_RightAlt" xml:space="preserve"><value>右 Alt</value></data>
   <data name="Key_Off" xml:space="preserve"><value>关闭</value></data>
+  <data name="VoiceKeyNotice_Title" xml:space="preserve"><value>语音快捷键已改为左 Alt</value></data>
+  <data name="VoiceKeyNotice_Body" xml:space="preserve"><value>为避免与日常 Ctrl 操作冲突，默认语音键已改为左 Alt。如需继续使用左 Ctrl，可在设置中改回，或直接说「把语音键改回左 Ctrl」。</value></data>
+  <data name="VoiceKeyNotice_GotIt" xml:space="preserve"><value>知道了</value></data>
+  <data name="VoiceKeyNotice_KeepLeftCtrl" xml:space="preserve"><value>改回左 Ctrl</value></data>
   <data name="Demo_Groceries" xml:space="preserve"><value>购物清单</value></data>
   <data name="Demo_Notes" xml:space="preserve"><value>笔记</value></data>
   <data name="Demo_Bread" xml:space="preserve"><value>面包</value></data>
@@ -400,6 +411,9 @@
   <data name="Voice_DoubaoKeyPlaceholder" xml:space="preserve"><value>API Key 或 Access Token</value></data>
   <data name="Voice_DoubaoSaved" xml:space="preserve"><value>密钥已存入 Windows 凭据管理器。语音使用豆包流式语音识别 2.0，带二遍纠错和语义顺滑。</value></data>
   <data name="Voice_DoubaoHelp" xml:space="preserve"><value>在火山引擎语音控制台获取：新版控制台直接填 API Key（App ID 留空），旧版控制台填 App ID 和 Access Token。语音会发送到火山引擎。</value></data>
+  <data name="Voice_DoubaoSaveFailed" xml:space="preserve"><value>无法把密钥保存到 Windows 凭据管理器。请再点一次保存；仍然失败的话，请重启 OpenSkydive。</value></data>
+  <data name="Voice_DoubaoKeyRejected" xml:space="preserve"><value>豆包没有接受密钥：新版控制台只填 API Key，App ID 留空；旧版填 App ID 和 Access Token。也可以改用 Mars 语音。</value></data>
+  <data name="Voice_DoubaoNotActivated" xml:space="preserve"><value>豆包密钥有效，但所在项目没有开通「豆包流式语音识别模型2.0 小时版」，或额度用完、欠费。也可以改用 Mars 语音。</value></data>
   <data name="Voice_AddModel" xml:space="preserve"><value>添加模型…</value></data>
   <data name="Voice_AddFolder" xml:space="preserve"><value>添加文件夹…</value></data>
   <data name="Voice_Name" xml:space="preserve"><value>名称</value></data>
@@ -477,13 +491,33 @@
   <data name="Account_FreeTrial" xml:space="preserve"><value>免费试用</value></data>
   <data name="Account_FreeTrialEnds" xml:space="preserve"><value>免费试用，{0} 到期</value></data>
   <data name="Account_Close" xml:space="preserve"><value>关闭</value></data>
-  <data name="Account_PlansIntro" xml:space="preserve"><value>每个套餐都赠送托管模型积分，并包含日志上传和长期记忆；套餐越高，积分越多。套餐有效期 30 天，到期不自动续费。</value></data>
-  <data name="Account_PerMonth" xml:space="preserve"><value>/ 月</value></data>
   <data name="Account_CurrentPlan" xml:space="preserve"><value>当前套餐</value></data>
   <data name="Account_Buy" xml:space="preserve"><value>购买</value></data>
-  <data name="Account_ChoosePaymentMethod" xml:space="preserve"><value>选择支付方式</value></data>
   <data name="Account_WeChatPay" xml:space="preserve"><value>微信支付</value></data>
   <data name="Account_Alipay" xml:space="preserve"><value>支付宝</value></data>
+  <data name="Account_Per30Days" xml:space="preserve"><value>/30 天</value></data>
+  <data name="Account_NoRenew" xml:space="preserve"><value>30 天套餐、不自动续费</value></data>
+  <data name="Account_Pay" xml:space="preserve"><value>支付 {0}</value></data>
+  <data name="Account_PayOpening" xml:space="preserve"><value>正在打开付款页…</value></data>
+  <data name="Account_PayAgain" xml:space="preserve"><value>重新打开付款页</value></data>
+  <data name="Account_OtherPlan" xml:space="preserve"><value>选择其他套餐</value></data>
+  <data name="Account_PickAgain" xml:space="preserve"><value>重新选择套餐</value></data>
+  <data name="Account_Done" xml:space="preserve"><value>完成</value></data>
+  <data name="Account_OrderExpired" xml:space="preserve"><value>本次订单已超过付款时限，请重新选择套餐。</value></data>
+  <data name="Account_PayFailed" xml:space="preserve"><value>付款页没有打开，请重试。</value></data>
+  <data name="Account_PlansFailed" xml:space="preserve"><value>套餐没有加载出来，请关闭后重新打开。</value></data>
+  <data name="Account_SwitchDrops" xml:space="preserve"><value>换成其他套餐会从今天起重新计 30 天，{0} 剩余的 {1} 天不保留。</value></data>
+  <data name="Account_SwitchDropsDay" xml:space="preserve"><value>换成其他套餐会从今天起重新计 30 天，{0} 剩余的 1 天不保留。</value></data>
+  <data name="Account_PayMethod" xml:space="preserve"><value>支付方式</value></data>
+  <data name="Account_Card" xml:space="preserve"><value>银行卡</value></data>
+  <data name="Account_CardDetail" xml:space="preserve"><value>银行卡等方式，在 Stripe 页面完成</value></data>
+  <data name="Account_AlipayDetail" xml:space="preserve"><value>使用支付宝安全支付</value></data>
+  <data name="Account_WeChatPayDetail" xml:space="preserve"><value>使用微信安全支付</value></data>
+  <data name="Account_PurposeStarter" xml:space="preserve"><value>先在小任务上试试托管模型</value></data>
+  <data name="Account_PurposePro" xml:space="preserve"><value>跨 App 的日常使用</value></data>
+  <data name="Account_PurposeMax" xml:space="preserve"><value>全天候重度自动化</value></data>
+  <data name="Account_PlanVision" xml:space="preserve"><value>托管视觉模型，无需自备密钥</value></data>
+  <data name="Account_PlanMemory" xml:space="preserve"><value>日志上传和长期记忆</value></data>
   <data name="Account_LogsIntro" xml:space="preserve"><value>以下文件会发给 OpenSkydive 客服，用来排查问题。密钥和令牌会先被删除；截图和屏幕内容不会发送。</value></data>
   <data name="Account_LogsNote" xml:space="preserve"><value>发生了什么？（可选）</value></data>
   <data name="Account_Send" xml:space="preserve"><value>发送</value></data>
@@ -493,6 +527,7 @@
   <data name="Agent_NoModel" xml:space="preserve"><value>登录即可使用默认模型 Mars-2.0 Flare，新账号赠送免费积分。也可以在“设置 › 模型”中添加自己的模型。</value></data>
   <data name="Agent_NoPlan" xml:space="preserve"><value>你的账户目前没有有效套餐，托管模型已停用。请在“设置 › 账户”中选择套餐，或在“设置 › 模型”中添加模型。</value></data>
   <data name="Agent_NoAgent" xml:space="preserve"><value>没有智能体连接到命令栏。请通过 openskydive antigravity 接入 Antigravity，或在“智能体”菜单中切换为“自动”或“内置规划器”。</value></data>
+  <data name="Agent_HostedOff" xml:space="preserve"><value>托管模型已关闭，本地模型也没有启动。请在“智能体”菜单中选一个 Mars 模型。</value></data>
   <data name="Model_ApiKey" xml:space="preserve"><value>API Key</value></data>
   <data name="Model_ApiKeyPaste" xml:space="preserve"><value>粘贴 Key</value></data>
   <data name="Model_ApiKeySaved" xml:space="preserve"><value>已保存 · 粘贴可替换</value></data>
@@ -549,7 +584,7 @@
   <data name="Onb_BenefitModelTitle" xml:space="preserve"><value>开箱即用托管模型（Mars-2.0 Flare）</value></data>
   <data name="Onb_BenefitModelBody" xml:space="preserve"><value>无需接入 Claude Code、Codex 或手动填密钥，装好就能操作 Windows 应用。</value></data>
   <data name="Onb_BenefitVoiceTitle" xml:space="preserve"><value>内置 Mars Voice 云端语音</value></data>
-  <data name="Onb_BenefitVoiceBody" xml:space="preserve"><value>中英双语实时识别，仅在收音时按秒计费（0.08 积分/秒），说完即停。</value></data>
+  <data name="Onb_BenefitVoiceBody" xml:space="preserve"><value>实时语音识别，仅在收音时按秒计费：中英文约 0.012 积分/秒，日韩泰语约 0.08 积分/秒。</value></data>
   <data name="Onb_AccountChecking" xml:space="preserve"><value>正在检查登录状态…</value></data>
   <data name="Onb_AccountSignedIn" xml:space="preserve"><value>已登录</value></data>
   <data name="Onb_AccountTrialCredits" xml:space="preserve"><value>免费试用：剩余 {0} / {1} 积分</value></data>
@@ -580,7 +615,7 @@
   <data name="Onb_Prompt2Sub" xml:space="preserve"><value>Windows 记事本</value></data>
   <data name="Onb_Prompt3" xml:space="preserve"><value>打开系统设置，查看当前系统版本</value></data>
   <data name="Onb_Prompt3Sub" xml:space="preserve"><value>Windows 设置</value></data>
-  <data name="Onb_VoiceBillingNote" xml:space="preserve"><value>Mars Voice 仅在收音时按秒计费（0.08 积分/秒）。说完会自动发送，12 秒无声也会自动停止，不会空跑。</value></data>
+  <data name="Onb_VoiceBillingNote" xml:space="preserve"><value>Mars Voice 仅在收音时按秒计费：中英文约 0.012 积分/秒，日韩泰语约 0.08 积分/秒。说完会自动发送，12 秒无声也会自动停止，不会空跑。</value></data>
   <data name="Onb_VoiceStartBtn" xml:space="preserve"><value>点击开始说话</value></data>
   <data name="Onb_VoiceStopBtn" xml:space="preserve"><value>停止并发送</value></data>
   <data name="Onb_VoiceTryAnotherBtn" xml:space="preserve"><value>再说一个任务</value></data>
@@ -621,6 +656,7 @@
   <data name="Relay_NoService" xml:space="preserve"><value>启动 OpenSkydive 服务后即可在此管理中转站。</value></data>
   <data name="Relay_Empty" xml:space="preserve"><value>还没有中转站。填入 Base URL、API Key 和模型添加一个，或让 Agent 帮你配置。</value></data>
   <data name="Relay_Add" xml:space="preserve"><value>添加中转站</value></data>
+  <data name="Relay_ConnectOpenAI" xml:space="preserve"><value>接入 OpenAI</value></data>
   <data name="Relay_AgentSetup" xml:space="preserve"><value>让 Agent 配置</value></data>
   <data name="Relay_AgentIntro" xml:space="preserve"><value>把这段话粘贴到 Claude Code、Codex 或任何已连接 OpenSkydive 的 Agent，并把 &lt;BASE_URL&gt;、&lt;API_KEY&gt; 和 &lt;MODEL&gt; 换成你的中转站信息。Agent 会添加中转站、测试连通并切换过去。</value></data>
   <data name="Relay_CopyPrompt" xml:space="preserve"><value>复制提示词</value></data>
@@ -642,6 +678,16 @@
   <data name="Relay_Remove" xml:space="preserve"><value>移除</value></data>
   <data name="Relay_NoAnswer" xml:space="preserve"><value>OpenSkydive 服务没有响应。</value></data>
   <data name="Relay_NotListed" xml:space="preserve"><value>该中转站没有列出 {0}。它列出的是：{1}</value></data>
+  <data name="Relay_Fail_key" xml:space="preserve"><value>API Key 被拒绝。请检查 Key 是否正确、是否有这个模型的权限。</value></data>
+  <data name="Relay_Fail_model" xml:space="preserve"><value>服务器不认识这个模型名。请核对“模型”一栏。</value></data>
+  <data name="Relay_Fail_endpoint" xml:space="preserve"><value>这个地址上没有模型接口。请检查接口地址（OpenAI 格式一般以 /v1 结尾）。</value></data>
+  <data name="Relay_Fail_quota" xml:space="preserve"><value>额度或余额已用完。请到服务商处充值，或换一个 Key。</value></data>
+  <data name="Relay_Fail_busy" xml:space="preserve"><value>服务器限流了。请等一分钟再测试。</value></data>
+  <data name="Relay_Fail_timeout" xml:space="preserve"><value>服务器超时未回应。请检查网络或代理后再测试。</value></data>
+  <data name="Relay_Fail_local" xml:space="preserve"><value>本机这个地址没有服务在运行。请先启动模型服务。</value></data>
+  <data name="Relay_Fail_network" xml:space="preserve"><value>连不上服务器。请检查接口地址、网络或代理。</value></data>
+  <data name="Relay_Fail_server" xml:space="preserve"><value>服务器自身出错。请稍后再试，或联系服务方。</value></data>
+  <data name="Relay_Fail_refused" xml:space="preserve"><value>服务器拒绝了这个请求，原因见下方原文。</value></data>
   <data name="Relay_EditTitle" xml:space="preserve"><value>编辑 {0}</value></data>
   <data name="Relay_SheetIntro" xml:space="preserve"><value>任何 OpenAI 格式或 Anthropic 格式的 API：中转站、网关或你自己的服务器。</value></data>
   <data name="Relay_Name" xml:space="preserve"><value>名称</value></data>
@@ -731,6 +777,7 @@
   <data name="Fallback_Next_credits" xml:space="preserve"><value>在“设置 › 账号”升级套餐，或在“设置 › 模型”改用自己的模型。</value></data>
   <data name="Fallback_Next_plan" xml:space="preserve"><value>在“设置 › 账号”选一个套餐，或在“设置 › 模型”改用自己的模型。</value></data>
   <data name="Fallback_Next_key" xml:space="preserve"><value>在“设置 › 模型”填入有效的 Key。</value></data>
+  <data name="Fallback_Next_key_live" xml:space="preserve"><value>在“设置 › 模型”填入有效的 Key，或在命令栏的“智能体”菜单把“实时视频”设为“关闭”。</value></data>
   <data name="Fallback_Next_model" xml:space="preserve"><value>在“设置 › 模型”检查模型名称。</value></data>
   <data name="Fallback_Next_busy" xml:space="preserve"><value>等一分钟再试，或在“设置 › 模型”换一个模型。</value></data>
   <data name="Fallback_Next_timeout" xml:space="preserve"><value>确认该服务正常后再试，或在“设置 › 模型”换一个模型。</value></data>
@@ -753,6 +800,7 @@
   <data name="Fallback_Refunded" xml:space="preserve"><value>已退还 {0} 积分。</value></data>
   <data name="Fallback_RefundCap" xml:space="preserve"><value>今日退还额度已用完，这些积分不退还。</value></data>
   <data name="Fallback_RefundUnavailable" xml:space="preserve"><value>暂时无法退还积分。</value></data>
+  <data name="Fallback_RefundSignIn" xml:space="preserve"><value>登录后，没完成的任务会退还积分，新账号还可获得 30 天 2,000 积分免费试用。</value></data>
   <data name="Fallback_Details" xml:space="preserve"><value>详情：{0}</value></data>
   <data name="Word_Switching" xml:space="preserve"><value>已改用</value></data>
   <data name="Word_Retrying" xml:space="preserve"><value>正在重试</value></data>
@@ -762,6 +810,8 @@
   <data name="Credits_FreeLeft" xml:space="preserve"><value>免费积分剩余 {0}</value></data>
   <data name="Voice_ListeningFallback" xml:space="preserve"><value>Mars 语音不可用 · 改用本机 {0} 聆听</value></data>
   <data name="Voice_MarsFallback" xml:space="preserve"><value>Mars 语音不可用时改用本机模型</value></data>
+  <data name="Voice_MarsLocalFirst" xml:space="preserve"><value>先用本机模型聆听</value></data>
+  <data name="Voice_MarsLocalFirstDetail" xml:space="preserve"><value>打开后，已下载本机模型时，语音输入在这台电脑上识别，不耗额度。真人录音测试中，英文比 Mars 语音更准，中英混说不如 Mars 语音。没有可用的本机模型，或上面的开关关闭时，由 Mars 语音聆听。</value></data>
   <data name="Voice_MarsFallbackDetail" xml:space="preserve"><value>断网、额度用完或响应太慢时，Mars 语音把这次输入交给你已下载的最佳本机模型，在这台电脑上运行，不耗额度。还没有下载模型时会自动下载一个：内存 16 GB 及以上下载 Qwen3-ASR，否则下载 X-ASR。</value></data>
   <data name="Rt_Knowsyourvocabulary" xml:space="preserve"><value>认得你的词汇表</value></data>
   <data name="Rt_MostaccurateonmixedChineseandEnglishandusesyourvocabularyforproductnamesthetextappearsaftereachpauseneedsabout2GBofmemor" xml:space="preserve"><value>**中英混说最准**，并**用你的词汇表**认出产品名；每次停顿后出字；约需 2 GB 内存</value></data>
@@ -803,10 +853,76 @@
   <data name="Account_DeleteNeedCode" xml:space="preserve"><value>请输入我们发送给你的验证码。</value></data>
   <data name="Account_DeleteBadCode" xml:space="preserve"><value>验证码错误或已过期，请重新发送。</value></data>
   <data name="Account_DeleteUnreachable" xml:space="preserve"><value>无法连接 OpenSkydive，请检查网络后重试。</value></data>
-  <data name="Voice_NeedsPlan" xml:space="preserve"><value>语音反馈需要登录并有套餐</value></data>
-  <data name="Voice_Unavailable" xml:space="preserve"><value>语音反馈暂时不可用</value></data>
-  <data name="Voice_NoWords" xml:space="preserve"><value>麦克风有声音，但 Windows 语音识别没有出字。请在 OpenSkydive 设置 › 语音 下载本地模型（如 X-ASR）或切换语音引擎。</value></data>
-  <data name="Voice_WindowsNoWordsFallbackLocal" xml:space="preserve"><value>Windows 语音未出字 · 已改用 {0}，请再说一遍</value></data>
+  <data name="Voice_NoWords" xml:space="preserve"><value>麦克风有声音，但 Windows 语音没识别出文字，可改用本地模型。</value></data>
+  <data name="Voice_WindowsNoWordsFallbackLocal" xml:space="preserve"><value>已改用 {0}，请再说</value></data>
   <data name="Browsers_Mcp" xml:space="preserve"><value>允许已连接的智能体控制浏览器</value></data>
   <data name="Browsers_McpFooter" xml:space="preserve"><value>通过 MCP 连接的智能体（Claude Code、Cursor 等）需要你在这里允许一次，才能在上面的浏览器里点击和输入。允许后会一直保留，直到你关闭。命令栏不需要这项授权。</value></data>
+  <data name="VoiceOutput_Header" xml:space="preserve"><value>语音输出</value></data>
+  <data name="VoiceOutput_Default" xml:space="preserve"><value>默认声音</value></data>
+  <data name="VoiceOutput_Female" xml:space="preserve"><value>女声</value></data>
+  <data name="VoiceOutput_Male" xml:space="preserve"><value>男声</value></data>
+  <data name="Voice_NeedsPlan" xml:space="preserve"><value>语音反馈需要登录并有套餐</value></data>
+  <data name="Voice_Unavailable" xml:space="preserve"><value>语音反馈暂时不可用</value></data>
+  <data name="VoiceOutput_Voices" xml:space="preserve"><value>声音</value></data>
+  <data name="VoiceOutput_Preview" xml:space="preserve"><value>试听</value></data>
+  <data name="VoiceOutput_Doubao" xml:space="preserve"><value>豆包</value></data>
+  <data name="VoiceOutput_SignIn" xml:space="preserve"><value>登录后才能试听声音</value></data>
+  <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars 用这个声音说话。也可以直接说「换成女声」「换成男声」或说出声音名称，比如「换成雪松」。试听免费；语音反馈每个任务约 0.3 积分。在线声音不可用时保持静默。</value></data>
+  <data name="Consent_Agree" xml:space="preserve"><value>同意</value></data>
+  <data name="Consent_Pay" xml:space="preserve"><value>付款</value></data>
+  <data name="Consent_CheckAmount" xml:space="preserve"><value>请核对屏幕上的金额</value></data>
+  <data name="Consent_Seconds" xml:space="preserve"><value>{0} 秒</value></data>
+  <data name="Consent_StepDifferent" xml:space="preserve"><value>金额不一致，请再说一次，或点「付款」</value></data>
+  <data name="Consent_StepOnlyAmount" xml:space="preserve"><value>请只说出金额，或点「付款」</value></data>
+  <data name="Consent_StepClick" xml:space="preserve"><value>请点「付款」确认这个金额</value></data>
+  <data name="Consent_StepSay" xml:space="preserve"><value>说出金额，或点「付款」</value></data>
+  <data name="Consent_Decline" xml:space="preserve"><value>拒绝</value></data>
+  <data name="Consent_AgreeHelp" xml:space="preserve"><value>只放行这一次</value></data>
+  <data name="Consent_DeclineHelp" xml:space="preserve"><value>不做这一步，并停下任务</value></data>
+  <data name="Consent_ButtonsOnly" xml:space="preserve"><value>请点「{0}」或「{1}」</value></data>
+  <data name="Preview_Consent" xml:space="preserve"><value>要付款 99 元给蓝山咖啡，同意吗？</value></data>
+  <data name="Onb_VoiceWatchFirst" xml:space="preserve"><value>先看它做一次：10–20 秒内会打开计算器算出结果，期间不用停。</value></data>
+  <data name="Onb_OwnTaskPrompt" xml:space="preserve"><value>现在换成你自己的事：说出你常用的一个 App 和要它做的一步，比如『打开微信，给文件传输助手发你好』。</value></data>
+  <data name="Onb_OwnTplWeChat" xml:space="preserve"><value>微信</value></data>
+  <data name="Onb_OwnTplWeChatStart" xml:space="preserve"><value>打开微信，</value></data>
+  <data name="Onb_OwnTplFolder" xml:space="preserve"><value>文件夹</value></data>
+  <data name="Onb_OwnTplFolderStart" xml:space="preserve"><value>打开文件资源管理器，</value></data>
+  <data name="Onb_OwnTplExcel" xml:space="preserve"><value>Excel</value></data>
+  <data name="Onb_OwnTplExcelStart" xml:space="preserve"><value>打开 Excel，</value></data>
+  <data name="Onb_OwnTaskDone" xml:space="preserve"><value>你自己的一件事完成了！</value></data>
+  <data name="Onb_OwnTaskFailHint" xml:space="preserve"><value>找不到应用：用开始菜单里的完整名字，或先把它打开；做到一半别停，平均 12 秒。</value></data>
+  <data name="Onb_KeyOpenToday" xml:space="preserve"><value>今天下次想做这件事时，按 {0} 叫它。</value></data>
+  <data name="Menu_CopyDiagnosticId" xml:space="preserve"><value>复制诊断 ID</value></data>
+  <data name="Menu_SendDiagnosticLogs" xml:space="preserve"><value>发送诊断日志…</value></data>
+  <data name="Menu_SendingDiagnosticLogs" xml:space="preserve"><value>正在发送诊断日志…</value></data>
+  <data name="Diag_IdCopied" xml:space="preserve"><value>诊断 ID 已复制</value></data>
+  <data name="Diag_PasteToSupport" xml:space="preserve"><value>粘贴给客服即可。</value></data>
+  <data name="Diag_IdFailed" xml:space="preserve"><value>无法读取诊断 ID</value></data>
+  <data name="Diag_ConsentTitle" xml:space="preserve"><value>把诊断日志发送给 OpenSkydive 客服？</value></data>
+  <data name="Diag_ConsentBody" xml:space="preserve"><value>发送前会先去除你的用户名、邮箱、电脑名、文件夹路径以及密钥和令牌。你输入或说出的内容、屏幕上的内容都不会发送。</value></data>
+  <data name="Diag_Sent" xml:space="preserve"><value>日志已发送</value></data>
+  <data name="Diag_NotSent" xml:space="preserve"><value>日志未发送</value></data>
+  <data name="Diag_SentBody" xml:space="preserve"><value>诊断码 {0} 已复制，粘贴给客服即可。</value></data>
+  <data name="Diag_SignedOut" xml:space="preserve"><value>暂不支持未登录发送日志。请先登录 OpenSkydive，再重新发送。</value></data>
+  <data name="Diag_TooManyUploads" xml:space="preserve"><value>最近发送的日志太多，请稍后再试。</value></data>
+  <data name="Diag_TooManyInstalls" xml:space="preserve"><value>这个网络今天的新安装太多，暂时无法未登录发送日志。请登录后再发送，或明天再试。</value></data>
+  <data name="Diag_TooLarge" xml:space="preserve"><value>日志太大，无法发送。请改为复制诊断 ID 并粘贴给客服。</value></data>
+  <data name="Diag_Unavailable" xml:space="preserve"><value>服务器暂时无法接收日志，请稍后再试。</value></data>
+  <data name="Diag_Unreachable" xml:space="preserve"><value>无法连接 OpenSkydive，请检查网络后重试。</value></data>
+  <data name="Board_Scrolled" xml:space="preserve"><value>页面滚动了，屏幕上的书写已清除。再说一次即可重画。</value></data>
+  <data name="Board_Moved" xml:space="preserve"><value>窗口移动了，屏幕上的书写已清除。再说一次即可重画。</value></data>
+
+  <data name="HighRisk_WindowTitle" xml:space="preserve"><value>应用控制授权请求</value></data>
+  <data name="HighRisk_Title" xml:space="preserve"><value>允许 OpenSkydive 控制 {0} 吗？</value></data>
+  <data name="HighRisk_Body" xml:space="preserve"><value>{0} 属于高风险敏感应用。允许后，OpenSkydive 可在 {0} 中点击、输入和发送快捷键。你可以随时在“设置 › 权限”中撤销永久授权。</value></data>
+  <data name="HighRisk_Deny" xml:space="preserve"><value>不允许</value></data>
+  <data name="HighRisk_AllowOnce" xml:space="preserve"><value>仅这次允许</value></data>
+  <data name="HighRisk_AllowAlways" xml:space="preserve"><value>永久允许</value></data>
+  <data name="HighRisk_Footnote" xml:space="preserve"><value>“仅这次允许”只在当前任务有效。密码管理器、终端和 iPhone 镜像永远不会被控制。</value></data>
+  <data name="HighRisk_SettingsSection" xml:space="preserve"><value>已授权的高风险应用</value></data>
+  <data name="HighRisk_SettingsEmpty" xml:space="preserve"><value>当前没有永久授权的高风险应用。</value></data>
+  <data name="HighRisk_SettingsLoading" xml:space="preserve"><value>正在加载已授权应用…</value></data>
+  <data name="HighRisk_Revoke" xml:space="preserve"><value>撤销</value></data>
+  <data name="HighRisk_SettingsFooter" xml:space="preserve"><value>这里列出你选择“永久允许”的高风险应用。撤销后在下一次操作时立即生效。密码管理器、终端和 iPhone 镜像永远不会被控制。</value></data>
+  <data name="Agent_NeedsKey" xml:space="preserve"><value>需要 Key</value></data>
 </root>

@@ -3,7 +3,7 @@
 // sw_vers and sysctl); cleanup restores what setup changed. Apps open with `open -g` only.
 import { join } from "node:path";
 import { writeFileSync } from "node:fs";
-import { SCRATCH, axFind, isRunning, openBackground, quitIfStarted, run, until } from "../compare/apps.js";
+import { SCRATCH, axFind, isRunning, markStarted, openBackground, quitIfStarted, run, until } from "../compare/apps.js";
 import { applescript, asq } from "../compare/osa.js";
 
 const CALC = "com.apple.calculator";
@@ -24,14 +24,19 @@ export const TASKS = [
       if (was) await applescript(`tell application id ${asq(CALC)} to quit`);
       await until(async () => !(await isRunning(CALC)), 5000);
       await openBackground(CALC);
-      // Calculator restores its last display on launch: clear it with the native executor so the
-      // check sees what this run typed.
-      const { NativeExecutor } = await import("../../src/executor/native.js");
-      const x = new NativeExecutor({}, () => {});
-      try { await x.key(CALC, "Escape"); await x.key(CALC, "Escape"); } finally { await x.reset(CALC); await x.close?.(); }
-      const v = await until(async () => { const d = (await axFind(CALC, (e) => e.role === "AXStaticText" && e.desc === "Edit field"))?.value; return d === "0" ? d : null; }, 3000);
-      if (v !== "0") throw new Error("Calculator display did not clear to 0");
-      return { was };
+      try {
+        // Calculator restores its last display on launch: clear it with the native executor so the
+        // check sees what this run typed.
+        const { NativeExecutor } = await import("../../src/executor/native.js");
+        const x = new NativeExecutor({}, () => {});
+        try { await x.key(CALC, "Escape"); await x.key(CALC, "Escape"); } finally { await x.reset(CALC); await x.close?.(); }
+        const v = await until(async () => { const d = (await axFind(CALC, (e) => e.role === "AXStaticText" && e.desc === "Edit field"))?.value; return d === "0" ? d : null; }, 3000);
+        if (v !== "0") throw new Error("Calculator display did not clear to 0");
+        return { was };
+      } catch (e) {
+        await quitIfStarted(CALC, was);
+        throw e;
+      }
     },
     prompt: () => "Calculator is open. Use it to compute 144 × 12 − 15 (press its keys or buttons) and reply with the number Calculator displays.",
     async check(s, answer) {
@@ -50,9 +55,15 @@ export const TASKS = [
       writeFileSync(path, "");
       const was = await isRunning(TE);
       await openBackground(TE, [path]);
-      const open = await until(() => applescript(`tell application id ${asq(TE)} to exists ${teDoc}`).then((r) => r === "true"), 8000);
-      if (!open) throw new Error(`TextEdit did not open ${TE_FILE}`);
-      return { was };
+      try {
+        const open = await until(() => applescript(`tell application id ${asq(TE)} to exists ${teDoc}`).then((r) => r === "true"), 8000);
+        if (!open) throw new Error(`TextEdit did not open ${TE_FILE}`);
+        return { was };
+      } catch (e) {
+        await applescript(`tell application id ${asq(TE)} to close ${teDoc} saving no`).catch(() => {});
+        await quitIfStarted(TE, was);
+        throw e;
+      }
     },
     prompt: () => `TextEdit has an empty document named "${TE_FILE}" open. Type exactly this text into it, nothing else: ${TE_TEXT}`,
     async check() {
@@ -67,9 +78,12 @@ export const TASKS = [
     },
     async cleanup(s) {
       // A close that fails (TextEdit busy in a menu or a sheet) leaves the document open for the next
-      // run: report it instead of swallowing it.
-      await applescript(`tell application id ${asq(TE)} to close ${teDoc} saving no`).catch((e) => { throw new Error(`close ${TE_FILE}: ${e.message}`); });
-      await quitIfStarted(TE, s.was);
+      // run: report it instead of swallowing it, but still quit TextEdit if we started it.
+      try {
+        await applescript(`tell application id ${asq(TE)} to close ${teDoc} saving no`).catch((e) => { throw new Error(`close ${TE_FILE}: ${e.message}`); });
+      } finally {
+        await quitIfStarted(TE, s.was);
+      }
     },
   },
   {
@@ -78,9 +92,15 @@ export const TASKS = [
     title: "系统设置：读出关于本机里的 macOS 版本和芯片",
     async setup() {
       const was = await isRunning(SETTINGS);
-      await run("open", ["-g", "x-apple.systempreferences:com.apple.SystemProfiler.AboutExtension"]);
-      await until(async () => (await axFind(SETTINGS, (e) => e.role === "AXWindow" && e.title === "About", 50)), 15000, 300);
-      return { was, version: await run("sw_vers", ["-productVersion"]), chip: await run("sysctl", ["-n", "machdep.cpu.brand_string"]) };
+      markStarted(SETTINGS, was);
+      try {
+        await run("open", ["-g", "x-apple.systempreferences:com.apple.SystemProfiler.AboutExtension"]);
+        await until(async () => (await axFind(SETTINGS, (e) => e.role === "AXWindow" && e.title === "About", 50)), 15000, 300);
+        return { was, version: await run("sw_vers", ["-productVersion"]), chip: await run("sysctl", ["-n", "machdep.cpu.brand_string"]) };
+      } catch (e) {
+        await quitIfStarted(SETTINGS, was);
+        throw e;
+      }
     },
     prompt: () => "System Settings is open on the About pane. Read the macOS version and the chip shown there and reply with both.",
     async check(s, answer) {

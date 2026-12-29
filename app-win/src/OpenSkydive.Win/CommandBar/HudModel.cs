@@ -17,6 +17,8 @@ public sealed partial class HudModel : IDisposable
     readonly string serviceUrl;
     readonly VoiceInput voice;
     readonly PointMarks pointMarks;
+    /// <summary>The screen board as the result card avoids it (BoardKeepOut.cs).</summary>
+    internal BoardKeepOut? BoardKeepOut => pointMarks.BoardKeepOut;
     /// <summary>What was under the pointer when the user started speaking (PointerContext), sent as the request context.</summary>
     PointerContext? pointer;
     readonly CancellationTokenSource cts = new();
@@ -76,7 +78,7 @@ public sealed partial class HudModel : IDisposable
         this.serviceUrl = serviceUrl;
         client = new AgentClient(serviceUrl);
         voice = new VoiceInput(dispatcher);
-        pointMarks = new PointMarks(client, dispatcher, () => Text, PointShot);
+        pointMarks = new PointMarks(client, dispatcher, () => Text, PointShot) { BoardCleared = BoardCleared };
         BrowserControl.Changed += OnBrowserChanged;
         // Windows speech may fall back to another engine after Start returned: show what this take really uses.
         voice.EngineLabelChanged += () =>
@@ -93,9 +95,11 @@ public sealed partial class HudModel : IDisposable
 
         _ = PollHealthAndFlushAsync();
         _ = FollowEventsAsync(cts.Token);
+        _ = FollowConsentsAsync(cts.Token);
     }
 
-    public void Submit(string? said = null, Dictionary<string, object?>? point = null)
+    /// <summary><paramref name="voice"/>: the words came by voice (voice mode or push-to-talk); the service then shows the task's steps in front (src/agent/stage.js) and may take one picture of the main screen for it (docs/screen-context.md). Typed text never says so.</summary>
+    public void Submit(string? said = null, Dictionary<string, object?>? point = null, bool voice = false)
     {
         var instruction = (said ?? Text).Trim();
         if (instruction.Length == 0) return;
@@ -103,6 +107,9 @@ public sealed partial class HudModel : IDisposable
         if (RecallReply(instruction)) { pointer = null; return; }
         var context = (pointer ?? PointerContext.Capture())?.Json();
         if (point is not null) (context ??= [])["point"] = point;
+        // Point shots off: the service takes no shot of its own for "this" (src/point/context.js); the pointer still goes.
+        else if (!AppPrefs.Shared.PointShots && context is not null) context["point"] = new Dictionary<string, object?> { ["shots"] = false };
+        if (voice) (context ??= [])["input"] = "voice";
         pointer = null;
         switch (Mode)
         {
@@ -170,13 +177,24 @@ public sealed partial class HudModel : IDisposable
         Notify();
     }
 
+    /// <summary>The Stop button, Esc and the voice key during a run: one press ends voice mode (the microphone) and the
+    /// task (its live video) together; stopping only the microphone left the run and its screen capture going.</summary>
     public void Stop()
     {
         SpeechOutput.Shared.Stop();
-        if (IsListening) { EndVoice(send: false); return; }
+        // An open payment question: not paid, and the service ends the task and says so.
+        var refused = RefuseConsent("stopped");
+        if (IsListening) EndVoice(send: false);
+        if (!refused) StopRun();
+    }
+
+    /// <summary>Ends the bar's run; voice mode, if on, is left as it is.</summary>
+    void StopRun()
+    {
+        SpeechOutput.Shared.Stop();
         if (Phase != HudPhase.Running) return;
         var id = runId;
-        _ = client.StopAsync(id);
+        ConfirmStop(id, Activity, activeAgentId); // HudModel.StopConfirm: sent again until the service confirms
         MarkEnded(id);
         pendingSteers.Clear();
         Phase = HudPhase.Idle;

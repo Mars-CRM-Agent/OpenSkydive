@@ -74,6 +74,8 @@ struct AccountPage: View {
     /// Switches to the Geek edition: connect a local model or a relay instead of signing in.
     var useOwnModel: () -> Void
     @StateObject private var model = OnboardingAccountModel()
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         HStack(alignment: .center, spacing: 48) {
@@ -106,12 +108,12 @@ struct AccountPage: View {
             BenefitRow(symbol: "sparkles", title: String(ui: "Hosted model ready (Mars-2.0 Flare)"),
                        detail: String(ui: "Works out of the box across Mac apps without setting up Claude Code, Codex or API keys."))
             BenefitRow(symbol: "mic", title: String(ui: "Mars Voice included"),
-                       detail: String(ui: "Real-time Chinese & English speech recognition (0.08 credits/sec only while listening)."))
+                       detail: String(ui: "Real-time speech recognition, billed only while listening: about 0.012 credits/sec in Chinese and English, about 0.08 in Japanese, Korean and Thai."))
         }
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(0.07)))
-        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.1)))
+        .background(RoundedRectangle(cornerRadius: 18)
+            .fill(Onb.surfaceFill(0.12, reduceTransparency: reduceTransparency, highContrast: contrast == .increased)))
     }
 
     @ViewBuilder private var statusBody: some View {

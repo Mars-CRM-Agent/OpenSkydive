@@ -9,9 +9,23 @@ enum Onb {
     static let accent = Color(hex: 0xfd6c26)
     static let ember = accent
     static let secondary = Color.white.opacity(0.62)
+    static let rowInactive = Color.white.opacity(0.72)
     /// The page headline: plain white, so the accent stays the only colour.
     static let headline = Color.white
     static let title = Font.system(size: 44, weight: .bold)
+    /// An opaque backing for controls that sit on the bright glow (the approvals page's Continue and Set up later):
+    /// the stage colour lifted a little, so grey text on it stays above 4.5:1 whatever the glow behind does.
+    static let glowBacking = Color(hex: 0x1a1a1d)
+
+    /// Translucent white fill over the dark #0B0B0D stage, with an opaque fallback for Reduce Transparency
+    /// and a slight boost for Increase Contrast so text stays above 4.5:1.
+    static func surfaceFill(_ opacity: Double, reduceTransparency: Bool, highContrast: Bool) -> Color {
+        let level = highContrast ? min(0.24, opacity + 0.04) : opacity
+        if reduceTransparency {
+            return Color(white: 0.043 + level * (1 - 0.043))
+        }
+        return Color.white.opacity(level)
+    }
 }
 
 extension Color {
@@ -64,10 +78,12 @@ struct PagerDashes: View {
     }
 }
 
-/// The page's main action: a warm capsule with a trailing arrow.
+/// The page's main action: a warm capsule with a trailing arrow. `onGlow` gives the disabled state an opaque
+/// backing (Onb.glowBacking), not dimmed by the button style, for a button that sits on the bright glow.
 struct OnbPrimaryButton: View {
     let title: String
     var wide = false
+    var onGlow = false
     let action: () -> Void
     @Environment(\.isEnabled) private var enabled
 
@@ -84,43 +100,54 @@ struct OnbPrimaryButton: View {
             .frame(height: 54)
             .background(Capsule().fill(enabled
                 ? AnyShapeStyle(Onb.accent)
-                : AnyShapeStyle(Color.white.opacity(0.1))))
-            .overlay(Capsule().strokeBorder(Color.white.opacity(enabled ? 0.28 : 0.12), lineWidth: 1))
+                : AnyShapeStyle(onGlow ? Onb.glowBacking : Color.white.opacity(0.1))))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(enabled ? 0.28 : (onGlow ? 0.16 : 0.12)), lineWidth: 1))
             .shadow(color: Onb.accent.opacity(enabled ? 0.4 : 0), radius: 18, y: 6)
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .modifier(OnbButtonStyle(undimmed: onGlow))
         .keyboardShortcut(.defaultAction)
     }
 }
 
-/// A line beside a demo: its symbol and text, lit while the demo shows it, with a thin bar that fills
-/// over the part of the demo it stands for. A click jumps the demo to that part.
+/// The plain button style, or for a button on the glow one that leaves a disabled label as drawn: the plain style
+/// dims a disabled button as a whole, which would let the glow show through its opaque backing again.
+struct OnbButtonStyle: ViewModifier {
+    let undimmed: Bool
+    func body(content: Content) -> some View {
+        if undimmed { content.buttonStyle(Undimmed()) } else { content.buttonStyle(.plain) }
+    }
+
+    private struct Undimmed: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label.opacity(configuration.isPressed ? 0.85 : 1)
+        }
+    }
+}
+
+/// A line beside a demo: its symbol and text, lit on a glass panel while the demo shows it.
+/// A click jumps the demo to that part.
 struct FeatureRow<Lead: View>: View {
     let title: String
     let active: Bool
-    let progress: Double
     @ViewBuilder let lead: Lead
     let action: () -> Void
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
+        let highContrast = contrast == .increased
         HStack(spacing: 18) {
             lead.frame(minWidth: 44, alignment: .center)
             Text(title).font(.system(size: 18, weight: .medium)).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
         }
-        .foregroundStyle(active ? Color.white : Onb.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .foregroundStyle(active ? Color.white : (highContrast ? Color.white.opacity(0.85) : Onb.rowInactive))
         .padding(.horizontal, 20)
         .padding(.vertical, 18)
-        .background(RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(active ? 0.09 : 0))
+        .background(RoundedRectangle(cornerRadius: 18)
+            .fill(active ? Onb.surfaceFill(0.14, reduceTransparency: reduceTransparency, highContrast: highContrast) : .clear)
             .animation(.easeInOut(duration: 0.3), value: active))
-        .overlay(alignment: .bottomLeading) {
-            Capsule().fill(Onb.ember.opacity(0.9))
-                .frame(width: active ? max(0, 300 * progress) : 0, height: 2)
-                .opacity(active ? 1 : 0)
-                .padding(.leading, 20)
-                .padding(.bottom, 8)
-        }
         .contentShape(Rectangle())
         .onTapGesture(perform: action)
     }

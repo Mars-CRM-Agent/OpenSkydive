@@ -46,7 +46,7 @@ function fakeRuntime({ running = [] } = {}) {
 test("partials open the app once; a change of mind quits what was opened and opens the new one", async () => {
   const { rt, calls } = fakeRuntime();
   let t = 0;
-  const early = new EarlyActions(rt, { os: "darwin", installed: none, launch: async (app) => calls.push(["open", app]), now: () => t });
+  const early = new EarlyActions(rt, { os: "darwin", installed: none, stableMs: 0, launch: async (app) => calls.push(["open", app]), now: () => t });
   assert.equal(await early.heard("a", "打开"), null);
   assert.deepEqual(await early.heard("a", "打开相册"), { app: "Photos" });
   assert.deepEqual(await early.heard("a", "打开相册，删除"), { app: "Photos" });
@@ -64,7 +64,7 @@ test("partials open the app once; a change of mind quits what was opened and ope
 
 test("an app that was already running is never quit, and a dropped take undoes its action", async () => {
   const { rt, calls } = fakeRuntime({ running: ["Photos"] });
-  const early = new EarlyActions(rt, { os: "darwin", installed: none, launch: async (app) => calls.push(["open", app]) });
+  const early = new EarlyActions(rt, { os: "darwin", installed: none, stableMs: 0, launch: async (app) => calls.push(["open", app]) });
   await early.heard("b", "打开相册");
   await early.undo("b", "dropped");
   assert.deepEqual(calls, [["open", "Photos"]]);
@@ -77,7 +77,7 @@ test("an app that was already running is never quit, and a dropped take undoes i
 test("old actions are not claimed by a later run", async () => {
   const { rt } = fakeRuntime();
   let t = 0;
-  const early = new EarlyActions(rt, { os: "darwin", installed: none, launch: async () => {}, now: () => t });
+  const early = new EarlyActions(rt, { os: "darwin", installed: none, stableMs: 0, launch: async () => {}, now: () => t });
   await early.heard("d", "打开计算器");
   t = 61_000;
   assert.equal(early.matching("打开计算器"), null);

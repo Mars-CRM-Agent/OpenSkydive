@@ -47,6 +47,18 @@ final class HotkeyCenter {
         return true
     }
 
+    /// Probes whether macOS allows registering `combo` right now without keeping it bound.
+    static func canRegister(_ combo: KeyCombo) -> Bool {
+        var ref: EventHotKeyRef?
+        let id = EventHotKeyID(signature: OSType(0x4F534B50), id: 0x7FFF) // 'OSKP' probe
+        let status = RegisterEventHotKey(combo.keyCode, combo.modifiers, id, GetApplicationEventTarget(), 0, &ref)
+        if status == noErr, let ref {
+            UnregisterEventHotKey(ref)
+            return true
+        }
+        return false
+    }
+
     func unregisterAll() {
         refs.forEach { UnregisterEventHotKey($0) }
         refs.removeAll()

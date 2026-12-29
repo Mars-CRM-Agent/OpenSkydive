@@ -35,6 +35,7 @@
     <Content Include="Strings\**\*.resw" CopyToOutputDirectory="PreserveNewest" />
     <!-- Voice model makers' marks, shared with the macOS app (see NOTICE.md). -->
     <Content Include="..\..\..\app\Resources\Brands\*.png" Link="Assets\Brands\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\app\Resources\Payment\*.svg" Link="Assets\Payment\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\app\WhatsNew\**" Condition="Exists('..\..\..\app\WhatsNew\whats-new.json')" Link="WhatsNew\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

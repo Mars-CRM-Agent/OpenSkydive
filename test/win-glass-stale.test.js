@@ -8,22 +8,24 @@ import { readFileSync } from "node:fs";
 // working feed with OPENSKYDIVE_GLASS_FEED_FREEZE=hide|drop.
 const win = (p) => readFileSync(new URL(`../app-win/src/OpenSkydive.Win/${p}`, import.meta.url), "utf8");
 const between = (src, a, b) => src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a) + 1));
+// MagnifierSource is split in two partial files; Draw and Blank live in MagnifierSource.Draw.cs, read first.
+const magnifier = () => win("CommandBar/MagnifierSource.Draw.cs") + "\n" + win("CommandBar/MagnifierSource.cs");
 
 test("every drawn frame answers the heartbeat, and the follow tick runs it after the first frame", () => {
-  const src = win("CommandBar/MagnifierSource.cs");
+  const src = magnifier();
   const draw = between(src, "void Draw(", "bool Blank(");
   assert.match(draw, /if \(frame is null \|\| FeedHeartbeat\.Dropping\) return;/, "the drop hook sits before any check");
   const drawn = draw.indexOf("ds.DrawImage(");
   const beat = draw.indexOf("heartbeat.Frame(bitmap, w, h);");
   assert.ok(drawn >= 0 && beat > drawn, "a frame answers once it is on the surface");
   assert.ok(beat < draw.indexOf("if (target.Frames++ != 0) return;"), "later frames answer too, not only the first");
-  assert.match(src, /tick\.Tick \+= \(_, _\) => \{ Follow\(\); Beat\(\); \};/);
-  const show = between(src, "public void SetActive(", "void StartFrameWatchdog(");
+  assert.match(src, /tick\.Tick \+= \(_, _\) =>\s*\{\s*using \(PressTiming\.Span\(lane \+ ": magnifier follow"\)\) Follow\(\);\s*using \(PressTiming\.Span\(lane \+ ": heartbeat"\)\) Beat\(\);\s*\};/);
+  const show = between(src, "public void SetActive(", "void Beat(");
   assert.match(show, /pacing\.Shown\(\);\s+heartbeat\.Shown\(\);/, "each show starts the heartbeat again");
 });
 
 test("a stale feed restarts once, then steps down to the blur backdrop", () => {
-  const src = win("CommandBar/MagnifierSource.cs");
+  const src = magnifier();
   const beat = between(src, "void Beat(", "void Fail(");
   assert.match(beat, /Verdict\.Fail\) Fail\("stale backdrop/);
   assert.match(beat, /Verdict\.Restart\) \{ SetActive\(false\); SetActive\(true\); \}/);

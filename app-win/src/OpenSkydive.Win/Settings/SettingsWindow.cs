@@ -270,6 +270,9 @@ public sealed class SettingsWindow : Window
 
     private void RenderPane()
     {
+        // A service or update state change rebuilds the open pane; the button just clicked must not hand focus
+        // to the search box when it leaves the tree (#190).
+        FocusGuard.ParkIfInside(_detailHost, _detailScroll);
         _detailHost.Children.Clear();
         var meta = SettingsPanes.Get(_selected);
 
@@ -310,7 +313,7 @@ public sealed class SettingsWindow : Window
             SettingsPaneId.Model => ModelPane.Build(_config, _supervisor),
             SettingsPaneId.Agents => SystemPanes.BuildAgents(_supervisor),
             SettingsPaneId.Service => SystemPanes.BuildService(_supervisor),
-            SettingsPaneId.Requirements => SystemPanes.BuildRequirements(_openOnboarding),
+            SettingsPaneId.Requirements => SystemPanes.BuildRequirements(_supervisor, _openOnboarding),
             SettingsPaneId.Browsers => BrowsersPane.Build(_supervisor),
             _ => GeneralPanes.BuildGeneral(_updates, _openSupport, _applyScale)
         };

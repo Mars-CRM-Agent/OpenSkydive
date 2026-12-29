@@ -9,11 +9,13 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { ENGLISH_INPUT, inputSource } from "../lib/mac.js";
-import { applescript, axDump, axPress, clearState, fail, focusTake, isRunning, loadState, pass, quitIfNew, saveState, sh, sleep, until } from "./lib.js";
+import { applescript, axDump, axPress, clearState, jxa, fail, focusTake, isRunning, loadState, pass, quitIfNew, saveState, sh, sleep, until } from "./lib.js";
 
 const ID = "shortcuts-build";
 const APP = "com.apple.shortcuts";
-const NAME = "Say Hello";
+// OSD_SHORTCUT_NAME gives a take its own name (the speed-switch bench, "Say Hello 4821"), so a "Say Hello" left
+// on the Mac by someone else is never read, renamed or deleted; reset deletes only what the take created.
+const NAME = process.env.OSD_SHORTCUT_NAME || "Say Hello";
 const DB = join(homedir(), "Library", "Shortcuts", "Shortcuts.sqlite");
 const SHOW = /is\.workflow\.actions\.(showresult|alert|notification)/;
 
@@ -63,7 +65,7 @@ const SE_READ = `function run(argv) {
   return out.join("\\n");
 }`;
 async function seRead(mode) {
-  const out = await sh("osascript", ["-l", "JavaScript", "-e", SE_READ, mode]).catch(() => "");
+  const out = await jxa(SE_READ, [mode], 60000).catch(() => ""); // the harness's resident osascript worker
   return out.split("\n").filter(Boolean).map((l) => {
     const f = l.split("|"), [x, y, w, h] = f.slice(-4).map(Number);
     return mode === "views" ? { role: "AXRadioButton", desc: f[0], value: f[1], pos: [x, y], size: [w, h] } : { role: "AXStaticText", value: f.slice(0, -4).join("|"), pos: [x, y], size: [w, h] };
@@ -150,7 +152,7 @@ export async function deleteOne(name = NAME) {
 export default {
   id: ID,
   apps: [APP],
-  instruction: "Create a shortcut named 'Say Hello' that shows the text Hello.",
+  instruction: `Create a shortcut named '${NAME}' that shows the text Hello.`,
   async setup() {
     saveState(ID, { running: await isRunning(APP), maxPk: await maxPk() });
   },

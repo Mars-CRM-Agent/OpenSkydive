@@ -145,9 +145,9 @@
       <h2>Its own native helper. No ChatGPT or Codex required.</h2>
       <div class="cards">
         <article><h3>Accessibility (macOS)</h3><p>Lets <code>OpenSkydiveNative.app</code> read UI elements and click or type in background apps without moving your pointer.</p></article>
-        <article><h3>Screen Recording (macOS)</h3><p>Lets OpenSkydive capture the target app's single window via ScreenCaptureKit, even behind other windows.</p></article>
+        <article><h3>Screen Recording (macOS)</h3><p>Lets OpenSkydive capture the target app's window, even behind other windows. Voice tasks and screen marking also take a picture of the whole screen for the model that runs the task, with password manager windows painted black. An agent you connected over MCP can also take one itself. A password manager's panel inside a browser is not painted: close it first.</p></article>
         <article><h3>Microphone (optional)</h3><p>Used only while you speak into the command bar. Local models (Whisper, SenseVoice, Parakeet) transcribe on device.</p></article>
-        <article><h3>Windows 11</h3><p>Ships with its desktop app and Rust <code>native-win</code> executor. Win32, Explorer and XAML run in the background; Chromium/Electron apps report <code>needs-focus</code>.</p></article>
+        <article><h3>Windows</h3><p>Windows 10 (19041+) and 11. Ships with its desktop app and Rust <code>native-win</code> executor. Win32, Explorer and XAML run in the background; Chromium/Electron apps take a brief focus that is handed back, or CDP when they expose a debugging port; terminals and password managers report <code>needs-focus</code>.</p></article>
       </div>
       <p class="muted" style="max-width:760px;margin-top:16px">Tip: if OpenSkydive is missing from a macOS System Settings privacy list, drag the app tile from the onboarding helper directly into the list and switch it on. Reopen permissions anytime via <code>openskydive://permissions</code>.</p>
     </section>
@@ -157,7 +157,7 @@
       <h2>Type, speak, steer live — and change settings in place.</h2>
       <ul class="ticks">
         <li><strong>Open or close:</strong> <code>Ctrl+Space</code> (macOS default; <code>Ctrl+Alt+Space</code> on Windows) or click the Dock icon. Change shortcuts in Settings → General.</li>
-        <li><strong>Speak a task:</strong> tap Left Control to start talking, or hold Left Control while talking. Download local voice models (Whisper, SenseVoice, Parakeet) and edit vocabulary replacements in Settings → Voice.</li>
+        <li><strong>Speak a task:</strong> tap Left Control (macOS) or Left Alt (Windows) to start talking, or hold it while talking. Download local voice models (Whisper, SenseVoice, Parakeet) and edit vocabulary replacements in Settings → Voice.</li>
         <li><strong>Steer or stop:</strong> send a new message while a task runs to steer it immediately; press <code>Ctrl+Option+Esc</code> to stop at any time.</li>
         <li><strong>In-place controls:</strong> ask the command bar to open settings, resize the bar, or switch language (English, 简体中文, 繁體中文) without hunting through menus.</li>
         <li><strong>Built-in self-knowledge:</strong> ask the command bar directly about OpenSkydive's own features, cursors, permissions or shortcuts — it reads this same official documentation via <code>product_docs</code>.</li>
@@ -198,6 +198,7 @@
   <footer class="wrap">
     <div class="foot-row">
       <span><img src="assets/openskydive-512.png" alt="" width="20" height="20"> OpenSkydive · MIT licensed</span>
+      <a href="privacy.html">Privacy Policy</a>
       <a href="https://github.com/Mars-CRM-Agent/OpenSkydive">GitHub</a>
     </div>
     <p class="fine">OpenSkydive is an independent open-source project. It is not affiliated with, endorsed by or

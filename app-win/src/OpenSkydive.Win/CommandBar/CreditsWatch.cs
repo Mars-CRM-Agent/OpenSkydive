@@ -28,6 +28,7 @@ public static class CreditsWatch
     static bool livePlans;
     static string[] cnyMethods = [];
     static bool previewing;
+    static bool barOpen, shownThisOpening;
 
     /// <summary>The share of the plan's credits left (0..1) while under the threshold and not hidden; null hides the strip.</summary>
     public static double? Left { get; private set; }
@@ -93,7 +94,32 @@ public static class CreditsWatch
         Status = s;
         var threshold = s.SignedIn ? Threshold : 1.01; // free credits show from the first one spent
         Left = Share(s) is { } share && share < threshold && !Dismissed(s, share) && !Resting(share) ? share : null;
+        ReportShown();
         Changed?.Invoke();
+    }
+
+    /// <summary>The bar opened (HudWindow.Show): the strip, now or once the refresh brings it, counts as shown.</summary>
+    public static void BarOpened()
+    {
+        barOpen = true;
+        ReportShown();
+    }
+
+    /// <summary>One credits_strip_shown per bar opening that showed the strip, for a plan's credits only.</summary>
+    static void ReportShown()
+    {
+        if (!barOpen || shownThisOpening || previewing || Free || Left is null) return;
+        shownThisOpening = true;
+        PurchaseFunnel.Send("credits_strip_shown", StripProps());
+    }
+
+    static System.Text.Json.Nodes.JsonObject StripProps() => PurchaseFunnel.Strip(Band(Share(Status) ?? 0), Status.Plan);
+
+    /// <summary>The plans dialog from the strip (its "Plans", or a Top up that needs a choice), recorded for the funnel.</summary>
+    public static void ShowPlans()
+    {
+        PurchaseFunnel.PlansOpened(PurchaseFunnel.StripEntry(Share(Status)));
+        OpenPlans();
     }
 
     /// <summary>The strip was seen less than Rest ago; "used up" always shows, since hosted models then stop.</summary>
@@ -103,6 +129,7 @@ public static class CreditsWatch
     /// <summary>The bar closed: a strip that showed counts as seen and rests for a day (HudWindow.Hide).</summary>
     public static void BarClosed()
     {
+        barOpen = shownThisOpening = false;
         if (Left is null || previewing) return;
         AppPrefs.Shared.CreditsStripSeenAt = DateTime.UtcNow;
         AppPrefs.Shared.Save();
@@ -140,11 +167,12 @@ public static class CreditsWatch
     public static async void TopUp()
     {
         if (Busy) return;
-        if (AccountDialogs.Currency == "CNY" && livePlans && cnyMethods.Contains("wechat_pay")) { OpenPlans(); return; }
+        PurchaseFunnel.Send("credits_strip_topup_click", StripProps());
+        if (AccountDialogs.Currency == "CNY" && livePlans && cnyMethods.Contains("wechat_pay")) { ShowPlans(); return; }
         Busy = true;
         Changed?.Invoke();
         try { AccountPane.Open(await AccountClient.CheckoutUrl(TopUpPlanId, AccountDialogs.Currency)); }
-        catch { OpenPlans(); }
+        catch { ShowPlans(); }
         finally { Busy = false; Changed?.Invoke(); }
     }
 

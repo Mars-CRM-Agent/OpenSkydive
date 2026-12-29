@@ -67,11 +67,19 @@ internal static class RelayPane
             foreach (var p in relays) cards.Children.Add(Card(p));
         }
 
-        async Task Edit(RelayProvider? p)
+        async Task Edit(RelayProvider? p, bool preset = false)
         {
             if (root.XamlRoot is null) return;
-            try { if (await RelayDialog.Show(root.XamlRoot, supervisor.BaseUri, p, Names())) await Refresh(false); }
+            try { if (await RelayDialog.Show(root.XamlRoot, supervisor.BaseUri, p, Names(), preset)) await Refresh(false); }
             catch (Exception e) { CrashLog.Write("relay dialog", e); failure.Text = e.Message; }
+        }
+
+        RelayProvider OpenAIPreset()
+        {
+            var existing = Names();
+            var name = "openai";
+            for (var n = 2; existing.Contains(name); n++) name = $"openai-{n}";
+            return new RelayProvider { Name = name, BaseUrl = "", Model = "gpt-6.2-sol", Convention = "pixels", Format = "openai", Key = "none" };
         }
 
         UIElement Card(RelayProvider p)
@@ -112,12 +120,28 @@ internal static class RelayPane
             foreach (var b in buttons.Children.OfType<Button>())
                 if (b.Content is string s) Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, $"{s} {p.Name}");
                 else if (b.Content is TextBlock tb) Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, $"{tb.Text} {p.Name}");
-            return RelayParts.Card(p.Name, string.Join(" · ", new[] { p.Host, p.Model }.Where(s => !string.IsNullOrEmpty(s))),
+            return RelayParts.Card(p.Name, p.Brand, string.Join(" · ", new[] { p.Host, p.Model }.Where(s => !string.IsNullOrEmpty(s))),
                 chips, buttons, vision || planner, Tests.TryGetValue(p.Name, out var tt) && tt.Ok != true ? RelayParts.TestNote(tt, p.Model ?? "") : null);
         }
 
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         row.Children.Add(WindowChrome.MakeMacButton(Loc.T("Relay_Add"), async () => await Edit(null)));
+        var openaiBtn = WindowChrome.MakeMacButton(Loc.T("Relay_ConnectOpenAI"), async () => await Edit(OpenAIPreset(), preset: true));
+        var brandPath = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "Brands", "openai.png");
+        if (System.IO.File.Exists(brandPath))
+        {
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+            content.Children.Add(new Border
+            {
+                Width = 15, Height = 15, CornerRadius = new CornerRadius(3.5), Padding = new Thickness(1),
+                Background = new SolidColorBrush(Colors.White), VerticalAlignment = VerticalAlignment.Center,
+                Child = new Image { Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(brandPath)), Stretch = Stretch.Uniform },
+            });
+            content.Children.Add(new TextBlock { Text = Loc.T("Relay_ConnectOpenAI"), FontSize = 12, Foreground = new SolidColorBrush(WindowChrome.TextPrimary), VerticalAlignment = VerticalAlignment.Center });
+            openaiBtn.Content = content;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(openaiBtn, Loc.T("Relay_ConnectOpenAI"));
+        }
+        row.Children.Add(openaiBtn);
         row.Children.Add(WindowChrome.MakeMacButton(Loc.T("Relay_AgentSetup"), () =>
             agentBox.Visibility = agentBox.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible));
         row.Children.Add(failure);

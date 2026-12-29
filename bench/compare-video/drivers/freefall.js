@@ -93,9 +93,11 @@ export default {
     if (!(await until(async () => (await focusedIn(FREEFALL))?.value === "" || !(await freefallBox()), { timeout: 3000 }))) {
       throw new Error("Freefall did not take the prompt on Return");
     }
-    // A person watching answers Freefall's confirmation pills; each answer is logged in the row.
-    this.watcher = answerConfirmations(t0);
-    this.extra = { confirms: this.watcher.confirms, confirm_misses: this.watcher.misses, confirm_policy: confirmationsOff()
+    // A person watching answers Freefall's confirmation pills; each answer is logged in the row. With
+    // confirmations off there is no pill to answer, so no watcher polls.
+    const off = confirmationsOff();
+    this.watcher = off ? null : answerConfirmations(t0);
+    this.extra = { confirms: this.watcher?.confirms ?? [], confirm_misses: this.watcher?.misses ?? [], confirm_policy: off
       ? "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps"
       : "harness clicks Now on each Freefall confirmation, as a person would" };
     return t0;

@@ -36,7 +36,7 @@ test("deictic words: Chinese and English pointing words count, fillers and gramm
 });
 
 test("config: default folder per OS, env and config.json override, forward settings", () => {
-  assert.match(defaultPointDir("darwin", {}, "/Users/u"), /Library\/Application Support\/OpenSkydive\/Points$/);
+  assert.equal(defaultPointDir("darwin", {}, "/Users/u"), join("/Users/u", "Library", "Application Support", "OpenSkydive", "Points"));
   assert.match(defaultPointDir("win32", { LOCALAPPDATA: "C:\\L" }, "C:\\U"), /OpenSkydive[\\/]Points$/);
   const c = pointConfig({ OPENSKYDIVE_POINT_DIR: "/tmp/p" }, { point: { forward: { target: "model", bot: "QA bot" }, caption: false } }, "darwin");
   assert.equal(c.dir, "/tmp/p");
@@ -120,7 +120,13 @@ test("orca: the CLI gets a handoff to the bot with the notes as body", async () 
   assert.match(bodyOf(b, ""), /Folder: /);
   assert.match(bodyOf(b, "做这个", "【测试】"), /^【测试】\n\n做这个\n\n# Point shots/);
   assert.equal(orcaCli({ orcaCli: "/c/orca" }), "/c/orca");
-  assert.equal(orcaCli({}, { PATH: "/a:/b" }, (p) => p === "/b/orca"), "/b/orca");
+  const has = (...files) => (p) => files.includes(p);
+  assert.equal(orcaCli({}, { PATH: "/a:/b" }, has(join("/b", "orca")), "darwin"), join("/b", "orca"));
+  // Windows: Orca's folder holds orca.cmd and orca.exe; Node cannot start the .cmd, so it is never chosen.
+  const [cmd, exe] = ["orca.cmd", "orca.exe"].map((n) => join("C:\\Orca\\resources\\bin", n));
+  const PATH = "C:\\Windows;C:\\Orca\\resources\\bin";
+  assert.equal(orcaCli({}, { PATH }, has(cmd, exe), "win32"), exe);
+  assert.equal(orcaCli({}, { PATH }, has(cmd), "win32"), null);
 });
 
 test("model: the newest marked image and the words go to the vision model", async () => {
@@ -135,14 +141,14 @@ test("model: the newest marked image and the words go to the vision model", asyn
   assert.match(asked.prompt, /## 1\. 这个按钮/);
 });
 
-test("request context: a deictic take with a pointer gets a shot before the run; others do not", async () => {
+test("request context: a take that points and asks to send gets a shot before the run; others do not", async () => {
   const calls = [];
   const points = make({ calls });
   const ctx = { pointer: { x: 640, y: 400 }, app_name: "Google Chrome", window_title: "OpenSkydive" };
-  const out = await withPointShots(points, "我要把这个效果加到我们的产品当中", ctx);
+  const out = await withPointShots(points, "把这个效果发给设计 bot", ctx);
   assert.equal(out.point.marks.length, 1);
   assert.deepEqual([calls[0].x, calls[0].y], [640, 400]);
-  assert.equal(points.get(out.point.batch).request, "我要把这个效果加到我们的产品当中");
+  assert.equal(points.get(out.point.batch).request, "把这个效果发给设计 bot");
   assert.equal(await withPointShots(points, "打开计算器", ctx), ctx);
   const noPointer = { app: "x" };
   assert.equal(await withPointShots(points, "这个", noPointer), noPointer);
@@ -152,11 +158,13 @@ test("request context: a deictic take with a pointer gets a shot before the run;
   assert.equal(own.point.batch, out.point.batch);
   const line = pointLine(out);
   assert.match(line, /^\[Point shots: .*mark 1 at screen \(640, 400\): .*01-marked\.png/);
-  assert.match(withContext("我要把这个效果加到我们的产品当中", out), /^\[Pointer: over Google Chrome.*\n\[Point shots: /);
+  assert.match(withContext("把这个效果发给设计 bot", out), /^\[Pointer: over Google Chrome.*\n\[Point shots: /);
   // A failing shooter never blocks the run.
   const broken = new Points({ ...points.cfg }, { shoot: async () => { throw new Error("no screen"); } });
   const logs = [];
-  assert.equal(await withPointShots(broken, "这个", ctx, (m) => logs.push(m)), ctx);
+  const missed = await withPointShots(broken, "把这个发给 QA", ctx, (m) => logs.push(m));
+  assert.deepEqual(missed, { ...ctx, point: { missed: "no screen" } });
+  assert.match(pointLine(missed), /^\[Point shot not taken: no screen\. Tell the user/);
   assert.match(logs[0], /no screen/);
 });
 

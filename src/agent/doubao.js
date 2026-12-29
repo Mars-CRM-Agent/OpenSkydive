@@ -20,8 +20,10 @@
 //   (voiceout.js); its text is what the run uses. The microphone stays muted between cues.
 import { resolveApiKey } from "../config.js";
 import { cuePcm } from "./doubao-cue.js";
+import { asksAboutSelf } from "./identity.js";
 import { VIDEO_NOTE } from "./realtime.js";
-import { VOICE_NOTE } from "./voiceout.js";
+import { VOICE_NOTE, spokenBase } from "./voiceout.js";
+import { paceNote, realtimeSpeaker } from "./voiceconf.js";
 
 const URL_BASE = "wss://openspeech.bytedance.com/api/v3/realtime";
 export const DOUBAO_MODEL = "1.3.0.0";
@@ -37,6 +39,15 @@ export const CUE_NOTE = "The user's messages and the run so far are written abov
   "answer: state the result itself (what you did, the value or text the app shows) in one or two sentences, in the " +
   "language of the user's message, and never end with a question to the user.";
 
+// For a question about OpenSkydive itself (identity.js asksAboutSelf). Told in words not to use a tool, the model still
+// looked at the screen or opened an app first in 7 of 21 answers (2026-12-25), so that session gets no tools
+// (session()), and this note has no "next tool" in it. The spoken phrase is Chinese and pulled English questions along.
+export const SELF_NOTE = "The newest user message (\"Act on this now\") is a question about you. A short spoken phrase such as " +
+  "\"请继续\" is only the signal to answer it: never reply to that phrase. Answer from \"Who you are\" above, in one sentence, in the language " +
+  "of the question, whatever language that phrase is in";
+const selfAsk = (messages) => { const m = messages.at(-1), q = m?.role === "user" ? textOf(m.content).split("\n").at(-1) : ""; return asksAboutSelf(q) ? q : ""; };
+const selfNote = (q) => `${SELF_NOTE}: ${/\p{Script=Han}/u.test(q) ? "answer in Chinese (用中文回答)" : "answer in English, not in Chinese"}.`;
+
 export class DoubaoBrain {
   // deps (tests): WebSocket, cue() -> PCM Buffer, pace (ms between audio packets).
   constructor(cfg, deps = {}) {
@@ -44,7 +55,8 @@ export class DoubaoBrain {
     this.model = cfg.model || DOUBAO_MODEL;
     this.apiKey = resolveApiKey(cfg);
     this.url = cfg.baseUrl || URL_BASE; // the app may store an empty baseUrl
-    this.voice = cfg.voice || VOICE;
+    this.voice = cfg.voice || realtimeSpeaker(cfg.speech) || VOICE; // a provider pin, else the picked Doubao voice
+    this.speech = cfg.speech ?? null; // agent.voice (voiceconf.js): a Doubao voice and the pace
     this.WS = deps.WebSocket ?? globalThis.WebSocket;
     this.cue = deps.cue ?? (() => cuePcm({ file: cfg.cue }));
     this.pace = deps.pace ?? 20;
@@ -63,10 +75,13 @@ export class DoubaoBrain {
     Object.assign(this.usage, { turns: this.usage.turns + 1, visionMs: this.usage.visionMs + (d.vision_duration_ms ?? 0), audioMs: this.usage.audioMs + (d.audio_duration_ms ?? 0) });
   }
 
+  // The session declares frame_format JPEG (connect), and the gateway takes only frames in that format.
+  acceptsFrame(mimeType) { return /jpe?g/i.test(mimeType ?? ""); }
+
   // One video frame (base64) into the open session; false when there is none, the frame is not JPEG, or
   // it comes sooner than 500 ms after the last one.
   sendFrame(data, mimeType = "image/png") {
-    if (!this.ws || this.ws.readyState !== 1 || !/jpe?g/i.test(mimeType)) return false;
+    if (!this.ws || this.ws.readyState !== 1 || !this.acceptsFrame(mimeType)) return false;
     const now = Date.now();
     if (now - (this.frameAt ?? 0) < FRAME_GAP_MS) return false;
     this.ws.send(JSON.stringify({ type: "input_image_buffer.append", image: data }));
@@ -81,8 +96,8 @@ export class DoubaoBrain {
     if (past.length > HISTORY_CHARS) past = `…${past.slice(-HISTORY_CHARS)}`;
     // The newest user message again, on its own: as one line of the history, a check sent back after an answer
     // ("do it in the app first") was answered with small talk instead of the work (2026-12-20).
-    const last = messages.at(-1)?.role === "user" ? textOf(messages.at(-1).content) : "";
-    return [system, this.video && VIDEO_NOTE, VOICE_NOTE, `## The run so far\n${past}`, last && `## Act on this now\n${last}`, CUE_NOTE].filter(Boolean).join("\n\n");
+    const last = messages.at(-1)?.role === "user" ? textOf(messages.at(-1).content) : "", self = selfAsk(messages);
+    return [spokenBase(system), this.video && VIDEO_NOTE, [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" "), `## The run so far\n${past}`, last && `## Act on this now\n${last}`, self ? selfNote(self) : CUE_NOTE].filter(Boolean).join("\n\n");
   }
 
   session(messages, tools) {
@@ -90,7 +105,7 @@ export class DoubaoBrain {
       model: this.model,
       instructions: this.instructions(messages),
       audio: { input: { format: { type: "pcm", rate: 16000 } }, output: { format: { type: "pcm_s16le", rate: 24000 }, voice: this.voice } },
-      tools: tools.map((t) => ({ type: "function", name: t.function.name, description: t.function.description, parameters: t.function.parameters })),
+      tools: selfAsk(messages) ? [] : tools.map((t) => ({ type: "function", name: t.function.name, description: t.function.description, parameters: t.function.parameters })),
     };
   }
 

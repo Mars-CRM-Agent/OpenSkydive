@@ -25,6 +25,8 @@ final class HUDModel: ObservableObject {
     var openPermissions: (() -> Void)?
     var openVoiceSettings: (() -> Void)?
     @Published var isListening = false
+    /// The payment step the service holds for the user's answer (HUDModel+Consent, ConsentBar).
+    @Published var consent: PaymentConsent?
     @Published var text = ""
     @Published var levels: [CGFloat] = Array(repeating: 0.12, count: 5)
     @Published var activity = ""
@@ -32,6 +34,7 @@ final class HUDModel: ObservableObject {
     @Published private(set) var transcript: [String] = []
     /// The floating output card shows the whole transcript (OutputFloat grows its panel downward).
     @Published var outputOpen = false
+    @Published var outputSmall = false // no room off the screen board: the closed card is a one-line capsule (BoardKeepOut)
     /// The Agent menu's card is open: HUDController grows the bar's panel for it.
     @Published var expanded = false
     /// Set with `expanded` while a status-row menu's card (Voice or Agent) is open.
@@ -47,7 +50,9 @@ final class HUDModel: ObservableObject {
     }
     private var streaming = false
     /// Under "I'm all ears…": the language, or what became of the last take (sent or left out).
-    @Published var listeningLanguage = ""
+    @Published var listeningLanguage = "" { didSet { listeningLocalModel = nil } }
+    /// The on-device model hearing the take while the line is "Listening · <model> · on this computer" (set after the line).
+    @Published var listeningLocalModel: String?
     @Published private(set) var queued: [String] = []
     /// Bumped whenever the bar takes key, so the view puts the caret in the input field.
     @Published var focusRequest = 0
@@ -68,15 +73,21 @@ final class HUDModel: ObservableObject {
     var onRunStarted: (() -> Void)?
     /// A correction went to the running task: the bar steps aside again, like at the start of a run.
     var onSteered: (() -> Void)?
+    /// "退出" / "stop" said to the bar (HUDModel+Exit.swift): true quits the app, false collapses the bar.
+    var onExitVoice: ((Bool) -> Void)?
+    /// A payment question opened (nil) or ended (was it allowed): HUDController shows the bar for it.
+    var onConsent: ((Bool?) -> Void)?
     let voice = VoiceSession()
-    private var runID: String?
-    private var activeAgentID: String?
+    var runID: String?
+    var activeAgentID: String?
     /// Corrections typed after a run was requested but before its run_id arrived.
     private var pending: [(text: String, context: [String: Any]?)] = []
     /// Runs that ended here; their late events must not touch the run that follows.
-    private var ended: Set<String> = []
+    var ended: Set<String> = []
     /// Runs other clients started while the bar had none of its own (the service is shared).
     private var foreign: Set<String> = []
+    /// A run's end that came before its id (EarlyEnds.swift).
+    private var early = EarlyEnds()
     /// What was under the pointer when the user started speaking or opened the bar.
     var pointer: PointerContext?
     /// Point shots of the take in progress (PointMarks).
@@ -90,14 +101,20 @@ final class HUDModel: ObservableObject {
         Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.flushQueue() }
         }
-        // A Mars Voice take that moved to an on-device model says so in the listening line.
+        // A Mars Voice take on an on-device model (moved there, or started there) says so in the listening line.
         NotificationCenter.default.addObserver(forName: MarsVoice.fallbackNotice, object: nil, queue: .main) { [weak self] note in
             let id = note.object as? String ?? ""
             let name = LocalVoiceModels.shared.model(id)?.displayName ?? id
-            Task { @MainActor in self?.listeningLanguage = String(ui: "Mars Voice unavailable · listening with \(name) on this computer") }
+            let first = note.userInfo?["reason"] as? String == "local-first"
+            Task { @MainActor in
+                self?.listeningLanguage = first ? String(ui: "Listening · \(name) · on this computer")
+                    : String(ui: "Mars Voice unavailable · listening with \(name) on this computer")
+                if first { self?.listeningLocalModel = name }
+            }
         }
         // Subscribe to /events on launch so direct MCP agents show their cursors even before the bar opens.
         followEvents()
+        followConsents()
     }
 
     var client: AgentClient { AgentClient(base: supervisor.baseURL) }
@@ -117,13 +134,18 @@ final class HUDModel: ObservableObject {
     // MARK: Sending
 
     /// Sends the field, or `said` (a voice take) while the field keeps showing the next take.
-    func submit(_ said: String? = nil, point: [String: Any]? = nil) {
+    /// `voice`: the words came by voice (a take of voice mode or push-to-talk); the service then shows the task's steps in front (src/agent/stage.js)
+    /// and may take one picture of the main screen for it (docs/screen-context.md). Typed text never says so.
+    func submit(_ said: String? = nil, point: [String: Any]? = nil, voice: Bool = false) {
         let instruction = (said ?? text).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !instruction.isEmpty else { return }
         if said == nil { text = "" }
         if recallReply(instruction) { pointer = nil; return }
         var context = pointer?.json
         if let point { context = (context ?? [:]).merging(["point": point]) { $1 } }
+        // Point shots off: the service takes no shot of its own for "this" (src/point/context.js); the pointer still goes.
+        else if !settings.pointShots, context != nil { context?["point"] = ["shots": false] }
+        if voice { context = (context ?? [:]).merging(["input": "voice"]) { $1 } }
         pointer = nil
         switch mode {
         case .steer:
@@ -198,7 +220,7 @@ final class HUDModel: ObservableObject {
         recall.release()
         // A run this one replaces (a new task while running) must not finish it with its late events.
         if let runID { ended.insert(runID) }
-        pending.removeAll()
+        pending.removeAll(); early.drop()
         offersSignIn = false
         offersPermissions = false
         offersBrowser = nil
@@ -250,6 +272,7 @@ final class HUDModel: ObservableObject {
         let queuedSteers = pending
         pending.removeAll()
         for p in queuedSteers { Task { await client.steer(id, p.text, context: p.context) } }
+        for event in early.release(for: id) { handle(event) }
     }
 
     private func flushQueue() {
@@ -259,15 +282,21 @@ final class HUDModel: ObservableObject {
         submit()
     }
 
+    /// The Stop button and Esc while busy: one press ends voice mode (the microphone) and the task (its live video)
+    /// together, as the voice key does; stopping only the microphone left the run and its screen capture going.
     func stop() {
         SpeechOutput.shared.stop()
-        if isListening { endVoice(send: false); return }
-        stopRun()
+        if refuseConsent("stopped") { // not paid; the service ends the task and says so
+            if isListening { endVoice(send: false) }
+        } else {
+            stopRunAndVoice()
+        }
     }
 
     /// The voice key's tap and RunBadge's stop control during a run: drops any take in progress, ends voice
     /// mode and stops the run, so nothing keeps listening after the task is gone.
     func stopRunAndVoice() {
+        refuseConsent("stopped")
         if isListening { endVoice(send: false) }
         stopRun()
     }
@@ -277,7 +306,7 @@ final class HUDModel: ObservableObject {
         SpeechOutput.shared.stop()
         guard phase == .running else { return }
         let id = runID
-        Task { await client.stop(id) }
+        confirmStop(id, activity: activity, agent: activeAgentID) // HUDModel+StopConfirm: sent again until the service confirms
         markEnded(id)
         pending.removeAll()
         phase = .idle
@@ -317,8 +346,9 @@ final class HUDModel: ObservableObject {
     }
 
     private func handle(_ event: AgentEvent) {
+        if phase == .running, runID == nil, early.hold(event) { return }
         // A ring the planner drew (mark_screen) shows whoever's run it is: this bar's, a decider's or an MCP agent's.
-        if case .mark(_, let at, let label, let seconds, let strokes) = event { pointMarks.circle(at, label: label, seconds: seconds, strokes: strokes); return }
+        if pointMarks.take(event) { return } // a ring or pen strokes (mark_screen), or the screen board (BoardOverlay)
         // Step events drive the on-screen cursors for every agent, including direct MCP clients and
         // runs started by other callers; only this bar's own active run updates `activity`.
         if case .step(let run, let agentID, let agent, let app, let action, let label, let point) = event {
@@ -349,7 +379,7 @@ final class HUDModel: ObservableObject {
             let label = localizedLookup(state.capitalized)
             activity = message.map { "\(label) · \($0)" } ?? label
             note(activity)
-        case .step, .mark:
+        case .step, .mark, .board:
             break
         case .voice(let chunk):
             voiceEvent(chunk)
@@ -357,15 +387,23 @@ final class HUDModel: ObservableObject {
             guard mine(run), phase == .running else { return }
             activity = String((activity + delta).suffix(120))
             if streaming, !transcript.isEmpty { transcript[transcript.count - 1] += delta } else { transcript.append(delta); streaming = true }
-        case .final(let run, let ok, let text, let code):
+        case .final(let run, let ok, let text, let code, let offerSignIn):
             guard mine(run) else { return }
-            offersSignIn = code == "no_model" || code == "no_plan" || code == "free_used" // all fixed under Settings › Account
+            offersSignIn = offerSignIn || code == "no_model" || code == "no_plan" || code == "free_used" // all fixed under Settings › Account
             offersBrowser = code.flatMap { $0.hasPrefix("browser_off:") ? String($0.dropFirst("browser_off:".count)) : nil }
             finish(run, ok: ok, text: text)
         }
     }
 
     /// An event belongs to the current run; before its id is known, any run that has not ended here.
+    /// A voice event of this bar's run, also once it ended: the spoken answer arrives after the final event (the voice
+    /// line is made from it), so an ended run of ours still speaks; another client's run never does.
+    func ownsVoice(_ run: String?) -> Bool {
+        guard let run else { return true }
+        if run == runID { return true }
+        return !foreign.contains(run) && (ended.contains(run) || run == lastRunID)
+    }
+
     func mine(_ run: String?) -> Bool {
         guard let run else { return true }
         if let runID { return run == runID }

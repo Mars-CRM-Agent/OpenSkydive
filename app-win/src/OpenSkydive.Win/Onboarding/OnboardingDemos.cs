@@ -55,7 +55,7 @@ internal sealed class WelcomeDemoView
         _canvas.Children.Add(notesWin);
 
         // Floating command bar (top center)
-        _barText = new TextBlock { Text = Loc.T("Onb_DemoBarPrompt"), FontSize = 12, Foreground = new SolidColorBrush(Colors.White), VerticalAlignment = VerticalAlignment.Center };
+        _barText = new TextBlock { IsTextScaleFactorEnabled = false, Text = Loc.T("Onb_DemoBarPrompt"), FontSize = 12, Foreground = new SolidColorBrush(Colors.White), VerticalAlignment = VerticalAlignment.Center };
         _barPill = new Border
         {
             Width = 340,
@@ -71,7 +71,7 @@ internal sealed class WelcomeDemoView
         Canvas.SetTop(_barPill, 20);
         _canvas.Children.Add(_barPill);
 
-        _statusText = new TextBlock { Text = Loc.T("Demo_Adding"), FontSize = 12, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Colors.White), VerticalAlignment = VerticalAlignment.Center };
+        _statusText = new TextBlock { IsTextScaleFactorEnabled = false, Text = Loc.T("Demo_Adding"), FontSize = 12, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Colors.White), VerticalAlignment = VerticalAlignment.Center };
         _statusPill = new Border
         {
             Height = 30,
@@ -120,11 +120,12 @@ internal sealed class WelcomeDemoView
             {
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
                 row.Children.Add(new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(6), BorderBrush = new SolidColorBrush(Color.FromArgb(90, 0, 0, 0)), BorderThickness = new Thickness(1.2) });
-                row.Children.Add(new TextBlock { Text = _items[i], FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(220, 20, 20, 20)) });
+                row.Children.Add(new TextBlock { IsTextScaleFactorEnabled = false, Text = _items[i], FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(220, 20, 20, 20)) });
                 _groceryItems.Children.Add(row);
             }
             _groceryItems.Children.Add(new TextBlock
             {
+                IsTextScaleFactorEnabled = false,
                 Text = "+ " + Loc.T("Demo_NewItem"),
                 FontSize = 11,
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
@@ -148,7 +149,7 @@ internal sealed class WelcomeDemoView
         var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
         foreach (var dotHex in new uint[] { 0xFF5F56, 0xFFBD2E, 0x27C93F })
             titleRow.Children.Add(new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(3.5), Background = new SolidColorBrush(WindowChrome.Hex(dotHex)) });
-        titleRow.Children.Add(new TextBlock { Text = title, FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromArgb(200, 30, 30, 30)), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        titleRow.Children.Add(new TextBlock { IsTextScaleFactorEnabled = false, Text = title, FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromArgb(200, 30, 30, 30)), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         var bar = new Border
         {
             Background = new SolidColorBrush(Color.FromArgb(170, 232, 232, 235)),

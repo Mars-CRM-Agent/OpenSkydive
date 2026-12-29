@@ -42,7 +42,13 @@ public sealed partial class HudView : Grid
     bool updatingText;
     bool agentMenuOpen;
 
-    public event Action? DragStarted;
+    /// <summary>
+    /// A press on the capsule outside the text box, with where it happened in DIPs from the window's content origin:
+    /// true lets this view follow the pointer (HudWindow.Drag.cs); false when the window moves itself or stays put.
+    /// </summary>
+    public Func<Windows.Foundation.Point, bool>? BarDragStarting;
+    public event Action? BarDragMoved;
+    public event Action? BarDragEnded;
     /// <summary>A press on the text box: the window may be no-activate after a run, so it asks for the keyboard.</summary>
     public event Action? InputPressed;
     public event Action<int>? ScaleRequested;
@@ -68,6 +74,9 @@ public sealed partial class HudView : Grid
             Width = 560,
             Height = 56,
             CornerRadius = new CornerRadius(28),
+            // Clear but hit-testable: the glass under it takes no input, so without a brush a press on the capsule's
+            // empty part reached no element and dragging the bar (HudWindow.Drag.cs) never started.
+            Background = new SolidColorBrush(Colors.Transparent),
         };
         HudGlass.Register(barHost, 28);
         var barGlass = new GlassSurface
@@ -81,6 +90,7 @@ public sealed partial class HudView : Grid
         {
             barGlass.BodyBrush = LiquidGlass.Dark(28);
             LiquidGlass.Bind(barGlass, barGlass.BodyBrush);
+            HudGlass.RegisterSurface(barGlass);
             if (barGlass.BodyBrush is WinUI.Composition.Hlsl.LiquidGlassBrush lit) GlassLight.Track(barGlass, lit);
             LiquidGlass.Disabled += () => barGlass.DispatcherQueue?.TryEnqueue(() => barGlass.BodyBrush = null);
         }
@@ -91,7 +101,7 @@ public sealed partial class HudView : Grid
             FontFamily = new FontFamily("Segoe UI Variable Small"),
             FontSize = 11,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Color.FromArgb(255, 0x74, 0x74, 0x74)),
+            Foreground = new SolidColorBrush(BarInk.Secondary),
             Visibility = Visibility.Collapsed,
         };
         inputBox = new TextBox
@@ -101,7 +111,7 @@ public sealed partial class HudView : Grid
             FontSize = 17,
             FontWeight = Microsoft.UI.Text.FontWeights.Medium,
             Foreground = new SolidColorBrush(Colors.White),
-            PlaceholderForeground = new SolidColorBrush(Color.FromArgb(255, 0x68, 0x68, 0x68)),
+            PlaceholderForeground = new SolidColorBrush(BarInk.Placeholder),
             Background = new SolidColorBrush(Colors.Transparent),
             BorderThickness = new Thickness(0),
             Padding = new Thickness(0, 2, 0, 2),
@@ -120,6 +130,11 @@ public sealed partial class HudView : Grid
         inputBox.Resources["TextControlPlaceholderForegroundPointerOver"] = inputBox.PlaceholderForeground;
         inputBox.TextChanged += (_, _) => { if (!updatingText) model.Text = inputBox.Text; };
         inputBox.PreviewKeyDown += OnInputKeyDown;
+        PreviewKeyDown += (_, e) => { if (!e.Handled && e.Key == VirtualKey.Escape) { e.Handled = true; EscapeRequested?.Invoke(); } }; // the whole bar: the text box is hidden while listening
+        var escAccel = new KeyboardAccelerator { Key = VirtualKey.Escape };
+        escAccel.Invoked += (_, e) => { e.Handled = true; EscapeRequested?.Invoke(); };
+        KeyboardAccelerators.Add(escAccel);
+        KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
         inputBox.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => InputPressed?.Invoke()), true);
 
         typingStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 0 };
@@ -138,7 +153,7 @@ public sealed partial class HudView : Grid
         {
             FontSize = 15,
             FontWeight = Microsoft.UI.Text.FontWeights.Medium,
-            Foreground = new SolidColorBrush(Color.FromArgb(190, 255, 255, 255)),
+            Foreground = new SolidColorBrush(BarInk.Secondary),
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxLines = 1,
             VerticalAlignment = VerticalAlignment.Center,
@@ -168,8 +183,9 @@ public sealed partial class HudView : Grid
         actionBtn.Height = 38;
         actionBtn.Content = btnVisual;
         actionBtn.Click += (_, _) =>
-        {
-            if (model.IsListening) model.ToggleListening();
+        { // During a run the button stops it and voice together, also when the bar listens to steer it.
+            if (model.Phase == HudPhase.Running || model.Consent is not null) model.Stop();
+            else if (model.IsListening) model.ToggleListening();
             else if (model.IsBusy) model.Stop();
             else model.ToggleListening();
         };
@@ -181,6 +197,8 @@ public sealed partial class HudView : Grid
         var inputSlot = new Grid();
         inputSlot.Children.Add(typingStack);
         inputSlot.Children.Add(listeningRow);
+        inputSlot.Children.Add(consentNotice);
+        inputSlot.Children.Add(stepSeconds); // the amount step's seconds, at the right end (HudView.ConsentStep)
         Grid.SetColumn(inputSlot, 0);
         Grid.SetColumn(levelMeter, 1);
         Grid.SetColumn(actionBtn, 2);
@@ -189,13 +207,22 @@ public sealed partial class HudView : Grid
         barRow.Children.Add(actionBtn);
 
         barHost.Children.Add(barGlass);
+        barHost.Children.Add(barBacking); // HudView.Consent.cs: the question's dark backing in the light theme
         barHost.Children.Add(voiceGlow);
         barHost.Children.Add(barRow);
+        // The drag follows the captured pointer and ends when the button comes up (HudWindow.Drag.cs).
+        var dragging = false;
         barHost.PointerPressed += (_, e) =>
         {
-            if (e.GetCurrentPoint(barHost).Properties.IsLeftButtonPressed && e.OriginalSource is not TextBox)
-                DragStarted?.Invoke();
+            if (!e.GetCurrentPoint(barHost).Properties.IsLeftButtonPressed || e.OriginalSource is TextBox) return;
+            if (model.IsListening) InputPressed?.Invoke(); // inputBox is hidden while listening: clicking the bar still takes keyboard so Esc works
+            dragging = BarDragStarting?.Invoke(e.GetCurrentPoint(null).Position) == true && barHost.CapturePointer(e.Pointer);
+            if (dragging) e.Handled = true;
         };
+        barHost.PointerMoved += (_, _) => { if (dragging) BarDragMoved?.Invoke(); };
+        void EndDrag() { if (!dragging) return; dragging = false; barHost.ReleasePointerCaptures(); BarDragEnded?.Invoke(); }
+        barHost.PointerReleased += (_, _) => EndDrag();
+        barHost.PointerCaptureLost += (_, _) => EndDrag();
 
         // Status row (idle pills + settings gear, or output card)
         // Voice (auto) | Agent (fills to the gear, as macOS HUDView.status): every gap in the row is 8 DIP.
@@ -221,12 +248,13 @@ public sealed partial class HudView : Grid
         Grid.SetColumn(speakerBtn, 1);
         Grid.SetColumn(gearBtn, 2);
         statusIdleRow.Children.Add(idleCapsules);
+        statusIdleRow.Children.Add(consentButtons = MakeConsentButtons()); // HudView.Consent.cs
         statusIdleRow.Children.Add(speakerBtn);
         statusIdleRow.Children.Add(gearBtn);
 
         agentMenuCard = new AgentMenuCard(
             onSelect: body => _ = model.SetDeciderAsync(body),
-            onClose: () => SetAgentMenuOpen(false));
+            onClose: () => SetAgentMenuOpen(false), openSettings: onOpenSettings);
 
         taskRows = new StackPanel { Spacing = 8, Width = 560 };
 
@@ -267,13 +295,12 @@ public sealed partial class HudView : Grid
         creditsSlot.Visibility = CreditsWatch.Left is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    public bool FocusInput() => inputBox.Focus(FocusState.Programmatic);
+    public bool FocusInput() => typingStack.Visibility == Visibility.Visible ? inputBox.Focus(FocusState.Programmatic) : actionBtn.Focus(FocusState.Pointer); // box hidden while listening: the button keeps Esc, with no focus ring
 
     void OnInputKeyDown(object sender, KeyRoutedEventArgs e)
     {
         var ctrl = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
         if (e.Key == VirtualKey.Enter) { e.Handled = true; model.Submit(); return; }
-        if (e.Key == VirtualKey.Escape) { e.Handled = true; EscapeRequested?.Invoke(); return; }
         if (ctrl && e.Key == VirtualKey.N) { e.Handled = true; model.NewTask(); return; }
         if (ctrl && e.Key is (VirtualKey)187 or VirtualKey.Add) { e.Handled = true; ScaleRequested?.Invoke(1); return; }
         if (ctrl && e.Key is (VirtualKey)189 or VirtualKey.Subtract) { e.Handled = true; ScaleRequested?.Invoke(-1); return; }

@@ -9,8 +9,8 @@ use windows::Win32::Security::{
 };
 use windows::Win32::System::StationsAndDesktops::{CloseDesktop, OpenInputDesktop, DESKTOP_CONTROL_FLAGS, DESKTOP_READOBJECTS};
 use windows::Win32::System::Threading::{
-    CreateMutexW, GetCurrentProcess, GetCurrentProcessId, OpenProcess, OpenProcessToken,
-    PROCESS_QUERY_LIMITED_INFORMATION,
+    CreateMutexW, GetCurrentProcess, GetCurrentProcessId, OpenProcess, OpenProcessToken, WaitForSingleObject,
+    INFINITE, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
 };
 use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows::Win32::System::WindowsProgramming::GetUserNameW;
@@ -130,6 +130,45 @@ pub fn single_instance(pipe: &str) -> Option<HANDLE> {
         return None;
     }
     Some(h)
+}
+
+/// Exits the helper as soon as any listed owner process (the Node service or hosting app) exits,
+/// crashes or is force-killed, so the helper never lingers holding its executable locked.
+pub fn watch_owners(pids: Vec<u32>) {
+    let me = unsafe { GetCurrentProcessId() };
+    for pid in pids {
+        if pid == me {
+            continue;
+        }
+        let h = match unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) } {
+            Ok(h) => h,
+            Err(_) => {
+                let code = unsafe { GetLastError() }.0;
+                match crate::instance::classify_open_process_error(code) {
+                    crate::instance::OpenOwnerError::Gone => {
+                        log(&format!("owner pid {pid} already exited; stopping"));
+                        std::process::exit(0);
+                    }
+                    crate::instance::OpenOwnerError::AccessDenied => {
+                        log(&format!("owner pid {pid} still running (access denied); skipping watch"));
+                        continue;
+                    }
+                    crate::instance::OpenOwnerError::Other(c) => {
+                        log(&format!("owner pid {pid}: OpenProcess failed (win32 {c}); skipping watch"));
+                        continue;
+                    }
+                }
+            }
+        };
+        let raw = h.0 as usize;
+        std::thread::spawn(move || {
+            let handle = HANDLE(raw as *mut _);
+            let _ = unsafe { WaitForSingleObject(handle, INFINITE) };
+            let _ = unsafe { CloseHandle(handle) };
+            log(&format!("owner pid {pid} exited; stopping"));
+            std::process::exit(0);
+        });
+    }
 }
 
 /// Appends one line to %LOCALAPPDATA%\OpenSkydive\native.log (best effort; the helper has no console).

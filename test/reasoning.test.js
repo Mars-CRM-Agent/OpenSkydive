@@ -107,3 +107,22 @@ test("a drawing run thinks at high on a hosted model unless the user picked a le
   const none = {};
   assert.equal(drawSettings(plain, none), none); // no known way to send a level: nothing changes
 });
+
+test("the official DeepSeek API plans with thinking off unless the user picks a level (#221)", () => {
+  const official = { name: "my-deepseek", baseUrl: "https://api.deepseek.com/v1", model: "deepseek-v4-flash" };
+  assert.deepEqual(reasoningLevels(official), ["off", "high", "max"]);
+  assert.deepEqual(plannerConfig(official, {}).agentExtraBody, { thinking: { type: "disabled" } });
+  const high = plannerConfig(official, { reasoningBy: { "my-deepseek": "high" } });
+  assert.deepEqual(high.agentExtraBody, { thinking: { type: "enabled" }, reasoning_effort: "high" });
+  // A style the user wrote wins, and other hosts still get nothing.
+  assert.deepEqual(reasoningLevels({ ...official, reasoningStyle: "openai" }), ["low", "medium", "high"]);
+  assert.equal(plannerConfig(plain, {}), plain);
+});
+
+test("OpenAI reasoning models expose low..max thinking levels in the command bar menu", () => {
+  const gpt6 = { name: "openai", baseUrl: "https://api.openai.com/v1", model: "gpt-6.2-sol" };
+  assert.deepEqual(reasoningLevels(gpt6), ["low", "medium", "high", "xhigh", "max"]);
+  const xhigh = plannerConfig(gpt6, { reasoningBy: { openai: "xhigh" } });
+  assert.equal(xhigh.agentExtraBody.reasoning_effort, "xhigh");
+  assert.equal(xhigh.agentMaxTokens, 24576);
+});

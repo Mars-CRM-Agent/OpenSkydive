@@ -12,7 +12,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var settingsWindow: NSWindow?
     private var whatsNewWindow: NSWindow?
     private let hotkeys = HotkeyCenter()
+    /// "Copy Diagnostic ID" and "Send Diagnostic Logs…" (MenuDiagnostics.swift).
+    private lazy var diagnostics = MenuDiagnostics { [supervisor] in supervisor.baseURL }
     private let sigterm = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+    /// openskydive:// links received before launch finished (AppDelegate+Links).
+    var links = LinkInbox()
 
     func applicationDidFinishLaunching(_ note: Notification) {
         hud = HUDController(settings: settings, supervisor: supervisor)
@@ -26,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DockTile.show(open: false)
         MainMenu.install(target: self)
         supervisor.start()
+        HighRiskConsentCenter.shared.start(base: supervisor.baseURL)
         MarsVoice.shared.start()
         CreditsWatch.shared.openPlans = { [weak self] in self?.showPlans(activate: true) }
         if !scripted { CreditsWatch.shared.start(base: supervisor.baseURL) }
@@ -69,6 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     try? await Task.sleep(nanoseconds: 500_000_000)
                 }
                 model.startVoice(continuous: true)
+                ScriptedVoiceTaps.schedule { [weak self] in self?.hud.tapVoiceKey() }
             }
             writeWindowList(surface: "voice")
         } else if let surface = launchOption("--show") {
@@ -79,6 +85,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // Once per release, after onboarding: what changed since the last one this user saw.
             showWhatsNew(activate: false)
         }
+        // Links that launched the app waited for the command bar (LinkInbox); they come last, in order.
+        handleLinks(links.open())
     }
 
     private var scripted: Bool { ["--run", "--voice", "--show"].contains(where: arguments.contains) }
@@ -90,32 +98,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             hud.dockClicked(at: PanelFlight.dockTileCentre() ?? NSEvent.mouseLocation)
         }
         return true
-    }
-
-    /// openskydive://settings (the agents' open_settings tool, a link or `open` in a shell) and
-    /// openskydive://permissions and openskydive://support come to the front: the user asked for them. openskydive://bar opens the
-    /// command bar like a scripted open, without taking typing from the front app; a click on it does.
-    /// openskydive://scale (the agents' resize_bar tool) changes the bar's size in place (HUDScale), and
-    /// openskydive://set (their change_settings tool) the language and other settings (SettingsLink).
-    func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls where url.scheme == "openskydive" {
-            switch url.host ?? url.path {
-            case "settings": showSettings()
-            case "permissions": showOnboarding(page: OnboardingView.Page.permissions)
-            case "onboarding":
-                showOnboarding(page: settings.onboardingDone ? 0 : settings.onboardingPage)
-                NotificationCenter.default.post(name: OnboardingAccountModel.returnedNotification, object: nil)
-            case "support": SupportWindow.shared.show()
-            case "plans": showPlans(activate: true)
-            case "whats-new": showWhatsNew()
-            case "bar", "hud": if !hud.isVisible { hud.show(takeKey: false) } // an open bar keeps its focus
-            case "scale":
-                let s = AppSettings.shared
-                if let target = HUDScale.target(of: url, from: s.hudScale) { s.hudScale = target } else { NSLog("OpenSkydive: unusable link \(url)") }
-            case "set": SettingsLink.apply(url, to: settings, model: hud.model)
-            default: NSLog("OpenSkydive: unknown link \(url)")
-            }
-        }
     }
 
     func applicationWillTerminate(_ note: Notification) {
@@ -133,18 +115,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "hud": hud.show(takeKey: false)
         case "support": SupportWindow.shared.show(activate: false)
         case "update": UpdateCheck.shared.previewBanner()
-        case "listening": hud.show(takeKey: false); hud.model.previewListening()
+        case "listening", "listening-empty", "listening-flow": hud.show(takeKey: false); hud.model.previewListening(surface)
         case "running": hud.show(takeKey: false); hud.model.previewRunning()
         case "failed": hud.show(takeKey: false); hud.model.previewFailed()
         case "tasks": hud.show(takeKey: false); hud.model.previewTasks()
         case "account": SettingsView.request(.account); showSettings(activate: false)
+        case "shortcuts": SettingsView.request(.shortcuts); showSettings(activate: false)
         case "model": SettingsView.request(.model); showSettings(activate: false)
         case "voice": SettingsView.request(.voice); showSettings(activate: false)
+        case "permissions": SettingsView.request(.permissions); showSettings(activate: false)
+        case "highrisk-consent": HighRiskConsentCenter.shared.preview()
         case "plans": showPlans()
         case "credits": hud.show(takeKey: false); CreditsWatch.shared.preview()
         case "credits-live": CreditsWatch.shared.start(base: supervisor.baseURL); hud.show(takeKey: false)
         case "notice": NoticeCenter.shared.start(base: supervisor.baseURL); Task { await NoticeCenter.shared.check(activate: false) }
-        case "typing", "steer", "stopped", "finished", "output", "thinking", "nomodel", "permission": hud.show(takeKey: false); hud.model.preview(surface)
+        case "typing", "steer", "stopped", "finished", "output", "thinking", "nomodel", "permission", "consent", "consent-buttons", "consent-step", "fallback": hud.show(takeKey: false); hud.model.preview(surface)
         case "companion": hud.companion.preview()
         case "draghelper":
             NSWorkspace.shared.open(Permission.accessibility.settingsURL, configuration: Self.background)
@@ -225,14 +210,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return c
     }
 
-    private func makeWindow<V: View>(title: String, view: V, size: NSSize) -> NSWindow {
+    /// `sizesItself`: the view gives the window its height, and shows it once that height is final (PurchaseWindow.swift).
+    private func makeWindow<V: View>(title: String, view: V, size: NSSize, sizesItself: Bool = false) -> NSWindow {
         let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                          styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
                          backing: .buffered, defer: false)
         w.title = title
         w.titlebarAppearsTransparent = true
         w.isReleasedWhenClosed = false
-        w.contentView = NSHostingView(rootView: LocalizedRoot { view })
+        let hosting = NSHostingView(rootView: LocalizedRoot { view })
+        if sizesItself {
+            hosting.sizingOptions = []
+            w.alphaValue = 0
+        }
+        w.contentView = hosting
         w.center()
         return w
     }
@@ -242,7 +233,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let model = AccountModel(base: supervisor.baseURL)
         Task { await model.load() }
         let sheet = AccountPlansSheet(model: model, initialPickPlan: launchOption("--pick-plan"))
-        present(makeWindow(title: String(ui: "Choose a plan"), view: sheet, size: NSSize(width: 560, height: 520)), activate: activate)
+        present(makeWindow(title: String(ui: "Choose a plan"), view: sheet, size: NSSize(width: 480, height: 676), sizesItself: true), activate: activate)
     }
 
     /// User-initiated opens activate the app; scripted opens (launch options) only order front.
@@ -293,6 +284,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if WhatsNewFeed.shared != nil { menu.addItem(item(String(ui: "What's New"), #selector(openWhatsNew))) }
         menu.addItem(item(String(ui: "Settings…"), #selector(openSettings), key: ","))
         menu.addItem(item(String(ui: "Contact Support…"), #selector(contactSupport)))
+        menu.addItem(item(String(ui: "Copy Diagnostic ID"), #selector(copyDiagnosticId)))
+        let send = item(diagnostics.sendTitle, #selector(sendDiagnosticLogs))
+        if diagnostics.sending { send.action = nil } // the menu greys an item without an action
+        menu.addItem(send)
         menu.addItem(item(UpdateCheck.shared.menuTitle, #selector(checkForUpdates)))
         menu.addItem(.separator())
         menu.addItem(item(String(ui: "Quit OpenSkydive"), #selector(quit), key: "q"))
@@ -309,6 +304,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func openOnboarding() { showOnboarding(page: OnboardingView.Page.permissions) }
     @objc func openSettings() { showSettings() }
     @objc func contactSupport() { SupportWindow.shared.show() }
+    @objc func copyDiagnosticId() { diagnostics.copyId() }
+    @objc func sendDiagnosticLogs() { diagnostics.sendLogs() }
     @objc func openWhatsNew() { showWhatsNew() }
     @objc func checkForUpdates() { UpdateCheck.shared.menuAction() }
     @objc private func quit() { NSApp.terminate(nil) }

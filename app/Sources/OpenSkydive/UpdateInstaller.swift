@@ -56,6 +56,24 @@ enum UpdateInstaller {
         return url.scheme == "http" && (url.host == "127.0.0.1" || url.host == "localhost")
     }
 
+    /// Where the update archive is fetched from, in order. The official feed's versioned zip goes through the
+    /// openskydive.bot download edge first: it redirects mainland China to the mirror CDN and everyone else to the
+    /// same GitHub Releases asset, so a network that cannot reach GitHub's asset host still updates. The bytes are
+    /// identical and are checked against the feed's SHA-256 either way; the GitHub asset URL stays as the fallback.
+    static func downloadURLs(assetName: String, assetURL: URL, customFeed: Bool) -> [URL] {
+        guard !customFeed, isVersionedArchive(assetName),
+              let edge = URL(string: "https://openskydive.bot/download/\(assetName)"), edge != assetURL else { return [assetURL] }
+        return [edge, assetURL]
+    }
+
+    /// `OpenSkydive-<digits and dots>.zip`, the only archive name the download edge serves.
+    static func isVersionedArchive(_ name: String) -> Bool {
+        guard name.hasPrefix("OpenSkydive-"), name.hasSuffix(".zip") else { return false }
+        let version = name.dropFirst("OpenSkydive-".count).dropLast(".zip".count)
+        return !version.isEmpty && version.first != "." && version.last != "." && !version.contains("..")
+            && version.allSatisfy { $0.isASCII && ($0.isNumber || $0 == ".") }
+    }
+
     /// Downloads `release.assetURL`, checks SHA-256, extracts the zip, verifies signature/notarization,
     /// and stages the new bundle beside `hostApp` so the final swap is an atomic same-volume rename.
     static func downloadAndStage(
@@ -75,8 +93,13 @@ enum UpdateInstaller {
         defer { try? fm.removeItem(at: work) }
 
         let archive = work.appendingPathComponent(assetName)
-        do { try await ArchiveDownload.fetch(assetURL, to: archive, progress: onProgress) }
-        catch { throw UpdateError.download }
+        var fetched = false
+        for url in downloadURLs(assetName: assetName, assetURL: assetURL, customFeed: customFeed) {
+            try? fm.removeItem(at: archive)
+            onProgress(0)
+            if (try? await ArchiveDownload.fetch(url, to: archive, progress: onProgress)) != nil { fetched = true; break }
+        }
+        guard fetched else { throw UpdateError.download }
 
         onVerifying()
         let actual = try sha256(of: archive)

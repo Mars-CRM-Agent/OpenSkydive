@@ -64,7 +64,7 @@ struct SettingsView: View {
         case .model: ModelSettings(config: config, supervisor: supervisor, account: account)
         case .agents: AgentsSettings()
         case .service: ServiceSettings(supervisor: supervisor)
-        case .permissions: PermissionsSettings(onboarding: onboarding)
+        case .permissions: PermissionsSettings(supervisor: supervisor, onboarding: onboarding)
         case .browsers: BrowserSettings(supervisor: supervisor)
         case .support: GeneralSettings()
         }
@@ -103,6 +103,12 @@ struct GeneralSettings: View {
                     }
                 }
                 Text("Text and size change together. In the bar: ⌘- smaller, ⌘= larger, ⌘0 default; or say \"make the bar smaller\".")
+                    .font(.caption).foregroundStyle(.secondary)
+                LabeledContent("Command bar position") {
+                    Button("Reset to center") { HUDPlacement.move(.to("default")) }
+                }
+                Toggle("Lock position", isOn: $settings.barLocked)
+                Text("On: dragging does not move the command bar. Or just say \"lock your position\", \"move to the top left\" or \"reset to center\".")
                     .font(.caption).foregroundStyle(.secondary)
                 LabeledContent("Messages disappear after") {
                     HStack {

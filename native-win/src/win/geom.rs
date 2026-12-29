@@ -4,6 +4,7 @@ use windows::core::{BOOL, HSTRING, PCWSTR};
 use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS};
+use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, HDC, HMONITOR};
 use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
@@ -29,6 +30,18 @@ unsafe extern "system" fn collect(h: HWND, lp: LPARAM) -> BOOL {
     let v = &mut *(lp.0 as *mut Vec<HWND>);
     v.push(h);
     true.into()
+}
+
+unsafe extern "system" fn count(_m: HMONITOR, _dc: HDC, _r: *mut RECT, lp: LPARAM) -> BOOL {
+    *(lp.0 as *mut usize) += 1;
+    true.into()
+}
+
+/// How many displays this rectangle touches.
+pub fn displays_under(r: RECT) -> usize {
+    let mut n = 0usize;
+    let _ = unsafe { EnumDisplayMonitors(None, Some(&r), Some(count), LPARAM(&mut n as *mut _ as isize)) };
+    n
 }
 
 /// All top-level windows, front to back.
@@ -164,6 +177,30 @@ pub fn main_window(pid: u32) -> Option<HWND> {
         .map(|h| modal_dialog(h, pid).unwrap_or(h))
 }
 
+/// For each process with an app window, the z-order position of its frontmost one (0 is in front).
+pub fn front_order() -> std::collections::HashMap<u32, usize> {
+    let mut z = std::collections::HashMap::new();
+    for (i, h) in top_windows().into_iter().enumerate() {
+        if is_app_window(h) {
+            z.entry(owner_pid(h)).or_insert(i);
+        }
+    }
+    z
+}
+
+/// The app window a window stands for: itself, or the app window that owns it (a modal dialog's).
+pub fn base_window(h: HWND) -> Option<HWND> {
+    if is_app_window(h) {
+        return Some(h);
+    }
+    unsafe { GetWindow(h, GW_OWNER) }.ok().filter(|&o| !o.is_invalid() && is_app_window(o))
+}
+
+/// `h`, or the modal dialog it shows (see main_window).
+pub fn with_dialog(h: HWND, pid: u32) -> HWND {
+    modal_dialog(h, pid).unwrap_or(h)
+}
+
 /// The enabled popup a disabled window owns (its modal dialog), when it is visible and the app's own.
 fn modal_dialog(h: HWND, pid: u32) -> Option<HWND> {
     if unsafe { IsWindowEnabled(h) }.as_bool() {
@@ -217,4 +254,57 @@ pub fn file_description(path: &str) -> Option<String> {
 pub fn taskbar() -> Option<HWND> {
     let cls = HSTRING::from("Shell_TrayWnd");
     unsafe { windows::Win32::UI::WindowsAndMessaging::FindWindowW(PCWSTR(cls.as_ptr()), PCWSTR::null()) }.ok().filter(|h| !h.is_invalid())
+}
+
+/// On-screen standard app windows, front first, for the planner's initial `[Screen: ...]` line.
+pub fn on_screen_windows(procs: &std::collections::HashMap<u32, String>) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for h in top_windows() {
+        if !is_app_window(h) || minimized(h) {
+            continue;
+        }
+        let r = frame_rect(h);
+        let pid = owner_pid(h);
+        let app = procs.get(&pid).map(String::as_str).unwrap_or("");
+        if !crate::winlist::include_window(&class_name(h), r.right - r.left, r.bottom - r.top, app) {
+            continue;
+        }
+        out.push((app.to_string(), title(h)));
+    }
+    out
+}
+
+/// The real Windows desktop host window (`Progman` or `WorkerW` that owns a `SHELLDLL_DefView` child).
+pub fn desktop() -> Option<HWND> {
+    let def_view = HSTRING::from("SHELLDLL_DefView");
+    for h in top_windows() {
+        let cls = class_name(h);
+        if cls == "Progman" || cls == "WorkerW" {
+            let child = unsafe {
+                windows::Win32::UI::WindowsAndMessaging::FindWindowExW(Some(h), None, PCWSTR(def_view.as_ptr()), PCWSTR::null())
+            };
+            if child.ok().is_some_and(|c| !c.is_invalid()) {
+                return Some(h);
+            }
+        }
+    }
+    let progman = HSTRING::from("Progman");
+    unsafe { windows::Win32::UI::WindowsAndMessaging::FindWindowW(PCWSTR(progman.as_ptr()), PCWSTR::null()) }
+        .ok()
+        .filter(|h| !h.is_invalid())
+}
+
+/// Frontmost visible File Explorer folder window (`CabinetWClass`), never the taskbar or desktop.
+pub fn explorer_folder_window() -> Option<HWND> {
+    let wins: Vec<HWND> = top_windows()
+        .into_iter()
+        .filter(|&h| is_app_window(h) && class_name(h) == "CabinetWClass")
+        .collect();
+    wins.iter()
+        .copied()
+        .find(|&h| {
+            let r = frame_rect(h);
+            !minimized(h) && r.right - r.left > 1 && r.bottom - r.top > 1
+        })
+        .or_else(|| wins.first().copied())
 }

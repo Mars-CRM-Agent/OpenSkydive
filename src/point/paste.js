@@ -21,7 +21,7 @@ const JXA = `ObjC.import('AppKit'); ObjC.import('CoreGraphics');
 function run(argv) {
   const a = JSON.parse(argv[0]), pid = a.pid;
   const src = $.CGEventSourceCreate($.kCGEventSourceStateHIDSystemState);
-  const must = () => { const f = $.NSWorkspace.sharedWorkspace.frontmostApplication; if (f.processIdentifier !== pid) throw new Error('front-lost:' + ObjC.unwrap(f.localizedName) + ':'); };
+  const must = () => { $.NSRunLoop.currentRunLoop.runModeBeforeDate($.NSDefaultRunLoopMode, $.NSDate.date); const f = $.NSWorkspace.sharedWorkspace.frontmostApplication; if (f.processIdentifier !== pid) throw new Error('front-lost:' + ObjC.unwrap(f.localizedName) + ':'); };
   const key = (code, flags) => {
     const d = $.CGEventCreateKeyboardEvent(src, code, true), u = $.CGEventCreateKeyboardEvent(src, code, false);
     $.CGEventSetFlags(d, flags); $.CGEventSetFlags(u, flags);

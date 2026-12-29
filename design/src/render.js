@@ -3,6 +3,7 @@
 // Needs playwright-core (PLAYWRIGHT_CORE=<path to package>) and Google Chrome; runs Chrome headless.
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONCEPTS, iconSvg, glyphSvg, menubarSvg } from './concepts.js';
@@ -10,7 +11,7 @@ import { CONCEPTS, iconSvg, glyphSvg, menubarSvg } from './concepts.js';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PW = process.env.PLAYWRIGHT_CORE
   || '/Volumes/MarsWork/Workspaces/Mars_agent/Mars_CRM/web/node_modules/playwright-core/index.js';
-const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = process.env.CHROME_PATH || join(homedir(), '.local/bin/mars-headless-chrome');
 const pick = process.argv[2] || 'g-split-ring';
 
 const pw = await import(PW);

@@ -69,6 +69,9 @@ const near = (a, b) => Math.abs(a.x - b.x) < 24 && Math.abs(a.y - b.y) < 24 && M
 // scene: {areas, allow, H} for a SCENE_TEXT scene (H: the region's height in points).
 export async function scanTake(file, re, every = 0.5, scene = null) {
   const dir = mkdtempSync(join(tmpdir(), "osd-privacy-"));
+  const cleanup = () => { try { rmSync(dir, { recursive: true, force: true }); } catch {} };
+  const onSignal = (sig) => { cleanup(); process.exit(sig === "SIGINT" ? 130 : sig === "SIGHUP" ? 129 : 143); };
+  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, onSignal);
   try {
     await run("ffmpeg", ["-v", "error", "-hwaccel", "videotoolbox", "-i", file, "-vf", `fps=1/${every}`, "-q:v", "3", join(dir, "f%05d.jpg")], { timeout: 1800000 });
     // Vision finds far more Chinese lines with zh-Hans listed first (a scene's names, measured 2026-12-22); English still reads.
@@ -102,7 +105,10 @@ export async function scanTake(file, re, every = 0.5, scene = null) {
       for (const o of open.filter((o) => !seen.has(o) && t - o.to_s > every * 2)) { done.push(o); open.splice(open.indexOf(o), 1); }
     }
     return [...done, ...open];
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally {
+    for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.off(sig, onSignal);
+    cleanup();
+  }
 }
 
 async function size(file) {

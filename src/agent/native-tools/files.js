@@ -1,6 +1,6 @@
 // Cross-platform safe file operations (list, batch rename, PDF text extraction) inside the user's home folder.
 import { existsSync, readdirSync, renameSync, statSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, extname, join } from "node:path";
 import { platform } from "../../platform/index.js";
 import { asq, exec, jxa, osascript, resolveHomePath } from "./sh.js";
 
@@ -50,6 +50,16 @@ async function findOpenPreviewPdf(name, run) {
   return null;
 }
 
+// rename_all: every visible file in dir, sorted by name, renamed to pattern with {n} = start, start + 1, ...;
+// keep_extension (default true) keeps the extension each file has.
+export function patternPairs(dir, { pattern, start = 1, keep_extension = true } = {}) {
+  if (typeof pattern !== "string" || !pattern.includes("{n}") || /[\\/]/.test(pattern)) return { error: "rename_all needs pattern with {n}, such as trip-{n}" };
+  const names = readdirSync(dir).filter((n) => !n.startsWith(".") && statSync(join(dir, n)).isFile()).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  if (!names.length) return { error: `no files in ${dir}` };
+  const first = Number.isInteger(start) ? start : 1;
+  return names.map((from, i) => ({ from, to: pattern.replaceAll("{n}", String(first + i)) + (keep_extension !== false ? extname(from) : "") }));
+}
+
 export async function runFiles(args = {}, { os = platform.name, run = exec, home } = {}) {
   const action = String(args.action ?? "").toLowerCase();
   if (!args.path) return { text: "error: path is required" };
@@ -62,11 +72,13 @@ export async function runFiles(args = {}, { os = platform.name, run = exec, home
     return { text: `ok: ${dir} (${names.length} items):\n${names.join("\n")}` };
   }
 
-  if (action === "rename") {
+  if (action === "rename" || action === "rename_all") {
     let dir;
     try { dir = resolveHomePath(args.path, { ...(home && { home }), searchDesktop: true }); } catch (e) { return { text: `error: ${e.message}` }; }
     if (!existsSync(dir) || !statSync(dir).isDirectory()) return { text: `error: folder not found: ${dir}` };
-    const pairs = args.renames;
+    const all = action === "rename_all" ? patternPairs(dir, args) : null; // merged steps (merge.js): list and rename in one call
+    if (all?.error) return { text: `error: ${all.error}` };
+    const pairs = all ?? args.renames;
     if (!Array.isArray(pairs) || !pairs.length) return { text: "error: renames must be a non-empty array of {from, to}" };
     const fromSet = new Set(), toSet = new Set();
     for (const p of pairs) {
@@ -97,7 +109,7 @@ export async function runFiles(args = {}, { os = platform.name, run = exec, home
       return { text: `error: rename failed: ${e.message}` };
     }
     const summary = pairs.map((p) => `${p.from} -> ${p.to}`).join(", ");
-    return { text: `ok: renamed ${pairs.length} file(s) in ${dir}: ${summary}` };
+    return { text: `ok: renamed ${pairs.length} file(s) in ${dir}: ${summary}`, renamed: pairs };
   }
 
   if (action === "read_pdf") {

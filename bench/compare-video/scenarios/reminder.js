@@ -34,7 +34,7 @@ async function matches() {
 }
 
 // Reminders does not show a reminder added in its window to Apple events while they keep coming:
-// with back-to-back readbacks (take.js polls every 250 ms) a reminder added by hand stayed
+// with back-to-back readbacks (take.js polled every 250 ms then) a reminder added by hand stayed
 // invisible for as long as the polling went on, and showed 3-6 s after it stopped (probes
 // 2026-12-19, with and without Escape or a click on the list to end the edit). So the readback
 // leaves the app QUIET_MS without a query: a readback inside that gap returns the last result

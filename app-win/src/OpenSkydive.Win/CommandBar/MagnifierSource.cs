@@ -16,7 +16,7 @@ namespace OpenSkydive.CommandBar;
 /// (MagSetWindowFilterList), and Windows.Graphics.Capture of that window feeds the glass. The bar stays visible to
 /// screen recordings; only the magnifier sees past it.
 /// </summary>
-sealed class MagnifierSource : IDisposable
+sealed partial class MagnifierSource : IDisposable
 {
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
     [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
@@ -24,7 +24,6 @@ sealed class MagnifierSource : IDisposable
     struct WNDCLASSEX { public int cbSize; public uint style; public nint lpfnWndProc; public int cls, wnd; public nint hInstance, hIcon, hCursor, hbrBackground; public string? menu; public string className; public nint hIconSm; }
     delegate nint WndProc(nint h, uint m, nint w, nint l);
 
-    [DllImport("Magnification.dll")] static extern bool MagInitialize();
     [DllImport("Magnification.dll")] static extern bool MagSetWindowSource(nint hwnd, RECT rect);
     [DllImport("Magnification.dll")] static extern bool MagSetWindowFilterList(nint hwnd, uint mode, int count, nint[] list);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern ushort RegisterClassEx(ref WNDCLASSEX wc);
@@ -55,7 +54,11 @@ sealed class MagnifierSource : IDisposable
 
     readonly DesktopFeed.Target target;
     readonly CanvasDevice device;
+    /// <summary>The magnifier's own thread (<see cref="MagnifierThread"/>): its windows, timers and paint.</summary>
     readonly DispatcherQueue queue;
+    /// <summary>The bar window's thread: surface resizes and the callbacks to the window.</summary>
+    readonly DispatcherQueue ui;
+    static readonly string lane = MagnifierThread.Enabled ? "mag" : "ui";
     readonly Action<string> onFailed;
     readonly nint host, mag;
     readonly DispatcherQueueTimer tick;
@@ -66,14 +69,23 @@ sealed class MagnifierSource : IDisposable
     (int X, int Y, int W, int H) placed;
     long lastFollowMs;
     int lastExcludedVersion = -1, blankFrames;
-    bool disposed;
+    bool active, disposed, resumingFromMove;
     readonly FeedPacing pacing = new();
     readonly FeedHeartbeat heartbeat;
+    readonly ResumeGate gate;
+    readonly BackdropLuma luma;
+    static readonly HudWin32.SubclassProc timePaint = (h, m, w, l, _, _) =>
+    {
+        if (m != 0x000F /* WM_PAINT */) return HudWin32.DefSubclassProc(h, m, w, l);
+        using (PressTiming.Span(lane + ": magnifier paint")) return HudWin32.DefSubclassProc(h, m, w, l);
+    };
 
     public static bool TryInitialize()
     {
         if (ready) return true;
-        if (!MagInitialize()) return false;
+        // The Magnification API starts on the thread that owns the magnifier windows.
+        if (MagnifierThread.Dedicated is { HasThreadAccess: false } mags) return MagnifierThread.Invoke(mags, TryInitialize);
+        if (!MagnifierThread.EnsureMagnification()) return false;
         var wc = new WNDCLASSEX
         {
             cbSize = Marshal.SizeOf<WNDCLASSEX>(), lpfnWndProc = Marshal.GetFunctionPointerForDelegate(hostProc),
@@ -83,78 +95,95 @@ sealed class MagnifierSource : IDisposable
         return ready = true;
     }
 
-    public MagnifierSource(DesktopFeed.Target target, CanvasDevice device, DispatcherQueue queue, Action<string> onFailed)
+    /// <summary>Runs on <see cref="MagnifierThread.QueueFor"/>(<paramref name="ui"/>): use <see cref="Create"/>.</summary>
+    MagnifierSource(DesktopFeed.Target target, CanvasDevice device, DispatcherQueue ui, Action<string> onFailed)
     {
         this.target = target;
         this.device = device;
-        this.queue = queue;
+        this.ui = ui;
+        queue = MagnifierThread.QueueFor(ui);
         this.onFailed = onFailed;
-        // Layered, click-through, no taskbar button, never activated.
+        // Layered, click-through, no taskbar button, alpha 1/255 (invisible on screen; WGC still captures full opacity).
         host = CreateWindowEx(0x00080000 | 0x00000020 | 0x00000080 | 0x08000000, HostClass, "OpenSkydive Glass Backdrop",
             0x80000000, 0, 0, 1, 1, 0, 0, GetModuleHandle(null), 0);
-        SetLayeredWindowAttributes(host, 0, 255, 2);
+        SetLayeredWindowAttributes(host, 0, 1, 2);
         mag = CreateWindowEx(0, "Magnifier", "OpenSkydiveGlassMagnifier", 0x40000000 | 0x10000000, 0, 0, 1, 1, host, 0, GetModuleHandle(null), 0);
         // The bar and every magnifier window (its own included) stay out of what the magnifiers draw.
         lock (excluded) { excluded.Add(target.Hwnd); excluded.Add(host); excludedVersion++; }
-        heartbeat = new FeedHeartbeat(mag, device);
+        heartbeat = new FeedHeartbeat(mag, device, () => queue.TryEnqueue(() => { if (!disposed) heartbeat.ClearNudge(); }));
+        gate = new ResumeGate(device);
+        luma = new BackdropLuma(device, ui, target.Hwnd);
         tick = queue.CreateTimer();
         tick.Interval = TimeSpan.FromMilliseconds(33);
-        tick.Tick += (_, _) => { Follow(); Beat(); };
+        tick.Tick += (_, _) =>
+        {
+            using (PressTiming.Span(lane + ": magnifier follow")) Follow();
+            using (PressTiming.Span(lane + ": heartbeat")) Beat();
+        };
+        if (PressTiming.On) HudWin32.SetWindowSubclass(mag, timePaint, 0x05D4, 0);
     }
 
+    /// <summary>Creates the source on the magnifier's thread, waiting for it.</summary>
+    public static MagnifierSource Create(DesktopFeed.Target target, CanvasDevice device, DispatcherQueue ui, Action<string> onFailed) =>
+        MagnifierThread.Invoke(MagnifierThread.QueueFor(ui), () => new MagnifierSource(target, device, ui, onFailed));
+
     /// <summary>Runs while the bar window is shown, stops (and hides the magnifier window) while it is hidden.</summary>
-    public void SetActive(bool active)
+    public void SetActive(bool active, bool afterMove = false)
     {
-        if (disposed || active == tick.IsRunning) return;
+        if (!queue.HasThreadAccess)
+        {
+            // Queued in call order, so a stop then a start from the window's thread stay two turns apart here too.
+            queue.TryEnqueue(() =>
+            {
+                try { SetActive(active, afterMove); }
+                catch (Exception ex) { Fail($"backdrop capture refused: {ex.Message}"); }
+            });
+            return;
+        }
+        if (disposed || active == this.active) return;
         if (active)
         {
+            // Mark active before StartCapture: CreateForWindow pumps messages on the STA thread, so a queued
+            // reconcile can run before StartCapture returns and must not start a second capture session.
+            this.active = true;
             try
             {
-                // A new show starts with nothing current on the surface: the last frame is from where the window was
-                // before and must not be refracted (users saw that stale copy smear across the bar as it opened).
                 target.Frames = 0;
                 blankFrames = 0;
-                pacing.Shown();
+                // A new show starts with nothing current on the surface: the last frame is from where the window was before and
+                // must not be refracted. A resume after a drag waits for the magnifier's first frame from the new place
+                // (ResumeGate) and keeps the slow-feed budget out of it.
+                resumingFromMove = afterMove;
+                if (!afterMove) pacing.Shown();
                 heartbeat.Shown();
+                if (afterMove) gate.Arm();
                 Follow();
-                if (disposed) return;
+                if (disposed || !this.active) return;
                 StartCapture();
+                if (disposed || !this.active) { StopCapture(); return; }
                 tick.Start();
                 StartFrameWatchdog();
             }
             catch (Exception ex)
             {
+                this.active = false;
                 Fail($"capture start failed: {ex.Message}");
             }
         }
         else
         {
+            this.active = false;
             tick.Stop();
             StopFrameWatchdog();
             ShowWindow(host, 0);
             StopCapture();
+            gate.Reset();
             placed = default;
             target.Frames = 0;
             ClearSurface();
-            target.Stopped?.Invoke();
+            if (target.Stopped is { } stopped) MagnifierThread.Post(ui, stopped);
         }
     }
-
-    void StartFrameWatchdog()
-    {
-        StopFrameWatchdog();
-        frameWatchdog = queue.CreateTimer();
-        frameWatchdog.Interval = TimeSpan.FromMilliseconds(1000);
-        frameWatchdog.IsRepeating = false;
-        frameWatchdog.Tick += (_, _) =>
-        {
-            if (!disposed && tick.IsRunning && target.Frames == 0)
-                Fail("no backdrop frames arrived");
-        };
-        frameWatchdog.Start();
-    }
-
-    void StopFrameWatchdog() { frameWatchdog?.Stop(); frameWatchdog = null; }
 
     /// <summary>A feed that stopped following the desktop after its first frame (issue #137): start it again, or fail.</summary>
     void Beat()
@@ -166,28 +195,26 @@ sealed class MagnifierSource : IDisposable
 
     void Fail(string reason)
     {
+        if (!queue.HasThreadAccess) { queue.TryEnqueue(() => Fail(reason)); return; }
         if (disposed) return;
         Dispose();
-        onFailed(reason);
+        MagnifierThread.Post(ui, () => onFailed(reason));
     }
 
     /// <summary>Moves the magnifier to the window now (a flight step or a resize), capped near 60 Hz during flight.</summary>
     public void FollowNow(bool force = false)
     {
+        if (!queue.HasThreadAccess) { queue.TryEnqueue(DispatcherQueuePriority.High, () => FollowNow(force)); return; }
         if (!tick.IsRunning) return;
         if (!force && Environment.TickCount64 - lastFollowMs < 15) return;
         Follow();
     }
 
-    void ClearSurface()
-    {
-        try { using var ds = CanvasComposition.CreateDrawingSession(target.Surface); ds.Clear(Windows.UI.Color.FromArgb(0, 0, 0, 0)); }
-        catch { }
-    }
-
     void Follow()
     {
-        if (disposed || !IsWindowVisible(target.Hwnd)) return;
+        // Paused for a drag: the source stays at the place of the last frame drawn, so frames still coming from it are
+        // the ones ResumeGate recognises when the capture starts again.
+        if (disposed || target.Paused || !IsWindowVisible(target.Hwnd)) return;
         var p = new POINT();
         ClientToScreen(target.Hwnd, ref p);
         GetClientRect(target.Hwnd, out var rc);
@@ -231,65 +258,37 @@ sealed class MagnifierSource : IDisposable
             Marshal.Release(itemPtr);
         }
         var item = captureItem;
-        pool = Direct3D11CaptureFramePool.CreateFreeThreaded(device, WinDX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, item.Size);
-        session = pool.CreateCaptureSession(item);
-        session.IsCursorCaptureEnabled = false;
-        session.IsBorderRequired = false;
-        pool.FrameArrived += (sender, _) => Draw(sender);
-        session.StartCapture();
+        var newPool = Direct3D11CaptureFramePool.CreateFreeThreaded(device, WinDX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, item.Size);
+        var newSession = newPool.CreateCaptureSession(item);
+        newSession.IsCursorCaptureEnabled = false;
+        newSession.IsBorderRequired = false;
+        newPool.FrameArrived += (sender, _) => Draw(sender);
+        lock (captureGate) { pool = newPool; session = newSession; }
+        newSession.StartCapture();
         LiquidGlass.Trace($"magnifier capture started {item.Size.Width}x{item.Size.Height}");
     }
 
     void StopCapture()
     {
-        session?.Dispose(); session = null;
-        pool?.Dispose(); pool = null;
-    }
-
-    void Draw(Direct3D11CaptureFramePool sender)
-    {
-        using var frame = sender.TryGetNextFrame();
-        if (frame is null || FeedHeartbeat.Dropping) return;
-        using var bitmap = CanvasBitmap.CreateFromDirect3D11Surface(device, frame.Surface);
-        var (w, h) = (frame.ContentSize.Width, frame.ContentSize.Height);
-        if (w <= 0 || h <= 0) return;
-        if (target.Frames == 0 && pacing.Hold()) return; // OPENSKYDIVE_GLASS_FEED_DELAY_MS test hook
-        // The window grew or shrank: the pool must match it, or frames come cropped or padded.
-        if (pool is { } p && (w != (int)bitmap.SizeInPixels.Width || h != (int)bitmap.SizeInPixels.Height)) p.Recreate(device, WinDX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, frame.ContentSize);
-        if (target.Frames == 0 && Blank(bitmap, w, h)) return; // a black copy is never refracted (issue #146)
-        if (target.Surface.SizeInt32.Width != w || target.Surface.SizeInt32.Height != h) CanvasComposition.Resize(target.Surface, new Size(w, h));
-        using var ds = CanvasComposition.CreateDrawingSession(target.Surface, new Rect(0, 0, w, h), 96);
-        ds.DrawImage(bitmap, new Rect(0, 0, w, h), new Rect(0, 0, w, h));
-        heartbeat.Frame(bitmap, w, h);
-        if (target.Frames++ != 0) return;
-        var verdict = pacing.FirstFrame();
-        LiquidGlass.Trace($"magnifier first frame {w}x{h} after {verdict.Ms} ms");
-        queue.TryEnqueue(() =>
-        {
-            if (disposed) return;
-            if (verdict.TooSlow) { Fail($"slow backdrop feed: first frame after {verdict.Ms} ms"); return; }
-            target.FirstFrame?.Invoke();
-        });
-    }
-
-    /// <summary>A blank frame before the first with content is not drawn; <see cref="BlankFrame.Limit"/> in a row turn liquid glass off.</summary>
-    bool Blank(CanvasBitmap bitmap, int w, int h)
-    {
-        int bw = Math.Min(w, (int)bitmap.SizeInPixels.Width), bh = Math.Min(h, (int)bitmap.SizeInPixels.Height);
-        if (!BlankFrame.IsBlank(bitmap.GetPixelBytes(0, 0, bw, bh), bw, bh)) { blankFrames = 0; return false; }
-        if (++blankFrames == 1) LiquidGlass.Trace("magnifier blank frame, not drawn");
-        if (blankFrames == BlankFrame.Limit) queue.TryEnqueue(() => Fail($"blank backdrop: {BlankFrame.Limit} black frames"));
-        return true;
+        GraphicsCaptureSession? s; Direct3D11CaptureFramePool? p;
+        lock (captureGate) { (s, p) = (session, pool); session = null; pool = null; } // never inside a frame's Recreate (MagnifierSource.Draw.cs)
+        s?.Dispose();
+        p?.Dispose();
     }
 
     public void Dispose()
     {
+        // The windows and timers belong to the magnifier's thread.
+        if (!queue.HasThreadAccess) { queue.TryEnqueue(Dispose); return; }
         if (disposed) return;
         disposed = true;
+        active = false;
         tick.Stop();
         StopFrameWatchdog();
         StopCapture();
         heartbeat.Dispose();
+        gate.Dispose();
+        luma.Dispose();
         captureItem = null;
         lock (excluded) { excluded.Remove(target.Hwnd); excluded.Remove(host); excludedVersion++; }
         DestroyWindow(host);

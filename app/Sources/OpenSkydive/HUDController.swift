@@ -1,49 +1,8 @@
-// Owns the command bar panel: a borderless, non-activating panel near the top of the screen that
-// can take keyboard input without bringing OpenSkydive to the front.
+// Owns the command bar panel (HUDPanel) near the top of the screen: its content, place, voice key and flights.
 import AppKit
 import Combine
 import Carbon.HIToolbox
 import SwiftUI
-
-final class HUDPanel: NSPanel {
-    var onCancel: (() -> Void)?
-    /// False for scripted opens: ordering a non-activating panel front can make it key, and a key
-    /// panel takes typing from the frontmost app.
-    var allowsKey = true
-    override var canBecomeKey: Bool { allowsKey }
-    override var canBecomeMain: Bool { false }
-    override func cancelOperation(_ sender: Any?) { onCancel?() }
-    var onUserClick: (() -> Void)?
-    var onNewTask: (() -> Void)?
-    /// ⌘= (or ⌘+) and ⌘- scale the bar by one step, ⌘0 back to its design size (0).
-    var onScale: ((Int) -> Void)?
-
-    /// ⌘N starts a new task instead of continuing the last one.
-    override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        let key = event.charactersIgnoringModifiers?.lowercased()
-        if mods == .command, key == "n", let onNewTask {
-            onNewTask()
-            return true
-        }
-        if mods.subtracting(.shift) == .command, let onScale, let steps = ["=": 1, "+": 1, "-": -1, "0": 0][key ?? ""] {
-            onScale(steps)
-            return true
-        }
-        return super.performKeyEquivalent(with: event)
-    }
-
-    /// A click in the bar is the user asking to type, also when a scripted open left it unable to
-    /// take key: without this the click lands but typing still goes to the frontmost app.
-    override func sendEvent(_ event: NSEvent) {
-        if event.type == .leftMouseDown, !isKeyWindow {
-            allowsKey = true
-            makeKey()
-            onUserClick?()
-        }
-        super.sendEvent(event)
-    }
-}
 
 @MainActor
 final class HUDController {
@@ -53,18 +12,20 @@ final class HUDController {
     let board = TaskBoard()
     /// Set by AppDelegate: the gear capsule in the status row opens the Settings window.
     var onOpenSettings: (() -> Void)?
-    private let settings: AppSettings
-    private let panel: HUDPanel
-    private let flight = PanelFlight()
+    let settings: AppSettings
+    let panel: HUDPanel
+    let flight = PanelFlight()
     /// The factor the panel was last sized for; the content draws at it (ScaledContent).
     private let contentScale: PanelScale
     /// The run's result, floating where the run acted rather than under the bar.
-    private var output: OutputFloat!
+    var output: OutputFloat!
     /// While the run goes on with the bar away: our mark and a small status capsule at the top.
-    private var badge: RunBadge!
+    var badge: RunBadge!
     private let voiceKey = VoiceKeyMonitor()
     /// The bar's state when a voice-key hold began, kept so an aborted hold can put it back.
     private var beforeHold: (visible: Bool, text: String)?
+    /// The bar came up only to ask about a payment.
+    private var shownForConsent = false
     /// 14 pt margin, the 56 pt bar, a Pill gap and one Pill row (Pill.swift), 14 pt margin, plus slack for the glass edge.
     static let size = NSSize(width: 600, height: 136)
     /// Extra panel height while the Agent menu is open, for its chip rows; the panel grows downward, its top stays put.
@@ -76,8 +37,9 @@ final class HUDController {
     private var boardSub: AnyCancellable?
     private var creditsSub: AnyCancellable?
     private var scaleSub: AnyCancellable?
+    var lockSub: AnyCancellable?
     /// Top-left corner the app last placed the bar at; a move away from it, outside a flight, is a user drag.
-    private var placedTopLeft: NSPoint?
+    var placedTopLeft: NSPoint?
 
     init(settings: AppSettings, supervisor: ServiceSupervisor) {
         self.settings = settings
@@ -92,7 +54,7 @@ final class HUDController {
         panel.isOpaque = false
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
-        panel.isMovableByWindowBackground = true
+        panel.isMovableByWindowBackground = !settings.barLocked
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         let view = ScaledContent(scale: contentScale) {
             HUDView(model: model, supervisor: supervisor, board: board, openSettings: { [weak self] in self?.onOpenSettings?() })
@@ -104,17 +66,15 @@ final class HUDController {
         panel.onUserClick = { [weak self] in self?.model.focusRequest += 1 }
         panel.onNewTask = { [weak self] in self?.model.newTask() }
         panel.onScale = { [weak self] steps in self?.scale(by: steps) }
-        output = OutputFloat(model: model, settings: settings) { [weak self] in
-            guard let self else { return .zero }
-            return self.panel.isVisible ? self.panel.frame : HUDPlacement.frame(for: self.panelSize())
-        }
+        output = OutputFloat(model: model, settings: settings) { [weak self] in self?.cardBarFrame() ?? .zero }
         output.barVisible = { [weak self] in self?.panel.isVisible ?? false }
-        badge = RunBadge(model: model, settings: settings, openBar: { [weak self] in self?.show() },
+        output.keepOut = { [weak self] in self?.model.pointMarks.boardKeepOut }
+        badge = RunBadge(model: model, settings: settings, openBar: { [weak self] in self?.show(listen: settings.iconClickListens) },
                          barVisible: { [weak self] in self?.panel.isVisible ?? false })
         // Clicking elsewhere closes an idle bar, so it never keeps taking keys in the background.
         NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
             Task { @MainActor in
-                guard let self, !self.model.isBusy, self.model.text.isEmpty else { return }
+                guard let self, !self.model.isBusy, self.model.consent == nil, self.model.text.isEmpty else { return }
                 self.hide()
             }
         }
@@ -137,6 +97,7 @@ final class HUDController {
         scaleSub = settings.$hudScale.removeDuplicates().sink { [weak self] s in
             Task { @MainActor in self?.resize(scale: s) }
         }
+        watchPlace()
         model.onStep = { [weak self] id, agent, point, label in
             guard let self else { return }
             self.companion.follow(id: id, agent: agent, point: point, label: label)
@@ -154,6 +115,11 @@ final class HUDController {
         CreditsWatch.shared.openAccount = { [weak self] in SettingsView.request(.account); self?.onOpenSettings?() }
         model.onRunStarted = { [weak self] in self?.collapse() }
         model.onSteered = { [weak self] in self?.collapse() }
+        // "退出" said to the bar (HUDModel+Exit.swift): the bar collapses; "quit OpenSkydive" quits.
+        model.onExitVoice = { [weak self] quitApp in
+            if quitApp { NSApp.terminate(nil) } else { self?.hide() }
+        }
+        model.onConsent = { [weak self] allowed in self?.consentChanged(allowed) }
         model.onRunEnded = { [weak self] id in
             if let id { self?.companion.dismiss(id: id, after: 1.8) }
         }
@@ -165,18 +131,32 @@ final class HUDController {
     /// voice mode too: listening goes on, the capsule shows what is heard, and its stop control stays in reach.
     /// Summoning the bar again brings the field back, listening (listenOnOpen) and ready for typing.
     private func collapse() {
+        guard model.consent == nil else { return }
         guard panel.isVisible else { badge.sync(running: true); return }
         panel.orderOut(nil)
         DockTile.show(open: false)
         badge.sync(running: true)
     }
 
+    /// A payment question brings the bar up without taking the keyboard (Return and Esc stay with the app in front);
+    /// once it is agreed to, a bar that had stepped aside for the run does so again.
+    private func consentChanged(_ allowed: Bool?) {
+        guard let allowed else {
+            shownForConsent = !panel.isVisible
+            if shownForConsent { show(takeKey: false) }
+            return
+        }
+        if shownForConsent, allowed || model.phase != .running { model.phase == .running ? collapse() : hide() }
+        shownForConsent = false
+    }
+
     func toggle() { isVisible ? close() : show() }
 
-    /// The user closes the bar (hotkey, Dock): voice mode that its open started ends too, or RunBadge's
-    /// "Listening" capsule would stay up. During a run voice mode stays, to steer it.
+    /// The user closes the bar (hotkey, Dock): voice mode ends with it, also while a task runs on, so a collapsed
+    /// bar never keeps the microphone open (and RunBadge's "Listening" capsule never stays up).
     private func close() {
-        if model.isListening, model.phase != .running { model.endVoice(send: false) }
+        model.refuseConsent("closed")
+        if model.isListening { model.endVoice(send: false) }
         hide()
     }
 
@@ -184,7 +164,8 @@ final class HUDController {
     /// stays frontmost. Scripted opens pass false so they never capture the user's keystrokes.
     /// The pointer's context is noted before the bar appears, so "this" means what the user was
     /// pointing at, not the bar. `anchor` (a Dock click) makes the bar fly up out of that point.
-    func show(takeKey: Bool = true, from anchor: NSPoint? = nil) {
+    /// `listen` overrides listenOnOpen: an icon click follows AppSettings.iconClickListens.
+    func show(takeKey: Bool = true, from anchor: NSPoint? = nil, listen: Bool? = nil) {
         model.capturePointer()
         position()
         let target = anchor.map { flight.prepare(panel, from: $0) }
@@ -198,8 +179,9 @@ final class HUDController {
         DockTile.show(open: true)
         badge.sync()
         output.barChanged()
+        CreditsWatch.shared.barOpened()
         // Listening also opens during a run, so the user can steer it by voice; scripted opens never listen.
-        if takeKey, settings.listenOnOpen, !model.isListening, SpeechInput.hasAudioInput { model.toggleListening() }
+        if takeKey, listen ?? settings.listenOnOpen, !model.isListening, SpeechInput.hasAudioInput { model.toggleListening() }
     }
 
     /// Closes the bar; one opened from the Dock flies back into the Dock tile.
@@ -219,16 +201,21 @@ final class HUDController {
         if isVisible {
             if !flight.isLanding { close() }
         } else if Date().timeIntervalSince(flight.landedAt) > 0.3 {
-            show(from: point)
+            show(from: point, listen: settings.iconClickListens)
         }
     }
 
     /// The voice key works anywhere: a tap opens the bar and starts voice mode (it stays on until
     /// stopped), or ends it and sends the take in progress; a hold talks until the key is released.
     /// While the bar's task runs, a tap is the Stop button: it stops the task and voice mode; a hold still steers it.
+    /// What a tap of the voice key does (ScriptedVoiceTaps).
+    func tapVoiceKey() { voiceKey.onTap() }
+
     func watchVoiceKey(_ key: VoiceKey) {
         voiceKey.onTap = { [weak self] in
             guard let self else { return }
+            // While a payment question is open the key opens or ends listening for the answer.
+            if self.model.consent != nil { self.model.toggleListening(); return }
             if self.model.phase == .running {
                 // A correction take in progress is dropped with the run it was meant for; listening does not restart.
                 self.model.stopRunAndVoice()
@@ -239,7 +226,8 @@ final class HUDController {
         voiceKey.onHoldStart = { [weak self] in
             guard let self, !self.model.isListening else { return }
             self.beforeHold = (self.isVisible, self.model.text)
-            self.startVoice(continuous: false)
+            // The answer to a payment question is spoken without taking the keyboard from the app in front.
+            if self.model.consent != nil { self.model.startVoice(continuous: false) } else { self.startVoice(continuous: false) }
         }
         voiceKey.onHoldEnd = { [weak self] in
             guard let self, self.model.isListening else { return }
@@ -250,6 +238,7 @@ final class HUDController {
         voiceKey.onHoldAbort = { [weak self] in
             guard let self, let before = self.beforeHold else { return }
             self.beforeHold = nil
+            if self.model.consent != nil { self.model.endVoice(send: false); return } // a shortcut is no answer to a payment
             if self.model.isListening { self.model.stop() }
             self.model.text = before.text
             if !before.visible, !self.model.isBusy { self.hide() }
@@ -276,7 +265,7 @@ final class HUDController {
 
     /// Esc stops listening first, then the run; with nothing going on it closes the bar.
     private func escape() {
-        if model.isBusy { model.stop() } else { hide() }
+        if model.isBusy || model.consent != nil { model.stop() } else { hide() }
     }
 
     /// ⌘= / ⌘- step the bar's size; 0 (⌘0) puts it back to the design size.
@@ -285,7 +274,7 @@ final class HUDController {
     }
 
     /// The bar, its status row (taller while the Agent menu is open), the credits strip and one row per other task, times the bar's scale.
-    private func panelSize(expanded: Bool? = nil, rows: CGFloat? = nil, scale: Double? = nil, credits: Bool? = nil) -> NSSize {
+    func panelSize(expanded: Bool? = nil, rows: CGFloat? = nil, scale: Double? = nil, credits: Bool? = nil) -> NSSize {
         let s = CGFloat(scale ?? settings.hudScale)
         let h = Self.size.height + ((expanded ?? model.expanded) ? Self.menuExtra : 0) + (rows ?? TaskBoard.height(for: board.items))
             + ((credits ?? (CreditsWatch.shared.left != nil)) ? CreditsWatch.rowHeight : 0)
@@ -302,10 +291,14 @@ final class HUDController {
         f.origin.x = f.midX - size.width / 2
         f.origin.y = f.maxY - size.height
         f.size = size
+        // A larger bar at the edge of its screen stays whole; an open menu's extra room is no part of it.
+        if scale != nil, !model.expanded, let vf = panel.screen?.visibleFrame {
+            f = HUDPlacement.rect(BarMove.clamped(NSPoint(x: f.minX, y: f.maxY), size: size, in: vf), size)
+        }
         let corner = NSPoint(x: f.minX, y: f.maxY)
         // A bar the user placed stays centred on its place at the new size, on later opens too. The menu's
         // wider panel is not a new place.
-        if placedTopLeft != nil, abs(corner.x - (placedTopLeft?.x ?? 0)) > 0.5 {
+        if let was = placedTopLeft, abs(corner.x - was.x) > 0.5 || abs(corner.y - was.y) > 0.5 {
             placedTopLeft = corner // so noteMove does not take this move for a drag
             if scale != nil, HUDPlacement.saved != nil { HUDPlacement.save(topLeft: corner) }
         }
@@ -327,6 +320,7 @@ final class HUDController {
         guard panel.isVisible, !flight.isFlying else { return }
         let corner = NSPoint(x: panel.frame.minX, y: panel.frame.maxY)
         if let placed = placedTopLeft, abs(placed.x - corner.x) < 0.5, abs(placed.y - corner.y) < 0.5 { return }
+        if settings.barLocked { return } // not a drag: macOS moved the panel, such as off a display that went away
         placedTopLeft = corner
         HUDPlacement.save(topLeft: corner)
     }

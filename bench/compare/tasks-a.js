@@ -7,7 +7,7 @@
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { axIndex } from "./backends.js";
-import { SCRATCH, axFind, openBackground, until } from "./apps.js";
+import { SCRATCH, axFind, isRunning, openBackground, quitIfStarted, until } from "./apps.js";
 import { applescript, asq, axDump } from "./osa.js";
 
 const CALC = "com.apple.calculator";
@@ -96,14 +96,21 @@ export const TASKS_A = [
     app: TE,
     what: "type Chinese, emoji and three lines into an empty document; AppleScript reads the text",
     async setup() {
+      const was = await isRunning(TE);
       const path = join(SCRATCH, TE_FILE);
       writeFileSync(path, "");
       await openBackground(TE, [path]);
-      // TextEdit may already have other windows: wait for this document, then the executor's
-      // keys go to it as TextEdit's main window.
-      const open = await until(() => applescript(`tell application id ${asq(TE)} to exists ${teDoc}`).then((r) => r === "true"), 8000);
-      if (!open) throw new Error(`TextEdit did not open ${TE_FILE}`);
-      return { path };
+      try {
+        // TextEdit may already have other windows: wait for this document, then the executor's
+        // keys go to it as TextEdit's main window.
+        const open = await until(() => applescript(`tell application id ${asq(TE)} to exists ${teDoc}`).then((r) => r === "true"), 8000);
+        if (!open) throw new Error(`TextEdit did not open ${TE_FILE}`);
+        return { path };
+      } catch (e) {
+        await applescript(`tell application id ${asq(TE)} to close ${teDoc} saving no`).catch(() => {});
+        await quitIfStarted(TE, was);
+        throw e;
+      }
     },
     async run(x) { await x.type(TE, TE_TEXT); },
     async check() {

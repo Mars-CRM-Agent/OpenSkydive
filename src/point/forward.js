@@ -14,15 +14,16 @@ import { imageSize } from "../vision/grounding.js";
 
 const MAC_ORCA = "/Applications/Orca.app/Contents/Resources/bin/orca";
 
-// The orca CLI: the configured path, then PATH, then the macOS app bundle.
-export function orcaCli(cfg = {}, env = process.env, exists = existsSync) {
+// The orca CLI: the configured path, then PATH, then the macOS app bundle. On Windows only orca.exe counts: Orca
+// puts orca.cmd in the same folder, but Node refuses to start a .cmd without a shell (spawn EINVAL), and
+// cmd.exe would cut a message at its first line break.
+export function orcaCli(cfg = {}, env = process.env, exists = existsSync, os = process.platform) {
   if (cfg.orcaCli) return cfg.orcaCli;
-  const sep = process.platform === "win32" ? ";" : ":";
-  const names = process.platform === "win32" ? ["orca.cmd", "orca.exe"] : ["orca"];
-  const dirs = String(env.PATH ?? "").split(sep).filter(Boolean)
-    .concat(process.platform === "win32" ? [] : [join(homedir(), ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin"]);
-  for (const d of dirs) for (const n of names) if (exists(join(d, n))) return join(d, n);
-  return exists(MAC_ORCA) ? MAC_ORCA : null;
+  const win = os === "win32";
+  const dirs = String(env.PATH ?? "").split(win ? ";" : ":").filter(Boolean)
+    .concat(win ? [] : [join(homedir(), ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin"]);
+  for (const d of dirs) { const f = join(d, win ? "orca.exe" : "orca"); if (exists(f)) return f; }
+  return !win && exists(MAC_ORCA) ? MAC_ORCA : null;
 }
 
 export const subjectOf = (b, message) => {

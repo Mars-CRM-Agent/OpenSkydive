@@ -10,7 +10,7 @@ import { findStartApp } from "./win32-apps.js";
 
 export const HELPER = "openskydive-native.exe";
 
-export function win32Platform({ env = process.env, home = homedir(), user = safeUser(), spawn = nodeSpawn, run = execFile, runSync = execFileSync } = {}) {
+export function win32Platform({ env = process.env, home = homedir(), user = safeUser(), pid = process.pid, spawn = nodeSpawn, run = execFile, runSync = execFileSync } = {}) {
   const local = env.LOCALAPPDATA || path.join(home, "AppData", "Local");
   const roaming = env.APPDATA || path.join(home, "AppData", "Roaming");
   const stateDir = () => path.join(local, "OpenSkydive");
@@ -39,17 +39,27 @@ export function win32Platform({ env = process.env, home = homedir(), user = safe
     helperName: HELPER,
 
     // executor.nativeApp / OPENSKYDIVE_NATIVE_APP alone when given; else the repository build next
-    // to the service, then the per-user install.
+    // to the service, then the installed copy the service sits in ({app}\service beside
+    // {app}\openskydive-native.exe, on any drive), then the default per-user install.
     helperCandidates(explicit, serviceRoot) {
       if (explicit) return [explicit];
-      return [path.join(serviceRoot, "native-win", "target", "release", HELPER), path.join(local, "Programs", "OpenSkydive", HELPER)];
+      return [path.join(serviceRoot, "native-win", "target", "release", HELPER), path.join(serviceRoot, "..", HELPER), path.join(local, "Programs", "OpenSkydive", HELPER)];
     },
 
-    // Detached, hidden and unref'd: the helper outlives the service and never shows a console.
+    // Detached, hidden and unref'd so it never shows a console or blocks the event loop;
+    // OPENSKYDIVE_OWNER_PID tells the helper to exit as soon as this service (or its hosting app)
+    // ends, crashes or is force-killed, so it never lingers holding its executable locked.
     // A non-default pipe reaches the helper as OPENSKYDIVE_NATIVE_SOCK.
     launchHelper(exe, { socket } = {}) {
       return new Promise((ok, fail) => {
-        const extra = socket && socket !== `\\\\.\\pipe\\openskydive-native-${user}` ? { OPENSKYDIVE_NATIVE_SOCK: socket } : {};
+        const owners = [];
+        if (Number.isInteger(pid) && pid > 0) owners.push(String(pid));
+        const appPid = String(env.OPENSKYDIVE_APP_PID ?? "").trim();
+        if (/^[1-9]\d*$/.test(appPid) && !owners.includes(appPid)) owners.push(appPid);
+        const extra = {
+          ...(owners.length ? { OPENSKYDIVE_OWNER_PID: owners.join(",") } : {}),
+          ...(socket && socket !== `\\\\.\\pipe\\openskydive-native-${user}` ? { OPENSKYDIVE_NATIVE_SOCK: socket } : {}),
+        };
         let child;
         try {
           child = spawn(exe, [], { detached: true, windowsHide: true, stdio: "ignore", env: { ...env, ...extra } });
@@ -83,7 +93,7 @@ export function win32Platform({ env = process.env, home = homedir(), user = safe
         (e && cmd !== "explorer.exe" ? fail(new Error(`open ${app}: ${e.message}`)) : ok())));
     },
 
-    openSettings: () => openAppLink("openskydive://settings").catch((e) => { throw new Error(`could not open OpenSkydive Settings: ${e.message}`); }),
+    openSettings: (pane = "") => openAppLink(`openskydive://settings${pane ? `?pane=${encodeURIComponent(pane)}` : ""}`).catch((e) => { throw new Error(`could not open OpenSkydive Settings: ${e.message}`); }),
     openAppLink,
 
     // Pid listening on a TCP port, from `netstat -ano -p TCP` (a listening row has a 0 port remote).
@@ -91,15 +101,17 @@ export function win32Platform({ env = process.env, home = homedir(), user = safe
       try { return parseNetstat(runSync("netstat", ["-ano", "-p", "TCP"], { windowsHide: true }).toString(), port); } catch { return null; }
     },
 
-    // Start time in UTC, read once per pid with PowerShell (about a third of a second) and cached.
-    processStart(pid) {
-      if (starts.has(pid)) return starts.get(pid);
+    // Start time in UTC, read once per pid with PowerShell (about a third of a second) and cached
+    // unless `fresh: true` asks to bypass the cache (live-queue TTL expiry and pre-lock re-verify).
+    processStart(pid, { fresh = false } = {}) {
+      if (!fresh && starts.has(pid)) return starts.get(pid);
       let v = null;
       try {
         v = runSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
           `(Get-Process -Id ${Number(pid)} -ErrorAction Stop).StartTime.ToUniversalTime().ToString('o')`], { windowsHide: true, timeout: 10000 }).toString().trim() || null;
       } catch { v = null; }
       if (v) starts.set(pid, v);
+      else starts.delete(pid);
       return v;
     },
 

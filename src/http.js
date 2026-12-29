@@ -9,13 +9,17 @@ import { join } from "node:path";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { Runtime, VERSION } from "./tools.js";
 import { RunManager } from "./agent/runs.js";
+import { ClaudeDecider } from "./agent/claude-decider.js";
+import { AntigravityDecider } from "./agent/antigravity-decider.js";
+import { autoAgentOf } from "./agent/agent-decider.js";
+import { agentSettings } from "./agent/settings.js";
 import { agentRoute } from "./agent/http.js";
 import { pointRoute } from "./point/http.js";
 import { platform } from "./platform/index.js";
 import { mcpLine } from "./mcplog.js";
 import { modelStatus, noteClient, isLocal } from "./status.js";
 import { Account } from "./account/index.js";
-import { applyProxy } from "./net/proxy.js";
+import { applyProxy, rerouteProxy } from "./net/proxy.js";
 import { UsageLog } from "./telemetry/usage.js";
 import { deviceInfo } from "./telemetry/device.js";
 import { startTraces, startLifecycle } from "./telemetry/wire.js";
@@ -31,6 +35,11 @@ import { browserList } from "./executor/browsers.js";
 import { osaStats } from "./osa/pool.js";
 import { mcpBrowserAllowed } from "./executor/mcp-browser.js";
 import { TokenStore, authenticateRequest, defaultTokensPath, httpErrorJson } from "./tokens.js";
+import { consentKey, consentRoute } from "./consent/index.js";
+import { setShortcutPort } from "./agent/shortcuts.js";
+import { serviceHost, degradedReasons } from "./host.js";
+import { helperStatus } from "./executor/native/launch-status.js";
+import { startLoopProbe } from "./loop-probe.js";
 
 const GENERIC_UA = /^(node|undici|curl|python|axios|got|fetch|mozilla)/i;
 const SELF_CLIENT = /^openskydive$/i;
@@ -84,10 +93,12 @@ export function authorizeHttp(req, res, url, { masterToken = null, store = null 
 
 export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OPENSKYDIVE_TOKEN, tokensFile = defaultTokensPath() } = {}) {
   const rt = new Runtime(undefined, { desk: "front" }); // foreground requests hold the host-wide desk (desk.js)
+  startLoopProbe((m) => rt.log(m)); // only with OPENSKYDIVE_VOICE_TRACE=1 (loop-probe.js)
   // The browser's route for our own HTTPS calls: a system proxy the browser follows (src/net/proxy.js).
   const proxied = applyProxy().then((line) => rt.log(line));
   // The optional account (docs/account.md) before the runs, so its hosted model is a provider.
   rt.account = new Account({ cfg: rt.cfg, port, log: rt.log });
+  rt.account.api.reroute = () => proxied.then(() => rerouteProxy()).then((r) => { if (r.changed) rt.log(`${r.line} (read again: a call did not reach the server)`); });
   // No local vision model (a fresh install): ground clicks on the account's hosted model instead.
   if (rt.engine?.vision) rt.engine.vision.fallback = () => (isLocal(rt.cfg.provider) ? rt.account.hostedVision() : null);
   rt.cloud = new Cloud(rt.account, { logDir: rt.cfg.logDir, version: VERSION, doctor: () => doctorLines(rt.cfg.executor) });
@@ -112,11 +123,18 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
   }, skillsPollMs);
   skillsTimer.unref?.();
   runs = new RunManager(rt);
+  // The deciders the service starts itself when the user asks for one (agent-decider.js); the last one asked for is back after a restart.
+  runs.claude = new ClaudeDecider({ channel: runs.channel, port, log: (m) => rt.log(m) });
+  runs.antigravity = new AntigravityDecider({ channel: runs.channel, port, log: (m) => rt.log(m) });
+  const auto = runs[autoAgentOf(agentSettings(rt))];
+  if (auto && process.env.OPENSKYDIVE_CLAUDE_AUTO !== "0") auto.ensure().then((r) => rt.log(`${auto.tag} decider: ${r.bridge ? "connected" : r.missing ?? r.error}`)).catch(() => {});
   rt.points.brain = () => runs.pointBrain(); // point shots sent to "the model" go to the planner (src/point/)
   if (traces) runs.subscribe((ev) => traces.event(ev));
   rt.lifecycle = startLifecycle(rt, { version: VERSION, check: () => doctorLines(rt.cfg.executor) });
   const voice = new VoiceModels({ dir: process.env.OPENSKYDIVE_VOICE_DIR || join(platform.stateDir(), "voice"), log: (m) => rt.log(m) });
+  const payKey = consentKey(process.env.OPENSKYDIVE_LOG_DIR || undefined); // shared by payment and high-risk consent UI
   const started = new Date().toISOString();
+  serviceHost.state(); // read the parent while it lives (#224)
   const seen = {};
   const sessions = new Map();
   const tokenStore = new TokenStore(tokensFile, (m) => rt.log(m));
@@ -125,8 +143,9 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
     const url = new URL(req.url, `http://${req.headers.host}`);
     if (url.pathname === "/health") {
       const ax = await platform.axTrusted();
+      const host = serviceHost.state();
       res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ name: "openskydive", version: VERSION, started, provider: rt.cfg.provider.name, model: rt.cfg.provider.model,
+      res.end(JSON.stringify({ name: "openskydive", version: VERSION, started, pid: process.pid, host, degraded: degradedReasons({ host, ax, helper: helperStatus() }), provider: rt.cfg.provider.name, model: rt.cfg.provider.model,
         mcp_output_mode: rt.cfg.mcpOutputMode ?? "compatible",
         agent: { provider: rt.cfg.agent?.provider ?? rt.cfg.provider.name, active_run: runs.active && !runs.active.result ? runs.active.id : null },
         models: modelStatus(rt, seen, runs.channel), decider: runs.deciderInfo(), lanes: rt.lanes.detail(), ax_trusted: ax,
@@ -146,6 +165,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
     if (url.pathname === "/events" || url.pathname.startsWith("/agent")) return agentRoute(req, res, url, runs);
     if (url.pathname === "/point" || url.pathname.startsWith("/point/")) return pointRoute(req, res, url, rt.points);
     if (url.pathname.startsWith("/channel/")) return runs.channel.route(req, res, url);
+    if (url.pathname === "/ui/consent" || url.pathname.startsWith("/ui/consent/")) return consentRoute(req, res, url, { gate: rt.consent, key: payKey, synth: (t) => runs.lines.synth(t) });
     if (url.pathname.startsWith("/voice/")) return voiceRoute(req, res, url, voice);
     if (url.pathname === "/guides" || url.pathname.startsWith("/guides/")) return guidesRoute(req, res, url);
     if (url.pathname === "/providers" || url.pathname.startsWith("/providers/")) return providersRoute(req, res, url, rt);
@@ -183,7 +203,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
     if (!auth.ok) { socket.end("HTTP/1.1 401 Unauthorized\r\n\r\n"); return; }
     if (auth.kind === "client") { socket.end("HTTP/1.1 403 Forbidden\r\n\r\n"); return; }
     const log = (m) => rt.log(m);
-    if (!voiceUpgrade(req, socket, url, voice, log, rt.account) && !audioUpgrade(req, socket, url, runs, log)) socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
+    if (!voiceUpgrade(req, socket, url, voice, log, rt.account, (loud) => { runs.warmGate?.(); if (loud) runs.gateAhead?.loud(); }) && !audioUpgrade(req, socket, url, runs, log)) socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
   });
   // Another program on the port: say so and exit with PORT_IN_USE, so the app picks a free port
   // (ServiceSupervisor) instead of restarting into the same wall.
@@ -191,8 +211,11 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
     rt.log(e.code === "EADDRINUSE" ? `app: port ${port} is in use by another program` : `app: cannot listen: ${e.message}`);
     process.exit(e.code === "EADDRINUSE" ? PORT_IN_USE : 1);
   });
-  http.listen(port, host, () => rt.log(`app: listening on http://${host}:${port}/mcp`));
-  const stop = async () => { clearInterval(skillsTimer); voice.stop(); runs.active?.stop(); http.close(); await rt.executor.close(); process.exit(0); };
+  http.listen(port, host, () => {
+    setShortcutPort(http.address()?.port ?? port);
+    rt.log(`app: listening on http://${host}:${port}/mcp`);
+  });
+  const stop = async () => { runs.claude.stop(); runs.antigravity.stop(); clearInterval(skillsTimer); voice.stop(); runs.active?.stop(); http.close(); await rt.executor.close(); process.exit(0); };
   for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, stop);
   return http;
 }

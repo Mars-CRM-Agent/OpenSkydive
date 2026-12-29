@@ -36,7 +36,7 @@ public sealed class CursorCompanion : IDisposable
 
     public void Preview()
     {
-        var (x, y, _) = HudPlacement.ComputePosition(600, 136);
+        var (x, y, _, _) = HudPlacement.ComputePosition(_ => (600, 136));
         var midX = x + 300;
         var top = y;
         string[] agents = ["Claude Code", "DeepSeek", "Codex", "WorkBuddy", "Grok Bot", "Claude Code · plan 2"];

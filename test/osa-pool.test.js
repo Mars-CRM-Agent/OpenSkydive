@@ -9,7 +9,7 @@ import { PassThrough } from "node:stream";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { osa, jxa, applescript, osaStats, _setSpawn, _setStartMs, _reset } from "../src/osa/pool.js";
+import { osa, jxa, applescript, osaStats, createPool, _setSpawn, _setStartMs, _reset } from "../src/osa/pool.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -126,6 +126,37 @@ test("non-ASCII arguments go as ASCII escapes and come back intact", async () =>
   assert.ok(/^[\x00-\x7f]*$/.test(raw), "request bytes are ASCII");
 });
 
+test("output is trimmed by default; trim: false returns the result text exactly", async () => {
+  _setSpawn(fakeSpawn(() => ({ out: "  padded text \n" })));
+  assert.equal(await applescript("x"), "padded text");
+  assert.equal(await applescript("x", { trim: false }), "  padded text \n");
+  assert.equal(await jxa("x", [], { trim: false }), "  padded text \n");
+});
+
+test("createPool() has its own workers, queue and counters, apart from the service pool", async () => {
+  const sp = fakeSpawn((req) => (req.src === "slow" ? "hang" : { out: "ok" }));
+  _setSpawn(sp);
+  const own = createPool();
+  const busy = Array.from({ length: 4 }, () => jxa("slow", [], { timeout: 5000 }).catch(() => {}));
+  assert.equal(await own.jxa("fast"), "ok", "a full service pool does not hold up another pool");
+  assert.equal(own.stats().calls, 1);
+  assert.equal(osaStats().calls, 4);
+  assert.equal(sp.spawned.length, 5);
+  _reset();
+  await Promise.all(busy);
+});
+
+// The benchmark harness reads back state in its own resident pool, never one osascript per readback.
+test("bench/compare/osa.js runs readbacks through its own pool, not osascript processes", () => {
+  const src = readFileSync(join(here, "..", "bench/compare/osa.js"), "utf8");
+  assert.match(src, /createPool\(\)/);
+  assert.match(src, /trim: false/);
+  assert.doesNotMatch(src.replace(/\/\/.*$/gm, ""), /(execFile|spawn|exec)\s*\(/);
+  // The per-call control mode lives in its own module and loads only behind OSD_BENCH_OSA=spawn.
+  assert.match(src, /SPAWN_EACH = process\.env\.OSD_BENCH_OSA === "spawn"/);
+  assert.match(src, /SPAWN_EACH \? await import\("\.\/osa-spawn\.js"\) : null/);
+});
+
 // Nothing in src/ may start osascript except the pool: a new osascript per call is a new
 // WindowServer client, which is what leaked WindowServer ports (founder 2026-12-22).
 test("src/ starts osascript only through the resident pool", () => {
@@ -162,4 +193,22 @@ test("the worker runs JXA and AppleScript the way osascript prints them (macOS)"
   await assert.rejects(applescript('error "boom" number -1728'), /execution error: boom \(-1728\)/);
   await assert.rejects(applescript("set x to (1 +"), /syntax error/);
   assert.equal(osaStats().started, 1);
+});
+
+// Issue #215: the worker never runs its run loop on its own, so NSWorkspace's app list and front app
+// would keep the values of their first read. The worker runs it once before each script, and every
+// JXA poll of the front app runs it before each read.
+test("the worker and every front-app poll refresh NSWorkspace state first", () => {
+  const root = join(here, "..", "src");
+  const spin = "$.NSRunLoop.currentRunLoop.runModeBeforeDate($.NSDefaultRunLoopMode, $.NSDate.date)";
+  const worker = readFileSync(join(root, "osa/worker.jxa.js"), "utf8");
+  assert.ok(worker.includes(spin));
+  assert.match(worker, /try \{\s*fresh\(\);\s*const out = req\.lang/);
+  for (const rel of ["executor/pen.js", "executor/front-input.js", "point/paste.js"]) {
+    const src = readFileSync(join(root, rel), "utf8");
+    for (const m of src.matchAll(/frontmostApplication/g)) {
+      const before = src.slice(Math.max(0, m.index - 200), m.index);
+      assert.ok(before.includes(spin), `${rel}: frontmostApplication read without a run-loop pass`);
+    }
+  }
 });

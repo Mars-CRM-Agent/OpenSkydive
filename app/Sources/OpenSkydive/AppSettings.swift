@@ -22,6 +22,13 @@ final class AppSettings: ObservableObject {
     /// Displays of hotkeys that macOS refused to register (another app holds them). Not stored.
     @Published var unavailableHotkeys: Set<String> = []
     @Published var listenOnOpen: Bool { didSet { d.set(listenOnOpen, forKey: "listenOnOpen") } }
+    /// What a click on our icon (the Dock tile, RunBadge's mark) opens, set by talking (change_settings icon_click);
+    /// nil (never set, or set back to default) follows listenOnOpen, as the click always did.
+    @Published var iconClick: IconClick? {
+        didSet { if let iconClick { d.set(iconClick.rawValue, forKey: "iconClick") } else { d.removeObject(forKey: "iconClick") } }
+    }
+    /// An icon click starts voice input.
+    var iconClickListens: Bool { iconClick.map { $0 == .voice } ?? listenOnOpen }
     /// Voice input language: a locale identifier such as "zh-CN", or "" (SpeechLanguage.automatic).
     @Published var speechLanguage: String { didSet { d.set(speechLanguage, forKey: "speechLanguage") } }
     /// Voice engine: "apple" (on-device Speech framework, the default) or "doubao" (Volcengine Doubao streaming ASR).
@@ -30,6 +37,8 @@ final class AppSettings: ObservableObject {
     @Published var doubaoAppID: String { didSet { d.set(doubaoAppID, forKey: "doubaoAppID") } }
     /// Mars Voice moves to an on-device model when it cannot serve a take (src/voice/fallback.js).
     @Published var voiceFallback: Bool { didSet { d.set(voiceFallback, forKey: "voiceFallback") } }
+    /// With voiceFallback on, takes start on that on-device model and use Mars Voice only without one (src/voice/local-first.js).
+    @Published var voiceLocalFirst: Bool { didSet { d.set(voiceLocalFirst, forKey: "voiceLocalFirst") } }
     /// The user's voice vocabulary (Vocabulary): comma- or newline-separated terms and "heard => meant" fixes.
     @Published var vocabulary: String { didSet { d.set(vocabulary, forKey: "voiceVocabulary") } }
     /// Voice takes are rewritten (recognition errors fixed, fillers dropped) in the intent check's model call.
@@ -58,6 +67,8 @@ final class AppSettings: ObservableObject {
     @Published var showInDock: Bool { didSet { d.set(showInDock, forKey: "showInDock"); applyDockPolicy() } }
     /// The command bar's size, text and layout together: 1 is the design size (HUDScale.range).
     @Published var hudScale: Double { didSet { d.set(hudScale, forKey: "hudScale") } }
+    /// The command bar's position is locked: a drag does not move it (HUDController.lock). Off by default.
+    @Published var barLocked: Bool { didSet { d.set(barLocked, forKey: "barLocked") } }
     /// Seconds a finished run's result stays on screen before it fades (OutputExpiry.range, 5 by default).
     @Published var messageSeconds: Int { didSet { d.set(messageSeconds, forKey: "messageSeconds") } }
     /// Results show under the command bar or RunBadge, where the user looks (default); off: where the run acted.
@@ -78,16 +89,19 @@ final class AppSettings: ObservableObject {
         voiceKey = d.string(forKey: "voiceKey") ?? VoiceKey.standard.rawValue
         // On unless the user turned it off: the bar opens listening, with the field ready for typing too.
         listenOnOpen = d.object(forKey: "listenOnOpen") as? Bool ?? true
+        iconClick = IconClick(rawValue: d.string(forKey: "iconClick") ?? "")
         speechLanguage = d.string(forKey: "speechLanguage") ?? SpeechLanguage.automatic
         speechEngine = d.string(forKey: "speechEngine") ?? "apple"
         doubaoAppID = d.string(forKey: "doubaoAppID") ?? ""
         voiceFallback = d.object(forKey: "voiceFallback") as? Bool ?? true
+        voiceLocalFirst = d.object(forKey: "voiceLocalFirst") as? Bool ?? false
         // "doubaoHotwords" is the vocabulary's key from when only Doubao took hotwords.
         vocabulary = d.string(forKey: "voiceVocabulary") ?? d.string(forKey: "doubaoHotwords") ?? ""
         voiceRewrite = d.object(forKey: "voiceRewrite") as? Bool ?? true
         voicePause = VoicePause.clamp(d.object(forKey: "voicePause") == nil ? VoicePause.standard : d.double(forKey: "voicePause"))
-        pointShots = d.object(forKey: "pointShots") as? Bool ?? true
-        pointClickMarks = d.object(forKey: "pointClickMarks") as? Bool ?? true
+        PointMarkDefaults.migrate(d) // off by default since 2026-12-24, once
+        pointShots = d.object(forKey: "pointShots") as? Bool ?? false
+        pointClickMarks = d.object(forKey: "pointClickMarks") as? Bool ?? false
         pointForwardMode = d.string(forKey: "pointForwardMode") == "paste" ? "paste" : "background"
         speakReplies = d.object(forKey: "speakReplies") as? Bool ?? true // voice feedback, on unless turned off (2026-12-21)
         mouseSpeed = d.object(forKey: "mouseSpeed") as? Double ?? 1.0
@@ -100,6 +114,7 @@ final class AppSettings: ObservableObject {
         hudScale = HUDScale.clamp(d.object(forKey: "hudScale") == nil ? 1 : d.double(forKey: "hudScale"))
         autoDownloadUpdates = d.object(forKey: "autoDownloadUpdates") as? Bool ?? true
         resultsAtBar = d.object(forKey: "resultsAtBar") as? Bool ?? true
+        barLocked = d.bool(forKey: "barLocked")
         messageSeconds = OutputExpiry.clamp(d.object(forKey: "messageSeconds") == nil ? OutputExpiry.standard : d.integer(forKey: "messageSeconds"))
     }
 
@@ -124,6 +139,11 @@ final class AppSettings: ObservableObject {
         guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
         return try? JSONDecoder().decode(KeyCombo.self, from: data)
     }
+}
+
+/// A click on the app's icon: start voice input, or open the bar for typing.
+enum IconClick: String {
+    case voice, type
 }
 
 /// A global hotkey: a virtual key code plus Carbon modifier flags.

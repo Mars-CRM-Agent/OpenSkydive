@@ -86,10 +86,12 @@ public sealed partial class ShellApp : IDisposable
             Quit();
         });
         Supervisor.Start();
+        HighRiskConsentCenter.Start(_dispatcher, () => Supervisor.BaseUri);
         MarsVoice.Start(_dispatcher);
         OpenSkydive.CommandBar.CreditsWatch.OpenPlans = () => _dispatcher.TryEnqueue(() => ShowSurface("plans", []));
         if (!scripted) OpenSkydive.CommandBar.CreditsWatch.Start(_dispatcher);
         if (!scripted) NoticeWindow.StartPolling(_dispatcher, ShowSupport);
+        if (!scripted && AppPrefs.Shared.VoiceKeyMigrationNoticePending) _dispatcher.TryEnqueue(ShowVoiceKeyNotice);
         _updates.OnPrepareQuit = () =>
         {
             // The single-instance lock stays held until the process exits (Quit), so a launch while the service
@@ -114,7 +116,8 @@ public sealed partial class ShellApp : IDisposable
         {
             StatusTextProvider = () => Supervisor.Summary,
             HasWhatsNewProvider = () => _whatsNew != null,
-            UpdateTitleProvider = () => _updates.MenuTitle
+            UpdateTitleProvider = () => _updates.MenuTitle,
+            SendingLogsProvider = () => TrayDiagnostics.Sending
         };
         _tray.ToggleCommandBarRequested += () => _dispatcher.TryEnqueue(() => CommandBar.Toggle());
         _tray.IconClicked += anchor => _dispatcher.TryEnqueue(() => CommandBar.ToggleFromIcon(anchor));
@@ -123,8 +126,11 @@ public sealed partial class ShellApp : IDisposable
         _tray.WhatsNewRequested += () => _dispatcher.TryEnqueue(ShowWhatsNew);
         _tray.SettingsRequested += () => _dispatcher.TryEnqueue(() => ShowSettings());
         _tray.SupportRequested += () => _dispatcher.TryEnqueue(ShowSupport);
+        _tray.CopyDiagnosticIdRequested += () => _dispatcher.TryEnqueue(() => _ = TrayDiagnostics.CopyId());
+        _tray.SendDiagnosticLogsRequested += () => _dispatcher.TryEnqueue(() => _ = TrayDiagnostics.SendLogs());
         _tray.UpdatesRequested += () => _dispatcher.TryEnqueue(() => _ = _updates.MenuActionAsync());
         _tray.QuitRequested += () => _dispatcher.TryEnqueue(Quit);
+        OpenSkydive.CommandBar.HudModel.QuitApp = () => _dispatcher.TryEnqueue(Quit); // "quit OpenSkydive" said to the bar
     }
 
     private void HandleActivation(string[] args, bool isStartup = false)
@@ -176,7 +182,8 @@ public sealed partial class ShellApp : IDisposable
         switch (route)
         {
             case "settings":
-                ShowSettings();
+                // ?pane=agents (and the other pane names) opens that pane: the service sends it when a step is missing there.
+                ShowSettings(SettingsPanes.Parse(QueryValue(uri, "pane")));
                 break;
             case "permissions":
             case "requirements":
@@ -193,7 +200,7 @@ public sealed partial class ShellApp : IDisposable
                 ShowSupport();
                 break;
             case "plans":
-                ShowSurface("plans", []);
+                PurchaseFunnel.PlansOpened("link"); ShowSurface("plans", []);
                 break;
             case "bar":
             case "hud":
@@ -250,6 +257,18 @@ public sealed partial class ShellApp : IDisposable
                 break;
             case "update":
                 _updates.PreviewBanner();
+                break;
+            case "voice-key-notice":
+                ShowVoiceKeyNotice();
+                break;
+            case "permissions":
+                ShowSettings(SettingsPaneId.Requirements, "");
+                break;
+            case "highrisk-consent":
+                HighRiskConsentCenter.Preview(_dispatcher, ElementTheme.Dark);
+                break;
+            case "highrisk-consent-light":
+                HighRiskConsentCenter.Preview(_dispatcher, ElementTheme.Light);
                 break;
             case "hud":
                 CommandBar.Show(takeFocus: false);
@@ -347,12 +366,51 @@ public sealed partial class ShellApp : IDisposable
         _supportWindow.Activate();
     }
 
+    private VoiceKeyNoticeBanner? _voiceKeyNotice;
+    private bool _voiceKeyNoticeQueued;
+
+    public void ShowVoiceKeyNotice()
+    {
+        if (!string.Equals(AppPrefs.Shared.VoiceKey, ActiveHotkeys.DefaultVoiceKey, StringComparison.OrdinalIgnoreCase)
+            && !Environment.GetCommandLineArgs().Contains("voice-key-notice", StringComparer.OrdinalIgnoreCase))
+        {
+            return;
+        }
+        // Queue behind UpdateBanner so the two bottom-right notices never overlap.
+        if (_updateBanner != null)
+        {
+            _voiceKeyNoticeQueued = true;
+            return;
+        }
+        if (_voiceKeyNotice == null)
+        {
+            _voiceKeyNotice = new VoiceKeyNoticeBanner();
+            _voiceKeyNotice.Closed += (_, _) => _voiceKeyNotice = null;
+        }
+        _voiceKeyNotice.ShowNoActivate();
+    }
+
     public void ShowUpdateBanner()
     {
+        // If the migration notice is visible, defer it until the update banner closes so they never stack on the same spot.
+        if (_voiceKeyNotice != null)
+        {
+            _voiceKeyNoticeQueued = AppPrefs.Shared.VoiceKeyMigrationNoticePending;
+            _voiceKeyNotice.Close();
+            _voiceKeyNotice = null;
+        }
         if (_updateBanner == null)
         {
             _updateBanner = new UpdateBanner(_updates);
-            _updateBanner.Closed += (_, _) => _updateBanner = null;
+            _updateBanner.Closed += (_, _) =>
+            {
+                _updateBanner = null;
+                if (_voiceKeyNoticeQueued)
+                {
+                    _voiceKeyNoticeQueued = false;
+                    _dispatcher.TryEnqueue(ShowVoiceKeyNotice);
+                }
+            };
         }
         _updateBanner.ShowNoActivate();
     }
@@ -385,6 +443,17 @@ public sealed partial class ShellApp : IDisposable
         foreach (var item in (ReadOption(args, "--then") ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries))
             if (item.Split(':', 2) is [var s, var next] && double.TryParse(s, out var delay))
                 _ = Task.Delay(TimeSpan.FromSeconds(delay)).ContinueWith(_ => _dispatcher.TryEnqueue(() => CommandBar.Run(next)));
+    }
+
+    /// <summary>The value of <paramref name="key"/> in the link's query, or null.</summary>
+    private static string? QueryValue(Uri uri, string key)
+    {
+        foreach (var part in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var kv = part.Split('=', 2);
+            if (Uri.UnescapeDataString(kv[0]) == key) return kv.Length > 1 ? Uri.UnescapeDataString(kv[1]) : "";
+        }
+        return null;
     }
 
     private static string? ReadOption(string[] args, string name)

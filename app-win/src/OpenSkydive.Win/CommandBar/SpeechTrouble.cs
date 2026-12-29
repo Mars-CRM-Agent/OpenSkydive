@@ -18,6 +18,23 @@ public enum SpeechTrouble
     NoWords,
 }
 
+/// <summary>
+/// The no-words hint and its button to Settings › Voice (issue #136): on for everyone (founder-approved 2026-12-25);
+/// OPENSKYDIVE_VOICE_NO_WORDS_HINT=0 turns it off for checks. While off, a take with sound but no words keeps listening
+/// as in 0.1.48, and only the switch to an installed local model applies.
+/// </summary>
+public static class NoWordsHint
+{
+    const bool Default = true;
+
+    public static bool On => Environment.GetEnvironmentVariable("OPENSKYDIVE_VOICE_NO_WORDS_HINT") switch
+    {
+        "1" => true,
+        "0" => false,
+        _ => Default,
+    };
+}
+
 /// <summary>Maps start failures of Windows speech to a <see cref="SpeechTrouble"/> and to steps the user can take.</summary>
 public static class SpeechTroubles
 {
