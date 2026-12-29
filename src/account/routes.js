@@ -3,7 +3,8 @@
 //   POST /account/login            {url} to open in the default browser
 //   GET  /account/callback         the browser's return from the website (no service token needed)
 //   POST /account/refresh | /account/logout | /account/hosted {enabled}  (use the plan's hosted model)
-//   GET  /account/plans            POST /account/checkout {plan, currency, method?} -> {url}
+//   GET  /account/plans            POST /account/checkout {plan, currency, method?} -> {url} (records checkout_open)
+//   POST /account/funnel {name, props}   one purchase-funnel event from the app (telemetry/funnel.js); always {ok}
 //   GET  /account/logs             files a log upload would send; POST /account/logs {note} -> {id} (signed out too)
 //   GET  /account/diag-id          {id, kind: "user"|"install", install_id}: the diagnostic ID support asks for
 //   GET  /account/memory           POST /account/memory {enabled}; DELETE /account/memory/<id>
@@ -21,6 +22,13 @@ import { callbackPage } from "./page.js";
 import { reportBeacon } from "./signin.js";
 import { listSkills, readSkill } from "./skill-index.js";
 import { deleteData, requestCode, deleteAccount } from "./deletion.js";
+import { funnelRecord, methodOf } from "../telemetry/funnel.js";
+
+// One purchase-funnel event (docs/usage-log.md) for a signed-in account; a bad one is dropped, never an error to the app.
+function funnel(account, name, props) {
+  if (!account.token) return;
+  try { account.usage?.event(funnelRecord({ name, props })); } catch { /* not a funnel event: dropped */ }
+}
 
 const send = (res, status, body) => {
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
@@ -87,8 +95,13 @@ export async function accountRoute(req, res, url, { account, cloud }) {
     if (path === "/account/plans" && m === "GET") return send(res, 200, await cloud.plans());
     if (path === "/account/checkout" && m === "POST") {
       const method = typeof body.method === "string" && body.method ? body.method : undefined;
-      return send(res, 200, await cloud.checkout(String(body.plan ?? ""), body.currency ?? "USD", method));
+      const plan = String(body.plan ?? "");
+      const r = await cloud.checkout(plan, body.currency ?? "USD", method);
+      const currency = String(body.currency ?? "USD").toUpperCase();
+      funnel(account, "checkout_open", { plan, currency, method: methodOf(method, currency) });
+      return send(res, 200, r);
     }
+    if (path === "/account/funnel" && m === "POST") { funnel(account, body.name, body.props); return send(res, 200, { ok: true }); }
     if (path === "/account/diag-id" && m === "GET") return send(res, 200, cloud.diagnosticId());
     if (path === "/account/logs" && m === "GET") return send(res, 200, await cloud.preview());
     if (path === "/account/logs" && m === "POST") return send(res, 200, await cloud.uploadLogs({ note: body.note, client: body.client }));

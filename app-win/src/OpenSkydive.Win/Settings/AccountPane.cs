@@ -134,7 +134,7 @@ internal sealed partial class AccountPane
         left.Children.Add(WindowChrome.MakeMacButton(Loc.T(waiting ? "Account_Waiting" : "Account_SignInTrial"), () => _ = SignIn(), !waiting));
         if (waiting) left.Children.Add(WindowChrome.MakeMacButton(Loc.T("Voice_Cancel"), () => { waiting = false; Render(); }));
         buttons.Children.Add(left);
-        var plans = WindowChrome.MakeMacButton(Loc.T("Account_SeePlans"), () => _ = AccountDialogs.ShowPlans(this, host.XamlRoot));
+        var plans = WindowChrome.MakeMacButton(Loc.T("Account_SeePlans"), () => { PurchaseFunnel.PlansOpened("settings"); _ = AccountDialogs.ShowPlans(this, host.XamlRoot); });
         Grid.SetColumn(plans, 2);
         buttons.Children.Add(plans);
         host.Children.Add(WindowChrome.MakeGroupedCard([
@@ -168,7 +168,7 @@ internal sealed partial class AccountPane
         actions.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var trial = status.Plan is null or "trial";
-        left.Children.Add(WindowChrome.MakeMacButton(Loc.T(trial ? "Account_ChoosePlan" : "Account_ChangePlan"), () => _ = AccountDialogs.ShowPlans(this, host.XamlRoot)));
+        left.Children.Add(WindowChrome.MakeMacButton(Loc.T(trial ? "Account_ChoosePlan" : "Account_ChangePlan"), () => { PurchaseFunnel.PlansOpened("settings"); _ = AccountDialogs.ShowPlans(this, host.XamlRoot); }));
         left.Children.Add(WindowChrome.MakeMacButton(Loc.T("Account_Refresh"), () => _ = Run(AccountClient.Refresh)));
         actions.Children.Add(left);
         var signOut = WindowChrome.MakeMacButton(Loc.T("Account_SignOut"), () => _ = Run(AccountClient.Logout));

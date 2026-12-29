@@ -41,6 +41,7 @@ export async function runMark(run, args) {
   // A picture drawn on the bare screen (screen-draw.js) reads no page: its coordinates are the screen's.
   const picture = run.context?.screenDraw ? undefined : st.picture;
   const r = markOut(await markScreen({ args, context: run.context, emit: run.emit, norm: gridOf(run), points: run.rt.points, picture, state: st, ...(run.take && { take: run.take }) }));
+  st.held = items && /^error: .*nothing was drawn/is.test(r.text ?? "") ? args : null;
   if (classic?.error) st.last = { drawn: true, texts: 0, left: [`the mark is in the wrong place: ${classic.error}`] };
   if (args.look === true && !items && r.image) noteLook(run);
   if (st.sent) { noteLook(run, st.sent); st.sent = null; }
@@ -48,9 +49,22 @@ export async function runMark(run, args) {
   return r;
 }
 
+/**
+ * A run whose planner says nothing after its drawing was sent back: that drawing, as far as it can be drawn, and what the planner
+ * reads then; null when there is none. The user waited 26 s for an empty screen (macOS, 2026-12-27).
+ */
+export async function drawHeld(run) {
+  const st = markState(run), args = st.held;
+  if (!args || st.drawn) return null;
+  st.refused = Math.max(2, st.refused);
+  const r = await runMark(run, args);
+  st.held = null;
+  return st.drawn ? `You replied with nothing, so your last items were drawn as they were. mark_screen says: ${r.text} Answer the user in one or two sentences.` : null;
+}
+
 const CLAIM = /(已|已经|已經|重新|都|帮你|幫你|给你|為你|为你)[^。！？.!?]{0,10}(标|標|圈|画|畫|框|划|劃|写在|寫在)|(标注|标出|标记|標註|標出|標記|圈出|圈|框出|画|畫|划|劃)(好|上|出来|完)?了|\b(marked|circled|highlighted|underlined|annotated|boxed|drew|drawn)\b/i;
 const DENIED = /无法|不能|没能|沒能|没有|沒有|未能|找不到|\b(can't|cannot|could not|couldn't|unable|did not|didn't|not)\b/i;
-const SERIOUS = /covers print|off the (picture|screen)|runs out of|left out|unknown type|required|not found|no type|not an object|nothing (was drawn|to draw)|wrong place|was not written/;
+const SERIOUS = /covers print|off the (picture|screen)|runs out of|left out|unknown type|required|not found|no type|not an object|nothing (was drawn|to draw)|wrong place|was not written|figure asked for is missing|still not right/;
 
 /** What still separates the drawing from the request, or null. answer: the words the run wants to end with. */
 export function markGap(run, answer) {
@@ -87,7 +101,7 @@ export function guardMarks(run) {
   // New words in the same run: once more back for them, and after an answer that stands the count starts again.
   const { steered, settle } = v;
   if (steered) v.steered = () => { asked = false; return steered.call(v); };
-  if (settle) v.settle = (n) => { Object.assign(st, { from: n, drawn: 0, texts: 0, strokes: 0, board: false, last: null }); return settle.call(v, n); };
+  if (settle) v.settle = (n) => { Object.assign(st, { from: n, unfound: null, drawn: 0, texts: 0, strokes: 0, board: false, last: null, figure: false, working: false }); return settle.call(v, n); };
   v.review = async (tools, judge, answer = "", ...rest) => {
     const gap = notDoneClaim(answer, (run.said ?? []).slice(st.from ?? 0)) ? null : markGap(run, answer);
     if (gap && !asked) { asked = true; return { push: `Not finished: ${gap}; then answer. If it cannot be shown, say so plainly.` }; }

@@ -11,6 +11,10 @@ public abstract record ConsentEvent
 {
     public sealed record Asked(PaymentConsent Consent) : ConsentEvent;
     public sealed record Closed(string Id, bool Allowed) : ConsentEvent;
+    /// <summary><c>buttons</c>: spoken answers are off for the open question; only Agree and Decline answer it.</summary>
+    public sealed record Notice(string Id, string Kind) : ConsentEvent;
+    /// <summary>After a spoken yes to a payment: say the amount or click Pay (src/consent/step.js).</summary>
+    public sealed record Step(string Id, AmountStep Amount) : ConsentEvent;
 }
 
 /// <summary>
@@ -134,8 +138,12 @@ public sealed class ConsentClient(string baseUrl)
             if (Str("consent_id") is not { } id) return null;
             return Str("type") switch
             {
-                "consent" when Str("kind") != "high_risk_app" => new ConsentEvent.Asked(new PaymentConsent(id, Str("run_id"), Str("text") ?? "")),
+                "consent" when Str("kind") != "high_risk_app" => new ConsentEvent.Asked(new PaymentConsent(id, Str("run_id"), Str("text") ?? "",
+                    ButtonsOnly: o.TryGetProperty("voice", out var voice) && voice.ValueKind == JsonValueKind.False)),
+                "consent_note" => new ConsentEvent.Notice(id, Str("note") ?? ""),
                 "consent_closed" => new ConsentEvent.Closed(id, o.TryGetProperty("allowed", out var a) && a.ValueKind == JsonValueKind.True),
+                "consent_step" => new ConsentEvent.Step(id, new AmountStep(Str("amount_text"), o.TryGetProperty("voice", out var v) && v.ValueKind == JsonValueKind.True,
+                    DateTime.UtcNow.AddSeconds(o.TryGetProperty("expires_in", out var e) && e.TryGetDouble(out var left) ? left : 10), Str("retry"))),
                 _ => null,
             };
         }

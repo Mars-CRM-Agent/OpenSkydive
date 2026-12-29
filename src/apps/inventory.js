@@ -39,6 +39,9 @@ export class AppInventory {
     this.known = null; // the last whole list, for an answer without waiting
   }
 
+  /** Whether the installed-app list has been read at least once (disk cache or scan). */
+  get ready() { return this.disk !== null; }
+
   /** Reads the installed list in the background, so the first voice request finds it. */
   warm() { return this.installed({ wait: true }).then(() => this.list()).catch(() => []); }
 
@@ -95,7 +98,7 @@ export class AppInventory {
 
   /** Every app, running ones first. */
   async list({ fresh = false } = {}) {
-    const [live, disk] = await Promise.all([this.running({ fresh }), this.installed()]);
+    const [live, disk] = await Promise.all([this.running({ fresh }).catch(() => ({ apps: [], front: null, dock: [] })), this.installed()]);
     const dock = new Set((live.dock ?? []).map((d) => lower(d.id)));
     const out = [];
     const used = new Set();

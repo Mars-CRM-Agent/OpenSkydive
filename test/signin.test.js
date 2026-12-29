@@ -10,7 +10,7 @@ import { classify, reportBeacon, reportedCode } from "../src/account/signin.js";
 import { accountCallback } from "../src/account/routes.js";
 import { callbackPage } from "../src/account/page.js";
 import { eventRecord } from "../src/telemetry/record.js";
-import { parseWindows, parseMac, proxyUrl, noProxy, resolveProxy, applyProxy } from "../src/net/proxy.js";
+import { parseWindows, parseMac, proxyUrl, noProxy, resolveProxy, applyProxy, rerouteProxy } from "../src/net/proxy.js";
 import { fakeAccountServer } from "./fake-account-server.js";
 
 const fakes = [];
@@ -212,10 +212,60 @@ test("route order: OPENSKYDIVE_PROXY, then environment, then the system; the log
   const sys = await resolveProxy({ env: {}, platform: "win32", exec });
   assert.deepEqual([sys.url, sys.source], ["http://10.0.0.1:8080", "system"]);
   let applied = null;
-  const line = await applyProxy({ env: { OPENSKYDIVE_PROXY: "http://u:secret@p:3128" }, setGlobal: (o) => { applied = o; } });
+  const line = await applyProxy({ env: { OPENSKYDIVE_PROXY: "http://u:secret@p:3128" }, setGlobal: (o) => { applied = o; return () => {}; } });
   assert.equal(line, "proxy: http://***@p:3128 from setting");
   assert.match(applied.no_proxy, /^localhost,127\.0\.0\.1/);
   assert.match(await applyProxy({ env: {}, platform: "linux", setGlobal: () => assert.fail("no proxy to set") }), /^proxy: none; direct/);
+});
+
+test("run again, the route follows the system: a proxy turned off is undone, a new one replaces the old", async () => {
+  const on = (port) => async () => `    ProxyEnable    REG_DWORD    0x1\n    ProxyServer    REG_SZ    127.0.0.1:${port}\n`;
+  const off = async () => "    ProxyEnable    REG_DWORD    0x0\n";
+  const seen = [];
+  const setGlobal = (o) => { seen.push(`set ${o.https_proxy}`); return () => seen.push(`undo ${o.https_proxy}`); };
+  const read = (exec) => rerouteProxy({ env: {}, platform: "win32", exec, setGlobal });
+  assert.equal((await read(on(7890))).changed, true);
+  assert.equal(await applyProxy({ env: {}, platform: "win32", exec: on(7890), setGlobal }), "proxy: http://127.0.0.1:7890 from system");
+  assert.equal(seen.length, 1, "the same route is not set twice");
+  const gone = await read(off);
+  assert.deepEqual([gone.changed, gone.line], [true, "proxy: none; direct"]);
+  await read(on(7891));
+  await read(on(7892));
+  await read(off);
+  assert.deepEqual(seen, ["set http://127.0.0.1:7890", "undo http://127.0.0.1:7890", "set http://127.0.0.1:7891",
+    "undo http://127.0.0.1:7891", "set http://127.0.0.1:7892", "undo http://127.0.0.1:7892"]);
+});
+
+test("read again after a failed call, the same proxy is left for one direct try, then taken back", async () => {
+  const on = async () => "    ProxyEnable    REG_DWORD    0x1\n    ProxyServer    REG_SZ    127.0.0.1:7893\n";
+  const seen = [];
+  const setGlobal = (o) => { seen.push(`set ${o.https_proxy}`); return () => seen.push(`undo ${o.https_proxy}`); };
+  const read = () => rerouteProxy({ env: {}, platform: "win32", exec: on, setGlobal });
+  await read();
+  const direct = await read();
+  assert.deepEqual([direct.changed, direct.line], [true, "proxy: http://127.0.0.1:7893 is still set but a call through it did not reach the server; direct"]);
+  const back = await read();
+  assert.deepEqual([back.changed, back.line], [true, "proxy: http://127.0.0.1:7893 from system"]);
+  await rerouteProxy({ env: {}, platform: "win32", exec: async () => "    ProxyEnable    REG_DWORD    0x0\n", setGlobal });
+  assert.deepEqual(seen, ["set http://127.0.0.1:7893", "undo http://127.0.0.1:7893", "set http://127.0.0.1:7893", "undo http://127.0.0.1:7893"]);
+});
+
+test("an exchange refused by a proxy the user turned off reads the route again and finishes on the next try", async () => {
+  let routed = false;
+  const calls = [];
+  const impl = (url, init) => {
+    calls.push(new URL(url).pathname);
+    if (url.endsWith("/device/token") && !routed) return Promise.reject(new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } }));
+    return fetch(url, init);
+  };
+  const { account, lines } = await setup({ fetch: impl });
+  const rereads = [];
+  account.api.reroute = async (e) => { rereads.push(e.why); routed = true; };
+  const s = await account.callback(await back(account.login().url));
+  assert.equal(s.signed_in, true);
+  assert.equal(calls.filter((p) => p.endsWith("/device/token")).length, 2);
+  assert.deepEqual(rereads, ["ECONNREFUSED"]);
+  assert.match(lines.find((l) => /code exchange try 1/.test(l)), /ECONNREFUSED/);
 });
 
 test("an unreachable report names the transport's code within the server's error rule", () => {

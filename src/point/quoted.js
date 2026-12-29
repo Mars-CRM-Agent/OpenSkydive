@@ -70,7 +70,8 @@ function printedRun(words, lines, whole) {
   const text = raw.slice(from, to + 1).join("");
   if (best.n < (cjk.test(text) ? 5 : 9)) return null; // shorter runs are chance: "第二行", "the line"
   // "that message", "that sentence": all of it, to the full stops round the words.
-  const stop = (i) => /[。！？!?；;]/.test(raw[i]) || (raw[i] === "." && (i === raw.length - 1 || raw[i + 1] === " "));
+  // "．" is how Windows reads a small "。" (2560 px wide screen scaled to 1600, 2026-12-28): the line ran into the next sentence.
+  const stop = (i) => /[。．！？!?；;]/.test(raw[i]) || (raw[i] === "." && (i === raw.length - 1 || raw[i + 1] === " "));
   if (whole) { while (from > 0 && !stop(from - 1)) from--; while (to < raw.length - 1 && !stop(to)) to++; }
   return raw.slice(from, to + 1).join("").trim();
 }
@@ -139,7 +140,7 @@ function onQuoted(items, text, at, said) {
   const b = at(text);
   if (!b) return items;
   // The words alone were sent back for the mark they are about, a model's turn each time (macOS, 2026-12-26).
-  return [{ ...notes[0], type: "text", x: b.x + b.w, y: b.y, free: true, note: true }, ...(text && wantsStroke(said) ? [markOf(kind ?? "underline", text, b, notes[0].color ? { color: notes[0].color } : {})] : [])];
+  return [{ ...notes[0], type: "text", x: b.x + b.w, y: b.y, free: true, note: true, about: b }, ...(text && wantsStroke(said) ? [markOf(kind ?? "underline", text, b, notes[0].color ? { color: notes[0].color } : {})] : [])];
 }
 
 // A box drawn as one stroke is that box: it stayed a small frame beside the message it was about (macOS, 2026-12-26).
@@ -171,12 +172,14 @@ function wholeOf(list, said, lines) {
   return all && same(all).includes(same(own)) ? all : null;
 }
 
-// A thing that is not print: a ring where a box was asked for is a box, and the reverse. tall: a radius' height in y units.
+// A thing that is not print: a ring where a box was asked for is a box, and the reverse. So is an arrow with a box's x, y, w
+// and h: it was drawn across the balloon to be framed (Windows, 2026-12-28). tall: a radius' height in y units.
 function kindOnThing(list, said, tall) {
   const kind = askedKind(said), marks = list.filter((it) => STROKES.includes(it?.type) && it.on !== "axes"), it = marks[0], rx = it?.rx ?? it?.r ?? 18, ry = it?.boxed ? it.ry : (it?.ry ?? rx) * tall;
   if (marks.length !== 1 || it.text || !Number.isFinite(it.x) || !Number.isFinite(it.y)) return list;
-  const { r, rx: _x, ry: _y, w, h, boxed, ...rest } = it;
-  const other = kind === "rect" && it.type === "circle" ? { ...rest, type: "rect", x: it.x - rx, y: it.y - ry, w: 2 * rx, h: 2 * ry }
+  const { r, rx: _x, ry: _y, w, h, boxed, from: _f, to: _t, ...rest } = it;
+  const other = kind === "rect" && it.type === "arrow" && w > 0 && h > 0 ? { ...rest, type: "rect", w, h }
+    : kind === "rect" && it.type === "circle" ? { ...rest, type: "rect", x: it.x - rx, y: it.y - ry, w: 2 * rx, h: 2 * ry }
     : kind === "circle" && it.type === "rect" && w > 0 && h > 0 ? { ...rest, type: "circle", x: it.x + w / 2, y: it.y + h / 2, rx: w / 2, ry: h / 2, boxed: true } : it;
   return list.map((o) => (o === it ? other : o));
 }

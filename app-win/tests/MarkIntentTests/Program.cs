@@ -48,6 +48,19 @@ foreach (var s in root.GetProperty("sessions").EnumerateArray())
     if (shots != 0) failures.Add($"upgrade: {shots} shots before the user asked");
 }
 
+// A shot that answers after its take ended must be faded by the caller: Taking says which side it is on.
+{
+    var session = new MarkSession();
+    session.Begin();
+    if (!session.Taking) failures.Add("taking: false during a take");
+    session.End("圈一下这里");
+    if (session.Taking) failures.Add("taking: true after the take ended");
+    session.Heard("这里", words: false);
+    if (!session.Taking) failures.Add("taking: false while the next request is heard");
+    session.Stop();
+    if (session.Taking) failures.Add("taking: true after voice mode ended");
+}
+
 if (failures.Count == 0) { Console.WriteLine("ok"); return 0; }
 Console.WriteLine(string.Join("\n", failures));
 return 1;

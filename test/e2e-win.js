@@ -15,6 +15,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { enterLiveQueue } from "../src/live-queue.js";
 import { NativeClient } from "../src/executor/native/client.js";
+import { reporter } from "./desk/report.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const i = process.argv.indexOf("--port");
@@ -58,22 +59,42 @@ for (const sig of ["SIGINT", "SIGTERM", "SIGBREAK", "SIGHUP"]) process.on(sig, (
 process.on("uncaughtException", (e) => { console.log(`FAIL e2e-win: ${e.stack ?? e}`); process.exit(1); });
 process.on("unhandledRejection", (e) => { console.log(`FAIL e2e-win: ${e?.stack ?? e}`); process.exit(1); });
 
+const rep = reporter();
+rep.plan({ suite: "e2e-win", steps: [
+  { name: "health", expect: "/health answers" },
+  { name: "tools", expect: "observe and act listed" },
+  { name: "observe-calculator", expect: "Calculator display read" },
+  { name: "act-clear", expect: "display shows 0" },
+  { name: "act-12+30", expect: "display shows 42" },
+  { name: "foreground-unchanged", expect: "foreground window and cursor unchanged" },
+  { name: "quit-calculator", expect: "Calculator closed" },
+  { name: "helper-health", expect: "helper interactive at medium integrity" },
+] });
+let stepSeq = 0;
+const nextStep = () => { const s = ++stepSeq; rep.start(s); return s; };
+const endStep = (s, status, detail = "") => rep.end(s, status === "PASS" ? "pass" : status === "PENDING" ? "skip" : "fail", detail);
 let failed = false;
 try {
+  let s = nextStep();
   let health = null;
   for (let t = 0; t < 60 && !health; t++) {
     await sleep(250);
     health = await fetch(`http://127.0.0.1:${port}/health`).then((r) => r.json()).catch(() => null);
   }
   note(health ? "PASS" : "FAIL", "/health answers", health ? `version ${health.version}, ax_trusted ${health.ax_trusted}` : "no answer in 15 s");
+  endStep(s, health ? "PASS" : "FAIL");
   if (!health) throw new Error("service did not start");
 
   const client = new Client({ name: "openskydive-e2e-win", version: "0" }, { capabilities: {} });
   await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp`)));
   const before = desk();
+  s = nextStep();
   const tools = (await client.listTools()).tools.map((t) => t.name);
-  note(tools.includes("observe") && tools.includes("act") ? "PASS" : "FAIL", "tools", tools.join(","));
+  const toolsOk = tools.includes("observe") && tools.includes("act");
+  note(toolsOk ? "PASS" : "FAIL", "tools", tools.join(","));
+  endStep(s, toolsOk ? "PASS" : "FAIL");
 
+  s = nextStep();
   const t0 = Date.now();
   const obs = await client.callTool({ name: "observe", arguments: { app } }, undefined, { timeout: 60000 });
   const text = obs.content.find((c) => c.type === "text")?.text ?? "";
@@ -81,49 +102,64 @@ try {
   const display = /\S[^\n]*, ID: CalculatorResults/.exec(text)?.[0];
   if (!display) console.log(text.split("\n").slice(0, 40).join("\n"));
   note(!obs.isError && display ? "PASS" : "FAIL", "observe Calculator", obs.isError ? text.slice(0, 300) : `${display ?? "no display line"}; ${text.split("\n").length} lines, ${Date.now() - t0} ms`);
+  endStep(s, !obs.isError && display ? "PASS" : "FAIL");
 
   // XAML ignores a background Escape (it answers needs-focus), so the display is cleared with the
   // Clear button, by its AX index from this observe.
+  s = nextStep();
   const clear = Number(/^\s*(\d+) [^\n]*ID: clearButton\b/m.exec(text)?.[1]);
   if (!Number.isInteger(clear)) throw new Error("no clearButton in the Calculator tree");
   const c = await client.callTool({ name: "act", arguments: { app, steps: [{ click: clear }], until: { ax_contains: " 0, ID: CalculatorResults" }, timeout_ms: 5000 } }, undefined, { timeout: 60000 });
   const cleared = JSON.parse(c.content[0]?.text ?? "{}");
   note(cleared.ok ? "PASS" : "FAIL", "act click Clear -> display shows 0", cleared.ok ? "" : JSON.stringify(cleared).slice(0, 300));
+  endStep(s, cleared.ok ? "PASS" : "FAIL");
+  s = nextStep();
   const t1 = Date.now();
   const r = await client.callTool({ name: "act", arguments: { app, steps: [{ type: "12+30=" }], until: { ax_contains: " 42, ID: CalculatorResults" }, timeout_ms: 10000 } }, undefined, { timeout: 60000 });
   const out = r.content[0]?.text ?? "";
   let res = null;
   try { res = JSON.parse(out); } catch { /* an error text */ }
   const why = res ? (res.events ?? []).map((e) => e.note).join(" | ") || res.failed?.error || "" : out;
-  if (res?.ok) note("PASS", "act 12+30= -> display shows 42", `${Date.now() - t1} ms`);
-  else if (/unsupported: /.test(JSON.stringify(res ?? out))) note("PENDING", "act 12+30= (input ops not in the helper yet)", why.slice(0, 300));
-  else note("FAIL", "act 12+30= -> display shows 42", why.slice(0, 400));
+  if (res?.ok) { note("PASS", "act 12+30= -> display shows 42", `${Date.now() - t1} ms`); endStep(s, "PASS"); }
+  else if (/unsupported: /.test(JSON.stringify(res ?? out))) { note("PENDING", "act 12+30= (input ops not in the helper yet)", why.slice(0, 300)); endStep(s, "PENDING"); }
+  else { note("FAIL", "act 12+30= -> display shows 42", why.slice(0, 400)); endStep(s, "FAIL"); }
 
+  s = nextStep();
   const after = desk();
   note(after === before ? "PASS" : "FAIL", "foreground window and cursor unchanged", `${before} -> ${after}`);
+  endStep(s, after === before ? "PASS" : "FAIL");
 
   // Quit closes Calculator's window in the background (helper op quit); only one this run started.
-  if (calcBefore.size) note("PENDING", "quit Calculator", "it was running before the test: left open");
+  s = nextStep();
+  if (calcBefore.size) { note("PENDING", "quit Calculator", "it was running before the test: left open"); endStep(s, "PENDING"); }
   else {
     const q = await client.callTool({ name: "act", arguments: { app, steps: [{ quit: true }] } }, undefined, { timeout: 60000 });
     let qr = null;
     try { qr = JSON.parse(q.content[0]?.text ?? ""); } catch { /* an error text */ }
     const said = JSON.stringify(qr ?? q.content[0]?.text ?? "");
-    note(qr?.ok && /no longer running/.test(said) ? "PASS" : "FAIL", "act quit Calculator", said.slice(0, 300));
-    note(desk() === before ? "PASS" : "FAIL", "foreground window and cursor unchanged after quit");
+    const quitOk = Boolean(qr?.ok && /no longer running/.test(said));
+    const afterQuitOk = desk() === before;
+    note(quitOk ? "PASS" : "FAIL", "act quit Calculator", said.slice(0, 300));
+    note(afterQuitOk ? "PASS" : "FAIL", "foreground window and cursor unchanged after quit");
+    endStep(s, quitOk && afterQuitOk ? "PASS" : "FAIL");
   }
 
+  s = nextStep();
   const h = new NativeClient({ path: pipe });
   const hh = await h.call("health", {}, { timeoutMs: 5000, launch: false }).catch(() => null);
   h.close();
   helperPid ??= hh?.pid ?? null;
-  note(hh?.interactive && hh?.integrity === "medium" ? "PASS" : "FAIL", "helper in the interactive session at medium integrity",
+  const hhOk = Boolean(hh?.interactive && hh?.integrity === "medium");
+  note(hhOk ? "PASS" : "FAIL", "helper in the interactive session at medium integrity",
     hh ? `session ${hh.session}, integrity ${hh.integrity}` : "no health reply");
+  endStep(s, hhOk ? "PASS" : "FAIL");
   await client.close();
 } catch (e) {
   failed = true;
+  if (stepSeq) rep.end(stepSeq, "void", e.message);
   console.log(`FAIL e2e-win: ${e.message}`);
 }
+rep.finish();
 const fails = results.filter((s) => s === "FAIL").length;
 console.log(`e2e-win: ${results.filter((s) => s === "PASS").length} pass, ${fails} fail, ${results.filter((s) => s === "PENDING").length} pending`);
 process.exit(failed || fails ? 1 : 0);

@@ -127,7 +127,8 @@ final class SpeechInput {
             case .mars(let port, let locale):
                 recognizer = LocalASR(model: MarsVoice.engine, port: port, label: String(ui: "Mars Voice"),
                                       query: ["locale": locale.identifier(.bcp47), "phrases": vocabulary.joined(separator: ","),
-                                              "fallback": AppSettings.shared.voiceFallback ? "auto" : "off"],
+                                              "fallback": AppSettings.shared.voiceFallback ? "auto" : "off",
+                                              "prefer": AppSettings.shared.voiceFallback && AppSettings.shared.voiceLocalFirst ? "local" : "cloud"],
                                       onPartial: partial, onUtterance: utterance, onFinished: finished, onError: failed)
                 (recognizer as? LocalASR)?.onEndpoint = onMain { $0.serverEnded = Date().addingTimeInterval(-VoicePause.serverHang) }
                 joinsSegments = continuous
@@ -269,7 +270,7 @@ final class SpeechInput {
                     // Sound that goes on without new words for long (music, a noisy room) does not hold it forever.
                     let heard = self.sound.known ? Date().timeIntervalSince(self.sound.last) : quiet
                     let silent = self.serverEnded.map { Date().timeIntervalSince($0) } ?? (quiet > self.basePause + 6 ? quiet : heard)
-                    if self.segment.isEmpty || self.segment == Self.speaking, self.exitHold.due(shown: self.latest, quiet: silent) {
+                    if self.segment.isEmpty, self.exitHold.due(shown: self.latest, quiet: silent) {
                         Self.logExitSend(self.latest, quiet: silent)
                         self.flush()
                     } else if Self.deliversNow(segment: self.segment, quiet: silent, pause: self.basePause, endpointed: self.endpointed) {

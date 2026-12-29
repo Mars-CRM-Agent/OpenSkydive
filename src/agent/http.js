@@ -51,8 +51,10 @@ import { isReplyAfterVoice } from "./echo-reply.js";
 import { exitCommand } from "./exitcmd.js";
 import { withBuiltinNames } from "../voice/names.js";
 import { needsRewrite } from "../voice/rewrite-need.js";
+import { echoResidue } from "./intent-local.js";
 import { refreshCatalog, voiceName, voiceState } from "./voiceconf.js";
 import { agentSettings, saveAgentSettings } from "./settings.js";
+import { noteTake, keepLateReply } from "./echo-late.js";
 import { resolveShortcutReply } from "./shortcuts.js";
 import { stopAndWait } from "./stopwait.js";
 
@@ -129,6 +131,7 @@ export async function agentRoute(req, res, url, runs) {
       if (body.drop) { runs.gateAhead?.drop(body.take); await runs.early.undo(body.take, "the take was dropped"); return json(res, 200, { app: null }); }
       // A partial that is the computer's own spoken feedback ("好的，正在打开相册") never starts an early action. A take
       // that already started one is always passed on, so its later text can still settle or undo it.
+      noteTake(runs, body); // when the take's sound began, for the echo filter of its final text (echo-late.js)
       if (typeof body.text === "string" && !runs.early.takes?.has(String(body.take ?? "")) && isEcho(body.text, runs.voicedLately(), runs.active?.said ?? [])) return json(res, 200, { app: null, echo: true });
       if (typeof body.text === "string" && body.text.trim()) runs.lines.heard(); // the user is speaking: the spoken summary waits (summary.js)
       if (typeof body.text === "string") runs.gateAhead?.heard(body.take, body.text); // the live gate judges ahead (gate-ahead.js)
@@ -149,8 +152,11 @@ export async function agentRoute(req, res, url, runs) {
       // A short reply said after the voice stopped ("确认" to "说确认或取消") is the user's, whatever its words (echo-reply.js).
       if (spoken.length && isReplyAfterVoice(body.text, spoken, body.voice_quiet_ms)) { runs.rt.log?.(`agent intent kept a reply said ${Math.round(body.voice_quiet_ms)} ms after the voice`); spoken.length = 0; }
       // Its own voice mixed into the user's words is cut out first; the apps send the returned text (voicecmd.js stripEcho).
+      // A short take begun well after its own voice ended, from an app that sends no voice_quiet_ms (echo-late.js).
+      if (spoken.length && keepLateReply(runs, body, Array.isArray(body.spoken) ? body.spoken.filter((w) => typeof w === "string") : [], ECHO_MS)) spoken.length = 0;
       const text = spoken.length ? stripEcho(body.text, spoken, said) : body.text;
-      if (!text.trim()) { runs.rt.log?.("agent intent ignored by echo"); return json(res, 200, { instruction: false, reason: "the computer's own voice", by: "echo" }); }
+      // Nothing of the user's left, or only a few stray characters of its voice ("好的文。", intent-local.js echoResidue).
+      if (!text.trim() || echoResidue(body.text, text)) { runs.rt.log?.(`agent intent ignored by echo${text.trim() ? " (a residue of its own voice)" : ""}`); return json(res, 200, { instruction: false, reason: "the computer's own voice", by: "echo" }); }
       if (text !== body.text.trim()) runs.rt.log?.(`agent intent cut its own voice out of the take (${body.text.length} -> ${text.length} chars)`);
       const pre = preVerdict(text, { spoken: spoken.length ? spoken : null, said });
       if (pre?.voice_feedback === false) runs.lines.summary.drop(); // "别说了": what was waiting is not said

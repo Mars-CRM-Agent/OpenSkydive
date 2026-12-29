@@ -200,7 +200,7 @@ public sealed partial class ShellApp : IDisposable
                 ShowSupport();
                 break;
             case "plans":
-                ShowSurface("plans", []);
+                PurchaseFunnel.PlansOpened("link"); ShowSurface("plans", []);
                 break;
             case "bar":
             case "hud":
