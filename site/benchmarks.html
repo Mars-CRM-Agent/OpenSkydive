@@ -31,7 +31,7 @@
   </script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="nav.css">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Dataset","name":"OpenSkydive background computer-use benchmark","description":"The same 7 background desktop tasks run through OpenSkydive, ChatGPT app runtime, agent-desktop (20k+ ★); pass by independent readback, wall time, pointer, front app and event-tap side effects.","url":"https://openskydive.bot/benchmarks.html","inLanguage":"en","license":"https://opensource.org/licenses/MIT","dateModified":"2026-12-28","isAccessibleForFree":true,"measurementTechnique":"Independent accessibility/AppleScript readback after each task; reproducible with npm run bench","distribution":[{"@type":"DataDownload","encodingFormat":"application/json","contentUrl":"https://openskydive.bot/benchmarks/scoreboard.json"}],"creator":{"@type":"Organization","name":"OpenSkydive","url":"https://github.com/Mars-CRM-Agent/OpenSkydive"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Dataset","name":"OpenSkydive background computer-use benchmark","description":"The same 7 background desktop tasks run through OpenSkydive, ChatGPT app runtime, agent-desktop (20k+ ★); pass by independent readback, wall time, pointer, front app and event-tap side effects.","url":"https://openskydive.bot/benchmarks.html","inLanguage":"en","license":"https://opensource.org/licenses/MIT","dateModified":"2026-12-29","isAccessibleForFree":true,"measurementTechnique":"Independent accessibility/AppleScript readback after each task; reproducible with npm run bench","distribution":[{"@type":"DataDownload","encodingFormat":"application/json","contentUrl":"https://openskydive.bot/benchmarks/scoreboard.json"}],"creator":{"@type":"Organization","name":"OpenSkydive","url":"https://github.com/Mars-CRM-Agent/OpenSkydive"}}</script>
 </head>
 <body>
   <header class="nav">
@@ -69,8 +69,8 @@
       <div class="charts" style="grid-template-columns: 1fr">
         <figure class="chart">
           <h3>Same background tasks, three computer-use tools</h3>
-          <p class="chart-sub">Median wall time per task in milliseconds, 5 runs each, macOS 27 on M4 Max,
-            2026-12-28. An independent readback checked every result. Shorter is faster.</p>
+          <p class="chart-sub">Median wall time per task in milliseconds, 5 runs each, macOS 27 on M5 Ultra,
+            2026-12-29. An independent readback checked every result. Shorter is faster.</p>
           <ul class="legend">
             <li class="b-ours"><i></i>OpenSkydive</li>
             <li class="b-gray"><i></i>ChatGPT app runtime</li>
@@ -78,46 +78,46 @@
           </ul>
           <ul class="bars">
             <li><span class="bars-label">Calculator: type a formula</span>
-              <span class="bar b-ours" style="--p:0.022"><i></i>306 ms</span>
-              <span class="bar b-gray" style="--p:0.037"><i></i>518 ms</span>
-              <span class="bar b-light" style="--p:0.085"><i></i>1190 ms</span>
+              <span class="bar b-ours" style="--p:0.048"><i></i>335 ms</span>
+              <span class="bar b-gray" style="--p:0.164"><i></i>1145 ms</span>
+              <span class="bar b-light" style="--p:0.341"><i></i>2390 ms</span>
             </li>
             <li><span class="bars-label">Calculator: click buttons</span>
-              <span class="bar b-ours" style="--p:0.011"><i></i>147 ms</span>
-              <span class="bar b-gray" style="--p:0.051"><i></i>715 ms</span>
-              <span class="bar b-light" style="--p:0.167"><i></i>2334 ms</span>
+              <span class="bar b-ours" style="--p:0.021"><i></i>145 ms</span>
+              <span class="bar b-gray" style="--p:0.102"><i></i>715 ms</span>
+              <span class="bar b-light" style="--p:0.261"><i></i>1830 ms</span>
             </li>
             <li><span class="bars-label">TextEdit: type Chinese + emoji</span>
-              <span class="bar b-ours" style="--p:0.01"><i></i>87 ms</span>
-              <span class="bar b-gray" style="--p:0.967"><i></i>13540 ms</span>
-              <span class="bar b-light" style="--p:0.015"><i></i>204 ms</span>
+              <span class="bar b-ours" style="--p:0.012"><i></i>87 ms</span>
+              <span class="bar b-gray" style="--p:0.967"><i></i>6771 ms</span>
+              <span class="bar b-light" style="--p:0.023"><i></i>159 ms</span>
             </li>
             <li><span class="bars-label">System Settings: read a pane</span>
-              <span class="bar b-ours" style="--p:0.01"><i></i>142 ms</span>
-              <span class="bar b-gray" style="--p:0.049"><i></i>681 ms</span>
-              <span class="bar b-light" style="--p:0.021"><i></i>300 ms</span>
+              <span class="bar b-ours" style="--p:0.048"><i></i>335 ms</span>
+              <span class="bar b-gray" style="--p:0.148"><i></i>1034 ms</span>
+              <span class="bar b-light" style="--p:0.053"><i></i>372 ms</span>
             </li>
             <li><span class="bars-label">Preview: zoom an image</span>
-              <span class="bar b-ours" style="--p:0.016"><i></i>225 ms</span>
-              <span class="bar b-gray" style="--p:0.059"><i></i>819 ms</span>
-              <span class="bar b-light" style="--p:0.073"><i></i>1028 ms</span>
+              <span class="bar b-ours" style="--p:0.048"><i></i>334 ms</span>
+              <span class="bar b-gray" style="--p:0.128"><i></i>898 ms</span>
+              <span class="bar b-light" style="--p:0.144"><i></i>1007 ms</span>
             </li>
             <li><span class="bars-label">Stocks: click a list item</span>
-              <span class="bar b-ours" style="--p:0.029"><i></i>399 ms</span>
-              <span class="bar b-gray" style="--p:0.053"><i></i>737 ms</span>
-              <span class="bar b-light" style="--p:0.072"><i></i>1007 ms</span>
+              <span class="bar b-ours" style="--p:0.079"><i></i>553 ms</span>
+              <span class="bar b-gray" style="--p:0.108"><i></i>754 ms, 4 of 5 passed</span>
+              <span class="bar b-light" style="--p:0.166"><i></i>1165 ms</span>
             </li>
             <li><span class="bars-label">Finder: scroll a long list</span>
-              <span class="bar b-ours" style="--p:0.033"><i></i>465 ms</span>
-              <span class="bar b-gray" style="--p:0.239"><i></i>3351 ms, 4 of 5 passed</span>
-              <span class="bar b-light" style="--p:0.052"><i></i>732 ms</span>
+              <span class="bar b-ours" style="--p:0.1"><i></i>699 ms</span>
+              <span class="bar b-gray" style="--p:0.663"><i></i>4642 ms</span>
+              <span class="bar b-light" style="--p:0.067"><i></i>468 ms</span>
             </li>
           </ul>
           <table class="chart-table">
             <thead><tr><th></th><th>OpenSkydive</th><th>ChatGPT runtime</th><th>agent-desktop (20k+ ★)</th></tr></thead>
             <tbody>
               <tr><th>Runs passed</th><td>35/35</td><td>34/35</td><td>35/35</td></tr>
-              <tr><th>Fastest of the 3</th><td>7 of 7</td><td>0</td><td>0</td></tr>
+              <tr><th>Fastest of the 3</th><td>6 of 7</td><td>0</td><td>1 of 7</td></tr>
               <tr><th>Extra event taps</th><td>0</td><td>up to 6</td><td>0</td></tr>
               <tr><th>Pointer moved / app brought to front</th><td>0 / 0</td><td>0 / 0</td><td>0 / 0</td></tr>
             </tbody>
@@ -126,15 +126,15 @@
       </div>
       <h2 style="margin-top: 56px">Per task</h2>
           <table class="chart-table"><thead><tr><th>Task (median ms, passed/runs)</th><th>OpenSkydive</th><th>ChatGPT app runtime</th><th>agent-desktop (20k+ ★)</th></tr></thead><tbody>
-          <tr><th>Calculator: type a formula</th><td><b>306 (5/5)</b></td><td>518 (5/5)</td><td>1190 (5/5)</td></tr>
-          <tr><th>Calculator: click buttons</th><td><b>147 (5/5)</b></td><td>715 (5/5)</td><td>2334 (5/5)</td></tr>
-          <tr><th>TextEdit: type Chinese + emoji</th><td><b>87 (5/5)</b></td><td>13540 (5/5)</td><td>204 (5/5)</td></tr>
-          <tr><th>System Settings: read a pane</th><td><b>142 (5/5)</b></td><td>681 (5/5)</td><td>300 (5/5)</td></tr>
-          <tr><th>Preview: zoom an image</th><td><b>225 (5/5)</b></td><td>819 (5/5)</td><td>1028 (5/5)</td></tr>
-          <tr><th>Stocks: click a list item</th><td><b>399 (5/5)</b></td><td>737 (5/5)</td><td>1007 (5/5)</td></tr>
-          <tr><th>Finder: scroll a long list</th><td><b>465 (5/5)</b></td><td>3351 (4/5)</td><td>732 (5/5)</td></tr>
+          <tr><th>Calculator: type a formula</th><td><b>335 (5/5)</b></td><td>1145 (5/5)</td><td>2390 (5/5)</td></tr>
+          <tr><th>Calculator: click buttons</th><td><b>145 (5/5)</b></td><td>715 (5/5)</td><td>1830 (5/5)</td></tr>
+          <tr><th>TextEdit: type Chinese + emoji</th><td><b>87 (5/5)</b></td><td>6771 (5/5)</td><td>159 (5/5)</td></tr>
+          <tr><th>System Settings: read a pane</th><td><b>335 (5/5)</b></td><td>1034 (5/5)</td><td>372 (5/5)</td></tr>
+          <tr><th>Preview: zoom an image</th><td><b>334 (5/5)</b></td><td>898 (5/5)</td><td>1007 (5/5)</td></tr>
+          <tr><th>Stocks: click a list item</th><td><b>553 (5/5)</b></td><td>754 (4/5)</td><td>1165 (5/5)</td></tr>
+          <tr><th>Finder: scroll a long list</th><td>699 (5/5)</td><td>4642 (5/5)</td><td><b>468 (5/5)</b></td></tr>
           </tbody></table>
-      <p class="note">Bold: fastest tool among those that passed every run of the task. Machine: Mac16,5, Apple M4 Max, macOS 27.2.1, repository commit <code>87cb6ad53092</code>.</p>
+      <p class="note">Bold: fastest tool among those that passed every run of the task. Machine: Mac17,15, Apple M5 Ultra, macOS 27.2.1, repository commit <code>eeaf40b9d20c</code>.</p>
       <h2 style="margin-top: 56px" id="agents">Same models, three tools: OpenSkydive vs the most-starred open-source tools</h2>
       <p>4 models, each in its own agent CLI, get the same 3 tasks in plain words and exactly one computer-use MCP server: OpenSkydive, agent-desktop or Cua Driver. No shell, no other tool. Each model, tool and task ran 3 times, with the tool order rotated every rep. A separate process checks every result; the model's own answer never counts by itself.</p>
       <table class="chart-table"><thead><tr><th>All models, all tasks</th><th>OpenSkydive</th><th>agent-desktop (20k+ ★)</th><th>Cua Driver (30k+ ★)</th></tr></thead><tbody>
