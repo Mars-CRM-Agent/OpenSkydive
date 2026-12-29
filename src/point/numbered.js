@@ -15,6 +15,12 @@ function numberOf(s) {
   return total + (digit ?? 0) || null;
 }
 
+/** A mark's own words that are only a line's number ("2", "第二行", "line 2"), as that number, or null. */
+export function lineNumberOf(text) {
+  const m = /^\s*(?:第\s*)?([零一二两兩三四五六七八九十百]{1,5}|\d{1,4})\s*行?\s*$|^\s*line\s*(\d{1,4})\s*$/iu.exec(String(text ?? ""));
+  return m ? numberOf(m[1] ?? m[2]) : null;
+}
+
 /** The one line number the request names, or null: none, or several ("第二行到第五行"). */
 export function saidLine(said) {
   const all = [...String(said ?? "").matchAll(SAID)];
@@ -24,11 +30,14 @@ export function saidLine(said) {
 }
 
 // The printed line numbers: one column of whole numbers that grow down the page, right edges together, few left out.
+// Three are enough when they stand evenly apart: Windows read only 3, 4 and 5 of a code page's dim numbers, and the arrow
+// for line 2 stayed on line 4 (Windows, 2026-12-29).
 function gutter(lines) {
   const nums = lines.map((l) => l.tokens[0]).filter((t) => /^\d{1,4}$/.test(t[0])).map((t) => ({ n: Number(t[0]), right: t[1] + t[3], y: t[2] + t[4] / 2, h: t[4] }));
   for (const a of nums) {
     const col = nums.filter((b) => Math.abs(b.right - a.right) <= 10).sort((p, q) => p.y - q.y);
-    if (col.length >= 4 && col.every((b, i) => !i || b.n > col[i - 1].n) && col.at(-1).n - col[0].n < 2 * col.length) return col;
+    const steps = col.slice(1).map((b, i) => (b.y - col[i].y) / (b.n - col[i].n)), even = steps.every((v) => v > 0 && Math.abs(v - steps[0]) <= 0.15 * steps[0]);
+    if ((col.length >= 4 || (col.length === 3 && even)) && col.every((b, i) => !i || b.n > col[i - 1].n) && col.at(-1).n - col[0].n < 2 * col.length) return col;
   }
   return null;
 }
@@ -39,7 +48,9 @@ export function numberedLine(said, lines) {
   if (!col) return null;
   // A number the recognizer missed stands midway between its neighbours.
   const up = col.find((b) => b.n === n - 1), down = col.find((b) => b.n === n + 1);
-  const at = col.find((b) => b.n === n) ?? (up && down ? { right: up.right, y: (up.y + down.y) / 2, h: up.h } : null);
+  // One a few lines past the column read stands as far on as its lines are apart.
+  const step = (col.at(-1).y - col[0].y) / (col.at(-1).n - col[0].n), near = n >= col[0].n - 3 && n <= col.at(-1).n + 3;
+  const at = col.find((b) => b.n === n) ?? (up && down ? { right: up.right, y: (up.y + down.y) / 2, h: up.h } : near && step > 0 ? { right: col[0].right, y: col[0].y + (n - col[0].n) * step, h: col[0].h } : null);
   if (!at) return null;
   const row = lines.flatMap((l) => l.tokens).filter((t) => t[1] >= at.right - 2 && Math.abs(t[2] + t[4] / 2 - at.y) < 0.6 * Math.max(at.h, t[4])).sort((a, b) => a[1] - b[1]);
   if (!row.length) return null;
