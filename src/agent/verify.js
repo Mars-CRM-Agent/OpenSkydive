@@ -69,6 +69,7 @@ export const notDone = (why, said = []) => (/\p{Script=Han}/u.test(said.join("")
 // returns the text the user sees, in the user's words, or null for an answer that claims nothing of the kind.
 const CLAIM = /^\s*\**\s*(?:NOT DONE|未完成|无法完成|未能完成)\s*\**\s*[:：]\s*/i;
 export const notDoneClaim = (text, said = []) => (CLAIM.test(text ?? "") ? notDone(text.replace(CLAIM, "").trim(), said) : null);
+export { unfinished } from "./unfinished.js"; // the same said without the opener (loop.js)
 
 // A call refused because its app is high-risk (executor/highrisk.js) ends the run at once with why, in the user's
 // language: the user learns it was refused, and the planner never looks for another way into a browser or terminal.
