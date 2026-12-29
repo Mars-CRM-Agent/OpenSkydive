@@ -111,3 +111,16 @@ test("打开计算器，不对: a quick correction never quits a Calculator that
   await q;
   assert.deepEqual(calls.filter(([op]) => op === "quit"), []);
 });
+
+test("a window that changes by itself right after it opens is still closed when the take is left out later", async () => {
+  const { early, calls, ax, tick, clock } = setup();
+  const p = early.heard("n", "打开记事本");
+  await tick();
+  await p;
+  ax.set("Notepad", "Notepad restored its tabs"); // by itself, within the first seconds
+  clock.t += 3_000;
+  await tick(); // the window has settled: its text now is the untouched one
+  clock.t += 3_000;
+  await early.release(early.matching("打开记事本"), "the take was left out");
+  assert.deepEqual(calls, [["open", "Notepad"], ["quit", "Notepad"]]);
+});

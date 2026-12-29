@@ -160,6 +160,13 @@ export class EarlyActions {
         action.seen = await x?.ax?.(action.app).catch(() => null);
       }, { reset: false, app: action.app, label: `OpenSkydive early open_app ${action.app}` });
       action.openedAt = this.now();
+      // Notepad and Paint change their window text by themselves for a few seconds after launch, and a take left out is
+      // judged 5-6 s after its lead opened the app (Windows test PC, 2026-12-29: every one kept as "touched"). Within
+      // freshMs the window counts as untouched anyway, so the text read when it is up is what an untouched one shows.
+      const settle = this.timers.setTimeout(() => {
+        if ([...this.takes.values()].includes(action)) x?.ax?.(action.app).then((t) => { if (typeof t === "string") action.seen = t; }, () => {});
+      }, this.freshMs);
+      settle?.unref?.();
       this.rt.log?.(`voice early: opened ${action.app}${action.launched ? "" : " (already running)"} in ${this.now() - t0} ms from "${action.text.slice(0, 40)}"`);
     } catch (e) {
       action.failed = true;
