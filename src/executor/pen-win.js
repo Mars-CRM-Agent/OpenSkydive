@@ -4,7 +4,9 @@
 // last frame showed comes to the front, each polyline is drawn with SendInput (down, many small
 // moves, up), then the cursor and the window that was in front come back. One PowerShell process
 // draws the whole figure; it checks before every chunk of strokes that the window is still in front
-// and stops otherwise. Lines arrive in frame pixels of that window ({id: HWND, x, y, width, height}
+// and stops otherwise. An interrupt (signal) is a stop file the drawing loop reads: killing the
+// process would leave the left button held, the pointer moved and the drawing window in front.
+// Lines arrive in frame pixels of that window ({id: HWND, x, y, width, height}
 // in physical pixels, the space the helper's frame op reports).
 import { execFile } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -18,6 +20,7 @@ const CHUNK = 6; // polylines between foreground checks
 // bench/pen-win/pauses.js (2026-12-27): every stroke set drew whole 5 times in a row down to 0/0/0;
 // 2/2/6 is one step above that. The old 40/40/120 cost 200 ms a stroke.
 export const PAUSES = Object.freeze({ down: 2, settle: 2, up: 6 });
+const STOP_GRACE_MS = 3000; // a drawing that has not ended by then is killed and the button released
 
 // C#: everything that touches the window, the cursor and input. Coordinates are physical pixels
 // (the process is per-monitor DPI aware before any call).
@@ -69,12 +72,16 @@ public static class OsdPen {
     for (int t = 0; t < 20 && GetForegroundWindow() != h; t++) Thread.Sleep(50);
     return GetForegroundWindow() == h;
   }
+  public static string StopFile;
+  public static bool Stopped() { return StopFile != null && System.IO.File.Exists(StopFile); }
+  public static void Release() { IN i = new IN(); i.type = 0; i.mi.flags = 0x0004; Send(i); }
   public static int Line(int[] xy, int step) {
     Mouse(xy[0], xy[1], 0); Thread.Sleep(${p.down}); Mouse(xy[0], xy[1], 0x0002); Thread.Sleep(${p.settle}); int n = 0;
     for (int k = 2; k + 1 < xy.Length; k += 2) {
       int ax = xy[k - 2], ay = xy[k - 1], bx = xy[k], by = xy[k + 1];
       int m = Math.Max(1, (int)Math.Ceiling(Math.Sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) / step));
-      for (int j = 1; j <= m; j++) { Mouse(ax + (bx - ax) * j / m, ay + (by - ay) * j / m, 0); Thread.Sleep(4); }
+      for (int j = 1; j <= m && !Stopped(); j++) { Mouse(ax + (bx - ax) * j / m, ay + (by - ay) * j / m, 0); Thread.Sleep(4); }
+      if (Stopped()) { Release(); return n; }
       n++;
     }
     Mouse(xy[xy.Length - 2], xy[xy.Length - 1], 0x0004); Thread.Sleep(${p.up}); return n;
@@ -90,11 +97,14 @@ ${cs(pauses)}
 [void][OsdPen]::SetProcessDpiAwarenessContext([IntPtr](-4)); [void][OsdPen]::timeBeginPeriod(1)
 $job = Get-Content -Raw -Encoding UTF8 $args[0] | ConvertFrom-Json
 $h = [IntPtr][long]$job.hwnd
+if ($job.mode -eq 'release') { [OsdPen]::Release(); @{ released = $true } | ConvertTo-Json -Compress; return }
+[OsdPen]::StopFile = $job.stop
 if ($job.mode -eq 'raise') { @{ raised = [OsdPen]::Raise($h) } | ConvertTo-Json -Compress; return }
 $was = [OsdPen]::GetForegroundWindow(); $c = New-Object OsdPen+P; [void][OsdPen]::GetCursorPos([ref]$c)
 $done = 0; $total = 0; foreach ($l in $job.lines) { $total += $l.Count - 1 }
 function Emit($o) { $o.segments = $done; $o.total = $total; $o | ConvertTo-Json -Compress -Depth 4 }
 try {
+  if ([OsdPen]::Stopped()) { Emit @{ error = 'interrupted' }; return }
   if (-not [OsdPen]::Raise($h)) { Emit @{ error = 'the window did not come to the front' }; return }
   Start-Sleep -Milliseconds 250
   $f = [OsdPen]::Frame($h); $w = $f.Rt - $f.L; $ht = $f.B - $f.T
@@ -105,6 +115,7 @@ try {
   foreach ($xy in $scr) { foreach ($k in 0, ([int]($xy.Length / 4) * 2), ($xy.Length - 2)) {
     if ([OsdPen]::Root($xy[$k], $xy[$k + 1]) -ne $h) { Emit @{ error = "nothing drawn: point $($xy[$k]),$($xy[$k + 1]) is not on the app's window ($where)"; where = $where }; return } } }
   for ($i = 0; $i -lt $scr.Count; $i++) {
+    if ([OsdPen]::Stopped()) { Emit @{ error = 'interrupted'; where = $where }; return }
     if ($i % ${CHUNK} -eq 0 -and [OsdPen]::GetForegroundWindow() -ne $h) { Emit @{ error = "the window lost the front; stopped after drawing $done of $total segment(s)"; where = $where }; return }
     $done += [OsdPen]::Line($scr[$i], ${STEP_PX})
   }
@@ -114,35 +125,44 @@ try {
   if ($was -ne [IntPtr]::Zero -and $was -ne $h) { [void][OsdPen]::Raise($was) }
 }`;
 
-// One run of the PowerShell script on a job; resolves its last JSON line. `signal` kills it.
-function runJob(job, { run = execFile, signal } = {}) {
+// One run of the PowerShell script on a job; resolves its last JSON line. `signal` asks it to stop
+// (the stop file); a run that was killed or left no result has its mouse button released.
+function runJob(job, { run = execFile, signal, graceMs = STOP_GRACE_MS } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "osd-pen-"));
   const file = join(dir, "job.json");
   const script = join(dir, "pen.ps1");
+  const stopFile = join(dir, "stop");
   writeFileSync(script, `\ufeff${penScript()}`); // a BOM: Windows PowerShell reads a file without one as ANSI
-  writeFileSync(file, JSON.stringify(job));
+  writeFileSync(file, JSON.stringify({ ...job, stop: stopFile }));
   return new Promise((ok, fail) => {
+    let timer;
     const child = run("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, file],
-      { timeout: 300000, windowsHide: true, maxBuffer: 1 << 20 }, (e, out, err) => {
+      { timeout: 300000, windowsHide: true, maxBuffer: 1 << 20 }, async (e, out, err) => {
+        clearTimeout(timer);
         signal?.removeEventListener("abort", stop);
         rmSync(dir, { recursive: true, force: true });
-        if (signal?.aborted) return fail(signal.reason instanceof Error ? signal.reason : new Error("interrupted while drawing"));
         let r = null;
         try { r = JSON.parse(String(out).trim().split(/\r?\n/).filter(Boolean).at(-1)); } catch { /* no result line */ }
+        if (!r && !job.mode) await runJob({ mode: "release" }, { run }).catch(() => {});
+        if (signal?.aborted) return fail(signal.reason instanceof Error ? signal.reason : new Error("interrupted while drawing"));
         if (!r) return fail(new Error(`pen: ${(String(err).trim() || e?.message || "no result").slice(0, 400)}`));
         ok(r);
       });
-    const stop = () => child.kill();
-    signal?.addEventListener("abort", stop, { once: true });
+    const stop = () => {
+      writeFileSync(stopFile, "");
+      timer = setTimeout(() => child.kill(), graceMs);
+    };
+    if (signal?.aborted) stop();
+    else signal?.addEventListener("abort", stop, { once: true });
   });
 }
 
 // Draw `lines` (frame pixels of `size`, measured on the frame of `window`) in that window. Resolves
 // {segments, where}; rejects with the reason when nothing or only part was drawn. `signal` stops
-// the drawing process (the cursor and the front window then stay where the drawing left them).
-export async function drawFrontWin(app, lines, { size, window, signal, run } = {}) {
+// the drawing: the button comes up and the cursor and the front window come back.
+export async function drawFrontWin(app, lines, { size, window, signal, run, graceMs } = {}) {
   if (!window?.id) throw new Error(`no window of ${app} to draw in: take a screenshot of it first`);
-  const r = await runJob({ hwnd: window.id, size, lines: lines.map((l) => l.map((p) => [Math.round(p[0]), Math.round(p[1])])) }, { run, signal });
+  const r = await runJob({ hwnd: window.id, size, lines: lines.map((l) => l.map((p) => [Math.round(p[0]), Math.round(p[1])])) }, { run, signal, graceMs });
   if (r.error) throw new Error(`${r.error}${r.segments ? ` (${r.segments} of ${r.total} segment(s) drawn)` : ""}`);
   return { segments: r.segments, where: r.where };
 }
