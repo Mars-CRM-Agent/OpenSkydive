@@ -24,7 +24,7 @@ test("a verdict sees every window the run changed, the ones behind read by title
   assert.deepEqual(asked, [["TextEdit", "steer-sb.txt"]]);
   const now = states.get("textedit").now.state;
   assert.match(now, /苹果/);
-  assert.match(now, /Another window of TextEdit that this run changed, "steer-sb\.txt" \(text only, no screenshot\):\nWindow: "steer-sb\.txt"[\s\S]*橙子/);
+  assert.match(now, /Another window of TextEdit that this run changed, "steer-sb\.txt" \(text only, no screenshot; ¶ marks a paragraph break\):\nWindow: "steer-sb\.txt"[\s\S]*橙子/);
   await w.fill(states, look); // read once per state
   assert.equal(asked.length, 1);
 });

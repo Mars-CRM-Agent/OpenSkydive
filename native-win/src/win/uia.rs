@@ -125,6 +125,7 @@ struct Walk {
     elements: Vec<IUIAutomationElement>,
     cut: usize,
     bodies: bool, // a look: empty text areas are read through their TextPattern (body)
+    last_body: Option<String>, // Word nests the same text three deep (document, page, body): shown once
 }
 
 impl Walk {
@@ -137,7 +138,8 @@ impl Walk {
         if shown {
             let mut node = node_of(el);
             if self.bodies && node.value.as_deref().is_none_or(str::is_empty) {
-                if let Some(b) = body(el) {
+                if let Some(b) = body(el).filter(|b| self.last_body.as_ref() != Some(b)) {
+                    self.last_body = Some(b.clone());
                     node.value = Some(b);
                 }
             }
@@ -192,7 +194,7 @@ impl Uia {
 
     fn walk(&self, hwnd: windows::Win32::Foundation::HWND, image: &str, bodies: bool) -> Result<(String, Vec<IUIAutomationElement>), OpError> {
         let root = unsafe { self.auto.ElementFromHandle(hwnd)?.BuildUpdatedCache(&self.cache) }?;
-        let mut w = Walk { lines: vec![axfmt::header(&geom::title(hwnd), image)], elements: Vec::new(), cut: 0, bodies };
+        let mut w = Walk { lines: vec![axfmt::header(&geom::title(hwnd), image)], elements: Vec::new(), cut: 0, bodies, last_body: None };
         w.visit(&root, 0);
         if w.cut > 0 {
             w.lines.push(axfmt::cut_note(w.cut));
