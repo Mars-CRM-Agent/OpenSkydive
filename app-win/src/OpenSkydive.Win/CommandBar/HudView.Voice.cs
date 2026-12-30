@@ -16,6 +16,7 @@ public sealed partial class HudView
 {
     VoiceMenuCard voiceMenuCard = null!;
     readonly DropdownMorph voiceMorph;
+    internal bool MenuMoving => agentMorph.Moving || voiceMorph.Moving;
     Button? voicePill;
     bool voiceMenuOpen;
     DateTime lastListAsk;

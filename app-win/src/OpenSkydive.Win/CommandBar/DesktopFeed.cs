@@ -21,9 +21,9 @@ static class DesktopFeed
         public readonly nint Hwnd = hwnd;
         public readonly CompositionDrawingSurface Surface = surface;
         /// <summary>Frames drawn since the window was last shown; 0 means the surface holds nothing current yet.</summary>
-        public int Frames;
+        public volatile int Frames;
         /// <summary>Paused while the window is being dragged on the blur backdrop: Reconcile must not restart capture.</summary>
-        public bool Paused;
+        public volatile bool Paused;
         public MagnifierSource? Source;
         /// <summary>Raised on the window's dispatcher when the first frame of a show is on the surface.</summary>
         public Action? FirstFrame;
@@ -32,7 +32,7 @@ static class DesktopFeed
     }
 
     static readonly object gate = new();
-    static readonly List<Target> targets = [];
+    static Target[] targets = [];
     static CanvasDevice? device;
     static DispatcherQueue? reconcileQueue;
     static DispatcherQueueTimer? timer;
@@ -48,13 +48,12 @@ static class DesktopFeed
             Microsoft.Graphics.DirectX.DirectXPixelFormat.B8G8R8A8UIntNormalized, Microsoft.Graphics.DirectX.DirectXAlphaMode.Premultiplied);
         var target = new Target(hwnd, surface);
         target.Source = MagnifierSource.Create(target, device, queue, reason => LiquidGlass.Disable(reason));
-        lock (gate) targets.Add(target);
+        lock (gate) targets = [.. targets, target];
         if (timer is null)
         {
             timer = queue.CreateTimer();
             timer.Interval = TimeSpan.FromMilliseconds(250);
             timer.Tick += (_, _) => { using (PressTiming.Span("ui: feed reconcile")) Reconcile(); };
-            timer.Start();
         }
         RequestReconcile();
         return target;
@@ -64,10 +63,10 @@ static class DesktopFeed
     {
         lock (gate)
         {
-            targets.Remove(target);
+            targets = targets.Where(t => t != target).ToArray();
             target.Source?.Dispose();
             target.Source = null;
-            if (targets.Count == 0)
+            if (targets.Length == 0)
             {
                 timer?.Stop();
                 timer = null;
@@ -104,10 +103,16 @@ static class DesktopFeed
     public static void Reconcile()
     {
         Target[] snapshot;
-        lock (gate) snapshot = [.. targets];
+        lock (gate) snapshot = targets;
+        var watching = false;
         foreach (var t in snapshot)
         {
-            try { t.Source?.SetActive(!t.Paused && IsWindowVisible(t.Hwnd)); }
+            try
+            {
+                var capture = !t.Paused && IsWindowVisible(t.Hwnd);
+                t.Source?.SetActive(capture);
+                watching |= capture;
+            }
             catch (Exception e)
             {
                 t.Source?.Dispose();
@@ -115,5 +120,8 @@ static class DesktopFeed
                 LiquidGlass.Disable($"backdrop capture refused: {e.Message}");
             }
         }
+        // Show and drag/flight completion post an explicit wake. No polling in the tray.
+        if (!watching) timer?.Stop();
+        else if (timer is { IsRunning: false }) timer.Start();
     }
 }

@@ -14,9 +14,9 @@ namespace OpenSkydive.CommandBar;
 /// copy, masked to the glass shapes, so a drag (<see cref="GlassDrag"/>) only has to hide the copy to show live glass.
 /// After a drag the copy comes back once a fresh frame from the new place has arrived.
 /// </summary>
-sealed class LiquidLayer
+sealed partial class LiquidLayer
 {
-    /// <summary>How far past each shape the window reaches (DIP): the bezel samples outside, the drop shadow shows, and gaps stay clickable.</summary>
+    /// <summary>Native window margin for shadows and clickable gaps. Never paint the desktop copy in this margin.</summary>
     const float Reach = 28;
 
     [DllImport("gdi32.dll")] static extern nint CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
@@ -36,6 +36,8 @@ sealed class LiquidLayer
     readonly Canvas host = new() { IsHitTestVisible = false };
     readonly GlassDrag drag;
     string regionKey = "";
+    public bool MenuMoving { get; set; }
+    bool menuRegion;
     IReadOnlyList<(Rect Rect, float Radius)> lastShapes = [];
     double lastScale = 1, feedScale = 1;
     bool dragging, resuming, reverted, stale;
@@ -45,7 +47,7 @@ sealed class LiquidLayer
     /// <summary>Called on each press, before the drag look is on screen: tints the live blur (<see cref="HudBackdrop"/>).</summary>
     public Action? DragLook;
     /// <summary>True from a drag's press until the glass is back on a fresh copy: shapes go to the blur mask then.</summary>
-    public bool UsingBlur => dragging || resuming;
+    public bool UsingBlur => dragging || resuming || flying;
 
     public LiquidLayer(Window window, nint hwnd)
     {
@@ -70,6 +72,9 @@ sealed class LiquidLayer
         feed.HorizontalAlignmentRatio = 0;
         feed.VerticalAlignmentRatio = 0;
         sprite = compositor.CreateSpriteVisual();
+        capsule = compositor.CreateRoundedRectangleGeometry();
+        group = compositor.CreatePathGeometry();
+        sprite.Clip = desktopClip = compositor.CreateGeometricClip(capsule);
         sprite.Brush = feed;
         sprite.RelativeSizeAdjustment = Vector2.One;
         ElementCompositionPreview.SetElementChildVisual(host, sprite);
@@ -155,7 +160,8 @@ sealed class LiquidLayer
 
     void OnFirstFrame()
     {
-        if (reverted || dragging) return;
+        if (reverted || dragging || flying || target.Paused || target.Frames == 0) return;
+        sprite.IsVisible = true;
         if (resuming)
         {
             stale = false;
@@ -168,17 +174,25 @@ sealed class LiquidLayer
     public void RememberShapes(IReadOnlyList<(Rect Rect, float Radius)> shapes, double rasterScale) { lastShapes = shapes; lastScale = rasterScale; }
     public void Follow(bool force = false) { if (!UsingBlur) DesktopFeed.Follow(target, force); }
 
-    /// <summary>Stops the desktop copy immediately when the window hides instead of waiting for the 250 ms poll.</summary>
+    public void OnShown()
+    {
+        if (reverted) return;
+        target.Source?.Shown();
+        target.Paused = flying || dragging;
+        DesktopFeed.RequestReconcile();
+    }
+
+    /// <summary>Keep suspended brushes asleep until the next show has a fresh desktop.</summary>
     public void OnHidden()
     {
         drag.Cancel();
         stale = false;
-        if (UsingBlur)
-        {
-            dragging = false;
-            target.Paused = false;
-            RestoreLook();
-        }
+        resuming = UsingBlur;
+        flying = dragging = false;
+        sprite.IsVisible = false;
+        target.Paused = true;
+        target.Source?.SetActive(false);
+        target.Source?.Hidden();
         DesktopFeed.RequestReconcile();
     }
 
@@ -226,9 +240,20 @@ sealed class LiquidLayer
         lastScale = rasterScale;
         var reach = (int)Math.Round(Reach * Math.Max(rasterScale, 0.5));
         var ready = target.Frames > 0;
-        var key = ready ? string.Join(";", shapes.Select(s => $"{s.Rect.X},{s.Rect.Y},{s.Rect.Width},{s.Rect.Height},{s.Radius}")) : "waiting";
+        var key = ready ? rasterScale + ":" + string.Join(";", shapes.Select(s => $"{s.Rect.X},{s.Rect.Y},{s.Rect.Width},{s.Rect.Height},{s.Radius}")) : "waiting";
+        // GDI applies a smaller window region before XAML presents the smaller card.
+        // Leave the desktop clipped to the live outline, but defer shrinking the HWND until rest.
+        if (menuRegion != MenuMoving) regionKey = "";
         if (key == regionKey) return;
         regionKey = key;
+        if (ready && shapes.Count > 0) ClipDesktop(shapes, rasterScale);
+        if (ready && MenuMoving)
+        {
+            if (!menuRegion) SetWindowRgn(hwnd, 0, false);
+            menuRegion = true;
+            return;
+        }
+        menuRegion = false;
         var region = CreateRectRgn(0, 0, 0, 0);
         foreach (var (r, radius) in ready ? shapes : [])
         {

@@ -40,6 +40,7 @@ sealed class HudBackdrop : SystemBackdrop
     IReadOnlyList<(Rect Rect, float Radius)> shapes = [];
     Vector2 size;
     LiquidLayer? liquid;
+    public bool MenuMoving { set { if (liquid is not null) liquid.MenuMoving = value; } }
 
     /// <summary>Raised when a liquid-glass drag that moved the window ends.</summary>
     public event Action? DragEnded;
@@ -149,8 +150,16 @@ sealed class HudBackdrop : SystemBackdrop
     /// <summary>In liquid mode, moves the desktop copy with the window now (call right after moving it).</summary>
     public void Follow(bool force = false) => liquid?.Follow(force);
 
-    /// <summary>In liquid mode, stops the desktop capture as soon as the window hides.</summary>
+    /// <summary>Wake capture explicitly after a show, even if layout did not change.</summary>
+    public void OnShown() => liquid?.OnShown();
     public void OnHidden() => liquid?.OnHidden();
+
+    public void SetFlight(bool flying, double opacity)
+    {
+        liquid?.SetFlight(flying);
+        if (maskFill is not null)
+            maskFill.Color = Windows.UI.Color.FromArgb((byte)Math.Round(255 * opacity), 255, 255, 255);
+    }
 
     /// <summary>
     /// Starts a liquid-glass drag (<see cref="GlassDrag"/>), which moves the window itself from the press and reports its
@@ -179,18 +188,23 @@ sealed class HudBackdrop : SystemBackdrop
     internal void Rebuild()
     {
         if (compositor is null || maskShapes is null || maskSurface is null || maskFill is null) return;
-        maskShapes.Shapes.Clear();
+        var visuals = maskShapes.Shapes;
+        while (visuals.Count > shapes.Count) visuals.RemoveAt(visuals.Count - 1);
         maskShapes.Size = size;
         maskSurface.SourceSize = size;
-        foreach (var (rect, radius) in shapes)
+        for (var i = 0; i < shapes.Count; i++)
         {
-            var geometry = compositor.CreateRoundedRectangleGeometry();
+            var (rect, radius) = shapes[i];
+            if (i == visuals.Count)
+            {
+                var next = compositor.CreateSpriteShape(compositor.CreateRoundedRectangleGeometry());
+                next.FillBrush = maskFill;
+                visuals.Add(next);
+            }
+            var geometry = (WinComp.CompositionRoundedRectangleGeometry)((WinComp.CompositionSpriteShape)visuals[i]).Geometry;
             geometry.Offset = new Vector2((float)rect.X, (float)rect.Y);
             geometry.Size = new Vector2((float)rect.Width, (float)rect.Height);
             geometry.CornerRadius = new Vector2(radius);
-            var shape = compositor.CreateSpriteShape(geometry);
-            shape.FillBrush = maskFill;
-            maskShapes.Shapes.Add(shape);
         }
     }
 }
