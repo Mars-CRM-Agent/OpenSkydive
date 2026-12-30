@@ -269,7 +269,8 @@ export class NativeExecutor {
     if (hit && Date.now() - hit.at < PID_TTL_MS) return hit.key;
     let key = name.toLowerCase();
     try {
-      const { pid } = await this.client.call("pid", { app: await this.names.resolve(name) }, { timeoutMs: 3000 });
+      // The Start menu's name for it (startMenu): asked as "Word", every Windows call's lookup failed and cost ~2 s.
+      const { pid } = await this.client.call("pid", { app: this.found.get(name) ?? (await this.names.resolve(name)) }, { timeoutMs: 3000 });
       if (pid > 0) {
         key = `pid:${pid}`;
         this.pids.set(name, { key, at: Date.now() });

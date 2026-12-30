@@ -258,6 +258,21 @@ test("laneKey: the app's process when running (cached), its name otherwise; rese
   }
 });
 
+test("laneKey: a name the Start menu resolved is asked by that name, so its pid is found and cached", async () => {
+  const path = socketPath();
+  const h = await fakeHelper(path, { pid: (req) => ({ pid: req.app === "WINWORD.EXE" ? 77 : 0 }) });
+  const x = make(path, {}, { concurrent: true });
+  try {
+    x.found.set("Word", "WINWORD.EXE");
+    assert.equal(await x.laneKey("Word"), "pid:77");
+    assert.equal(await x.laneKey("Word"), "pid:77");
+    assert.deepEqual(h.seen.filter((o) => o.op === "pid").map((o) => o.app), ["WINWORD.EXE"]);
+  } finally {
+    await x.close();
+    await h.close();
+  }
+});
+
 test("laneKey: a helper without the pid op keys on the name", async () => {
   const path = socketPath();
   const h = await fakeHelper(path, { pid: () => { throw new Error("unknown op: pid"); } });

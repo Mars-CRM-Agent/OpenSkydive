@@ -9,10 +9,12 @@
 // drawing on the screen and its clearing) come as code reads them from the results (ledger.js, rules 8-10): never
 // the planner's words, and never a click or typed text, which stay judged from the states. Line breaks, which the
 // accessibility text shows as spaces, are judged from the screenshot (rule 11);
-// work in another document than the one named is not done (rule 12).
+// work in another document than the one named is not done (rule 12). Earlier lines a changed text no longer holds as
+// lines of their own come stated by code (line-hints.js, rule 13).
 import { compactState } from "./compact-state.js";
 import { imageSize } from "../vision/grounding.js";
 import { fieldHints } from "./judge-hints.js";
+import { lineHints } from "./line-hints.js";
 
 const STATE_CHARS = 12000; // per state; a long document tree is cut, its head is what the window shows
 
@@ -86,7 +88,7 @@ export function judgeMessages(said, apps, ledger = null) {
     }
   }
   for (const line of ledger?.lines() ?? []) parts.push({ type: "text", text: line });
-  const hints = fieldHints(said, apps);
+  const hints = [...fieldHints(said, apps), ...lineHints(apps)];
   if (hints.length) parts.push({ type: "text", text: `Checked by code:\n${hints.join("\n")}` });
   parts.push({ type: "text", text: "List each part of the request on its own line (each name, each date, each time, each value), with where the NOW state shows it, then the last line: DONE or NOT DONE: <what, in the language of the request>." });
   return [{ role: "system", content: JUDGE_SYSTEM }, { role: "user", content: parts }];
