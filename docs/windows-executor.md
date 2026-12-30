@@ -94,12 +94,12 @@ answers `not-found`); an AppUserModelID (contains `!`, such as
 resolves it to the process's top-level visible window that is not a tool window; for an app that is not running it
 launches it without activating it where Windows allows (`SW_SHOWNOACTIVATE`, `ShellExecuteEx` / app activation
 manager for AUMIDs). If a launch takes the foreground anyway, the helper restores the previous foreground window and
-replies `focusTaken: true`. A minimized window is restored without activation before `frame`, with one exception
-(decided 2026-12-16): Windows 11 Notepad paints its document only after a real restore and takes the foreground on
-any restore, so the helper restores it with `SC_RESTORE`, gives the previous foreground window and focused control
-back, and replies `focusTaken: true`. A previous foreground at higher integrity (an elevated app) cannot be given
-back from medium integrity (`SetForegroundWindow` and `SwitchToThisWindow` measured as no-ops); Notepad then keeps
-the foreground and the reply still says `focusTaken: true`. The approvals list
+replies `focusTaken: true`. Before capturing a minimized window the helper requests a restore without
+activation (`SW_SHOWNOACTIVATE`). For Notepad it also requests a repaint of the editor and places the window
+directly behind the foreground window if the foreground is unchanged and both windows have the same
+always-on-top setting. The foreground window can still cover part or all of the document. If Notepad
+takes focus, the helper attempts to give it back and reports `focusTaken: true`. It leaves a switch to a
+third window alone. The approvals list
 (`openskydive trust`) keys Windows apps by lower-case image name (`calculatorapp.exe`) or AUMID.
 
 When several processes of one app have windows (File Explorer folder windows in separate `explorer.exe`
@@ -127,6 +127,14 @@ task starts unbound and two runs never clear each other's bindings. One left unu
 `open_app` with a file, or brought to the front (`Start-Process`, which gives multi-window apps a new window), drops the
 run's binding for that app; without either it does nothing on Windows (`src/platform/win32.js`), so the binding stays.
 A quit drops it too. Helpers without binding (macOS, older Windows helpers) send no `bound`, and nothing changes for them.
+
+The service lists those windows after the AX text as rows a click on which binds that window
+(`src/executor/native/winrows.js`). For a document editor (Word, Excel, PowerPoint, Notepad, WordPad) with two or more
+windows open, the window input goes to now gets a row too, and typing or a key press is refused until the run has chosen
+a window on its rows: `nothing was typed: Word has 2 windows open and this task has not chosen one, so input would go
+into "steer-sb - Word". Click the row of the window this task works in (…)`. An unaddressed read binds the window in
+front, which may be another task's document; typed at once, a task's words went into it (scheduling bench, Windows).
+A read by title binds nothing, so it chooses nothing. A browser's or File Explorer's windows are not guarded.
 
 Some apps keep every document in a top-level window of one GUI thread (Word), and posted input follows the document
 the thread works in, whatever window it is sent to. Input bound to another of those documents first makes it the
@@ -170,8 +178,8 @@ only include legacy fields (`covered`, `focusTaken`, `verified`) are normalized 
 
 Every op leaves the foreground window, the keyboard focus and the cursor position exactly as they were. Never
 `SetForegroundWindow`, `SetCursorPos`, `SendInput` or UIA `SetFocus` on another app's window: anything that needs them
-fails with `needs-focus: <why>` instead. The only exceptions are a launch that takes the foreground anyway, the
-Notepad restore (both above, both given back and reported as `focusTaken`), brief focus for non-high-risk Electron /
+fails with `needs-focus: <why>` instead. The only exceptions are a launch or restore that takes the foreground anyway
+(the helper attempts to give it back and reports `focusTaken`), brief focus for non-high-risk Electron /
 Chromium apps without a loopback CDP port (restores cursor and previous foreground/focus, replies `focusTaken: true`,
 `focusMs`, and `focusRestored` — `false` when the previous foreground is elevated and cannot be given back from medium
 integrity; target under 1 s), and `draw` / `open_app` with `front: true` in the service (below). High-risk apps

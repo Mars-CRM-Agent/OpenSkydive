@@ -177,9 +177,9 @@ export class NativeExecutor {
     return this.canvasClick ? this.canvasClick(this, app, target, opts, send) : send();
   }
 
-  async type(app, text) { if (await this.viaCdp("type", { app, text })) return "ok"; await this.op("type", { app, text }, Math.max(this.timeoutMs, 50 * text.length)); return "ok"; }
+  async type(app, text) { this.winRows?.guard(this.bindings, app, "typed"); if (await this.viaCdp("type", { app, text })) return "ok"; await this.op("type", { app, text }, Math.max(this.timeoutMs, 50 * text.length)); return "ok"; }
   async typeTarget(app) { return this.op("typetarget", { app }, 5000); } // where text would go, read without typing (src/chatguard.js)
-  async key(app, key, repeat) { if (await this.viaCdp("key", { app, key })) return "ok"; const r = await this.op("key", { app, key, ...(repeat > 1 && { repeat }) }); return repeat > 1 ? (r?.pressed ?? 1) : (this.canvasClick && (await keyAfterFrontClick(this, app, key, r))) || "ok"; }
+  async key(app, key, repeat) { this.winRows?.guard(this.bindings, app, "pressed"); if (await this.viaCdp("key", { app, key })) return "ok"; const r = await this.op("key", { app, key, ...(repeat > 1 && { repeat }) }); return repeat > 1 ? (r?.pressed ?? 1) : (this.canvasClick && (await keyAfterFrontClick(this, app, key, r))) || "ok"; }
   async drag(app, from, to, { modifiers } = {}) { if (await this.viaCdp("drag", { app, from, to, modifiers })) return "ok"; await this.op("drag", { app, from, to, ...(modifiers && { modifiers }), ...this.measured(app, from) }); return "ok"; }
 
   // Polylines: each segment is one background drag. Returns the number of segments drawn.
@@ -269,7 +269,8 @@ export class NativeExecutor {
     if (hit && Date.now() - hit.at < PID_TTL_MS) return hit.key;
     let key = name.toLowerCase();
     try {
-      const { pid } = await this.client.call("pid", { app: await this.names.resolve(name) }, { timeoutMs: 3000 });
+      // The Start menu's name for it (startMenu): asked as "Word", every Windows call's lookup failed and cost ~2 s.
+      const { pid } = await this.client.call("pid", { app: this.found.get(name) ?? (await this.names.resolve(name)) }, { timeoutMs: 3000 });
       if (pid > 0) {
         key = `pid:${pid}`;
         this.pids.set(name, { key, at: Date.now() });

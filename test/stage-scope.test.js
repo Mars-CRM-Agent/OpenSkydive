@@ -12,7 +12,7 @@ function runtime() {
   bindScope.run("agent:r1", () => {
     x.winRows.add("WINWORD.EXE", { text: "Window: \"steer-sb - Word\", App: winword.exe.\n0 standard window steer-sb - Word", bound: { window: 11, pid: 7 },
       windows: [{ window: 11, pid: 7, title: "steer-sb - Word" }, { window: 22, pid: 7, title: "steer-sa - Word" }] });
-    x.winRows.pick(x.bindings, "WINWORD.EXE", 1);
+    x.winRows.pick(x.bindings, "WINWORD.EXE", 2); // row 1 is steer-sb, the window input goes to now
   });
   return { rt, x };
 }

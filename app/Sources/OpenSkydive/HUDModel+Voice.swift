@@ -40,6 +40,12 @@ final class VoiceSession {
     var checking = 0
     /// Installed local model id used as a session fallback when Apple speech hears audio but produces no text (issue #136).
     var fallbackLocal: String?
+    /// The next voice mode was started by the app itself (VoiceOnLaunch): realtime audio then opens Gemini Live only
+    /// on speech. Read and cleared when voice mode starts, so a later voice-key take does not wait.
+    var startsUnasked = false
+    /// This voice mode was started by the app itself; it stops after a quiet spell (HUDModel+IdleStop).
+    var waitsForSpeech = false
+    var idleWatch: Task<Void, Never>?
 }
 
 extension HUDModel {
@@ -61,6 +67,9 @@ extension HUDModel {
         SpeechOutput.shared.stop()
         voice.continuous = continuous
         voice.checksIntent = continuous
+        voice.waitsForSpeech = voice.startsUnasked && continuous
+        voice.startsUnasked = false
+        if voice.waitsForSpeech { watchUnaskedVoice() }
         voice.quickEmptyTakes = 0
         voice.fallbackLocal = nil
         offersVoiceSettings = false
@@ -105,7 +114,7 @@ extension HUDModel {
     private var engine: SpeechEngine {
         if let id = voice.fallbackLocal { return .local(model: id, port: settings.servicePort) }
         if settings.speechEngine == LiveAudio.engine {
-            return .live(port: settings.servicePort, pushToTalk: !voice.continuous, context: pointer?.json) { [weak self] in self?.liveEvent($0) }
+            return .live(port: settings.servicePort, pushToTalk: !voice.continuous, waitsForSpeech: voice.waitsForSpeech, context: pointer?.json) { [weak self] in self?.liveEvent($0) }
         }
         return .preferred(settings)
     }

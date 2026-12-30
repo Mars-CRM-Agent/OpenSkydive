@@ -53,18 +53,18 @@ test("Windows: the other windows of the app's kind are rows; a click binds that 
     windows: [{ window: 11, pid: 5, title: "steer-sa.docx - Word" }, { window: 22, pid: 5, title: "steer-sb.docx - Word" }] };
   const rows = new WindowRows();
   const text = rows.add("Word", reply);
-  assert.match(text, /\n8 standard window steer-sb\.docx - Word, Help: another window of Word, behind the one above; a click makes it the window reads and input go to/);
-  assert.doesNotMatch(text, /standard window steer-sa/);
+  assert.match(text, /\n8 standard window steer-sa\.docx - Word, Help: the window of Word shown above, where reads and input go now; a click chooses it for typing and keys/);
+  assert.match(text, /\n9 standard window steer-sb\.docx - Word, Help: another window of Word, behind the one above; a click makes it the window reads and input go to/);
   const learned = [];
   const bindings = { learn: (app, r) => learned.push([app, r.bound]) };
   assert.equal(rows.pick(bindings, "Word", 7), null); // an element of the document, not a row
-  assert.equal(rows.pick(bindings, "Word", 8), 'ok: reads and input now go to the window "steer-sb.docx - Word"');
+  assert.equal(rows.pick(bindings, "Word", 9), 'ok: reads and input now go to the window "steer-sb.docx - Word"');
   assert.deepEqual(learned, [["Word", { window: 22, pid: 5, title: "steer-sb.docx - Word" }]]);
   // A read by title keeps the last dump and its rows.
   const ops = [];
   const x = { winRows: rows, dumps: new Map(), captureIds: new Map(), op: async (op, a) => { ops.push(a); return a.window ? { text: "other" } : reply; } };
   assert.equal(await axRead(x, "Word", true, "steer-sb.docx - Word"), "other");
   assert.equal(x.dumps.size, 0);
-  assert.match(await axRead(x, "Word", true), /8 standard window steer-sb/);
+  assert.match(await axRead(x, "Word", true), /9 standard window steer-sb/);
   assert.deepEqual(ops.map((a) => a.window ?? null), ["steer-sb.docx - Word", null]);
 });

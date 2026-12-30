@@ -40,6 +40,7 @@ struct PermissionsPage: View {
                         PermissionRow(permission: p, granted: status.granted[p] == true)
                     }
                 }
+                .clipShape(RoundedRectangle(cornerRadius: 18)) // a highlighted first or last row follows the card's corners
                 .background(RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(0.07)))
                 .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.1)))
                 .offset(y: cardDrop)
@@ -99,7 +100,7 @@ struct PermissionRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(permission.title).font(.system(size: 15, weight: .semibold))
                 Text(permission.detail).font(.system(size: 11)).foregroundStyle(Onb.secondary)
-                    .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(5).fixedSize(horizontal: false, vertical: true)
                 if stressed {
                     Text("Most often missed: once it is open, if OpenSkydive is not in the list, drag the tile below into it.")
                         .font(.system(size: 11, weight: .semibold)).foregroundStyle(Onb.accent)
@@ -130,8 +131,8 @@ struct PermissionRow: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .background(RoundedRectangle(cornerRadius: 14).fill(stressed ? Onb.accent.opacity(0.12) : .clear))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(stressed ? Onb.accent.opacity(0.6) : .clear))
+        .background(Rectangle().fill(stressed ? Onb.accent.opacity(0.12) : .clear))
+        .overlay(Rectangle().strokeBorder(stressed ? Onb.accent.opacity(0.6) : .clear))
     }
 }
 

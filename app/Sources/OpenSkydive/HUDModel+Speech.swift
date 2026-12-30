@@ -10,10 +10,15 @@ extension HUDModel {
     func voiceEvent(_ chunk: VoiceChunk) {
         if let flush = chunk.flush { SpeechOutput.shared.flush(chunk.key, reason: flush); return }
         guard settings.speakReplies, consent == nil, ownsVoice(chunk.runID) else { return } // a payment question is not talked over
-        if let error = chunk.error { // silent, never a system voice: the bar says why
+        if let error = chunk.error { // silent, never a system voice: the bar and the result card say why
             SpeechOutput.shared.note("voice unavailable \(error)")
-            listeningLanguage = ["signed_out", "unauthorized", "plan_required", "credits_exhausted"].contains(error)
+            let reason = ["signed_out", "unauthorized", "plan_required", "credits_exhausted"].contains(error)
                 ? String(ui: "Voice feedback needs a signed-in plan") : String(ui: "Voice feedback is unavailable right now")
+            listeningLanguage = reason
+            guard phase != .idle else { return } // no card on screen (closed, or never shown)
+            voiceNote = reason
+            note(reason)
+            if ["signed_out", "unauthorized"].contains(error) { offersSignIn = true } // the card's Sign in opens Settings > Account
             return
         }
         if let text = chunk.text { SpeechOutput.shared.words(text, key: chunk.key) }
@@ -42,6 +47,7 @@ extension HUDModel {
 
     func setVoiceFeedback(_ on: Bool) {
         settings.speakReplies = on // AppSettings stops any speech when it goes off
+        if !on { voiceNote = nil } // the reason is for voice feedback only
         listeningLanguage = on ? String(ui: "Voice feedback on") : String(ui: "Voice feedback off")
     }
 }

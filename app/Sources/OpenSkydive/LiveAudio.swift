@@ -44,15 +44,16 @@ final class LiveAudioInput: StreamingRecognizer, @unchecked Sendable {
     private var lastHeard = ""
 
     /// Callbacks arrive on a background queue. `pushToTalk`: everything said is meant for the agent.
+    /// `waitsForSpeech`: the service opens Gemini Live only once it hears speech (voice mode started at launch).
     /// `context`: what was under the pointer, as for a typed task.
-    init(port: Int, pushToTalk: Bool, context: [String: Any]?, onPartial: @escaping (String) -> Void,
+    init(port: Int, pushToTalk: Bool, waitsForSpeech: Bool = false, context: [String: Any]?, onPartial: @escaping (String) -> Void,
          onEvent: @escaping (LiveAudioEvent) -> Void, onFinished: @escaping () -> Void, onError: @escaping (String) -> Void) {
         self.onPartial = onPartial
         self.onEvent = onEvent
         self.onFinished = onFinished
         self.onError = onError
         var url = URLComponents(string: "ws://127.0.0.1:\(port)/agent/audio")!
-        if pushToTalk { url.queryItems = [URLQueryItem(name: "ptt", value: "1")] }
+        if pushToTalk { url.queryItems = [URLQueryItem(name: "ptt", value: "1")] } else if waitsForSpeech { url.queryItems = [URLQueryItem(name: "wait", value: "1")] }
         task = URLSession.shared.webSocketTask(with: url.url!)
         task.resume()
         if let context, let data = try? JSONSerialization.data(withJSONObject: ["type": "context", "context": context]),

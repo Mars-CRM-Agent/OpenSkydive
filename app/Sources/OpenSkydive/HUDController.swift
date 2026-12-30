@@ -58,8 +58,9 @@ final class HUDController {
         panel.hidesOnDeactivate = false
         panel.isMovableByWindowBackground = !settings.barLocked
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+        let tone = BackdropTone(watching: panel) // the task rows' ink over the desktop behind the bar
         let view = ScaledContent(scale: contentScale) {
-            HUDView(model: model, supervisor: supervisor, board: board, openSettings: { [weak self] in self?.onOpenSettings?() })
+            HUDView(model: model, supervisor: supervisor, board: board, openSettings: { [weak self] in self?.onOpenSettings?() }).environmentObject(tone)
         }
         .modifier(FlightEffect(state: flight.state))
         let host = NSHostingView(rootView: LocalizedRoot { view })
@@ -101,12 +102,13 @@ final class HUDController {
             Task { @MainActor in self?.resize(scale: s) }
         }
         watchPlace()
+        model.onSideEnded = { [weak self] id, ok, text in self?.board.end(id: id, ok: ok, line: text) }
         model.onStep = { [weak self] id, agent, point, label in
             guard let self else { return }
             self.companion.follow(id: id, agent: agent, point: point, label: label)
             // A direct MCP agent (`mcp:<client>`) is always its own task; any other step while the bar
             // runs is the bar's run (its planner or delegated agent), shown in the output card.
-            if self.model.phase == .running, !id.hasPrefix("mcp:") {
+            if self.model.phase == .running, !id.hasPrefix("mcp:"), !SideTasks.isSide(id) {
                 self.board.remove(id: id)
                 if let point { self.output.follow(point: point) }
             } else {

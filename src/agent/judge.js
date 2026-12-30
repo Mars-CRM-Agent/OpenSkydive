@@ -9,10 +9,12 @@
 // drawing on the screen and its clearing) come as code reads them from the results (ledger.js, rules 8-10): never
 // the planner's words, and never a click or typed text, which stay judged from the states. Line breaks, which the
 // accessibility text shows as spaces, are judged from the screenshot (rule 11);
-// work in another document than the one named is not done (rule 12).
+// work in another document than the one named is not done (rule 12). Earlier lines a changed text no longer holds as
+// lines of their own come stated by code (line-hints.js, rule 13).
 import { compactState } from "./compact-state.js";
 import { imageSize } from "../vision/grounding.js";
 import { fieldHints } from "./judge-hints.js";
+import { lineHints } from "./line-hints.js";
 
 const STATE_CHARS = 12000; // per state; a long document tree is cut, its head is what the window shows
 
@@ -58,6 +60,10 @@ export const JUDGE_SYSTEM = [
   "12. A request that names the document, file, note or chat to work in is done only in that one: the NOW state must show",
   "   it is the one changed (a window title, tab or selected list item that carries the name, or its own content). The same",
   "   content in a new, untitled or other one, with the named one shown elsewhere or nowhere, is wrong: say where it went.",
+  "13. Text added to a document goes only where the request puts it (at the end, on a new line, after a word). Every line the",
+  "   BEFORE state shows must read the same in NOW unless the request changes it: words joined to the start or end of an",
+  "   earlier line (BEFORE \"第一行\", NOW \"橙子第一行\"), an empty line above it, or words no instruction asked for mean the",
+  "   text went to the wrong place, even when the asked-for text is also there: NOT DONE, and say where it went.",
   "End with one last line, exactly: DONE if every part is shown, or NOT DONE: <the part that is missing or wrong, and what",
   "the state shows instead>. Keep the words DONE and NOT DONE in English, but write what follows NOT DONE: in the language",
   "of the user's request (a Chinese request gets a Chinese reason): the user reads it.",
@@ -82,7 +88,7 @@ export function judgeMessages(said, apps, ledger = null) {
     }
   }
   for (const line of ledger?.lines() ?? []) parts.push({ type: "text", text: line });
-  const hints = fieldHints(said, apps);
+  const hints = [...fieldHints(said, apps), ...lineHints(apps)];
   if (hints.length) parts.push({ type: "text", text: `Checked by code:\n${hints.join("\n")}` });
   parts.push({ type: "text", text: "List each part of the request on its own line (each name, each date, each time, each value), with where the NOW state shows it, then the last line: DONE or NOT DONE: <what, in the language of the request>." });
   return [{ role: "system", content: JUDGE_SYSTEM }, { role: "user", content: parts }];

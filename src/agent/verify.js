@@ -31,7 +31,8 @@ import { leadApp, beyondLead, matchesOpened } from "./early.js";
 import { Ledger } from "./ledger.js";
 import { onlyAsksScreen } from "../apps/words.js";
 import { MissingFiles, DONT_MAKE } from "./missing.js";
-import { ChangedWindows } from "./otherwins.js";
+import { ChangedWindows, windowOf, withBefore } from "./otherwins.js";
+import { appKey } from "./appkey.js";
 import { falseClaim, CLAIM_PUSH } from "./speechtext.js";
 
 const CHANGES = new Set(["click", "type_text", "press_key", "scroll", "draw"]);
@@ -180,7 +181,7 @@ export class Verifier {
     this.changed = false;
     // Every app the run read, the changed ones first: an unchanged one may be the source the request names.
     if (judge.look) await this.windows.fill(this.states, judge.look);
-    const apps = [...this.states.values()].filter((s) => s.now).sort((a, b) => b.changed - a.changed);
+    const apps = [...this.states.values()].filter((s) => s.now).sort((a, b) => b.changed - a.changed).map(withBefore);
     const r = await judge.brain.turn({ messages: judgeMessages(judge.said ?? [], apps, this.ledger), tools, toolChoice: "none", signal: judge.signal, onToolCall() {} })
       .catch((e) => { if (judge.signal?.aborted) throw e; judge.emit?.({ type: "verdict", error: e.message }); return null; });
     const v = r ? parseVerdict(r.text) : null;
@@ -208,15 +209,19 @@ export class Verifier {
       if (name === "mark_screen" && ok(r.text)) { this.looked = true; const a = argsOf(r.call); if (a?.look !== true || (Array.isArray(a?.items) && a.items.length)) this.acted = true; continue; }
       const app = r.app ?? appOf(r.call);
       if (!app) continue;
-      const key = app.toLowerCase();
-      if ((OPENS.has(name) || CHECKS.has(name)) && ok(r.text)) this.opened.set(key, app);
+      // One key per app, whatever name a call gives it ("Word", "winword.exe"; appkey.js); opened keeps the name as said.
+      const key = appKey(app) || app.toLowerCase(), low = app.toLowerCase();
+      if ((OPENS.has(name) || CHECKS.has(name)) && ok(r.text)) this.opened.set(low, app);
       if (CHANGES.has(name)) this.acted = true;
       if (name === "open_app" && ok(r.text)) this.launched = app;
       if (name === "open_app" && ok(r.text) && /"(url|search)"\s*:\s*"\S/.test(r.call.function.arguments ?? "")) { this.web.add(key); this.acted = true; }
       if (name === "type_text") { try { this.typed.set(key, [...(this.typed.get(key) ?? []), String(JSON.parse(r.call.function.arguments).text ?? "")]); } catch {} }
-      else if (this.launched?.toLowerCase() === key && (name === "activate_app" || name === "quit_app")) this.launched = null;
+      else if (this.launched?.toLowerCase() === low && (name === "activate_app" || name === "quit_app")) this.launched = null;
       // An action's result is the state after it, so the app counts as changed before that state is kept.
-      if (CHANGES.has(name) && r.state) this.windows.note(key, r.state);
+      // A click after which another window of the app shows chose that window (otherwins.js): it changed no content.
+      const was = windowOf(this.states.get(key)?.now?.state), shows = windowOf(r.state);
+      const switched = name === "click" && !!was && !!shows && was !== shows;
+      if (CHANGES.has(name) && r.state && !switched) this.windows.note(key, r.state);
       if (CHANGES.has(name)) { this.unchecked.set(key, app); this.changedAt.set(key, Date.now()); this.changed = true; this.mark(key, app); }
       if (r.state || r.image) this.see(key, app, { state: r.state, image: r.image, at: Date.now() });
       if (CHANGES.has(name)) continue;
@@ -226,8 +231,10 @@ export class Verifier {
 
   see(key, app, side) {
     const s = this.states.get(key) ?? { app, before: null, now: null, changed: false };
-    // The first state read before any change is "before".
+    // The first state read before any change is "before", and per window the first one before a change (withBefore).
     if (!s.before && !s.changed) s.before = side;
+    const w = windowOf(side.state);
+    if (w && !this.windows.has(key, w)) { s.firsts ??= new Map(); if (!s.firsts.has(w)) s.firsts.set(w, side); }
     s.now = side;
     this.states.set(key, s);
   }
@@ -243,8 +250,9 @@ export class Verifier {
   // this a Doubao run that read 5499 off the streamed Calculator was asked to observe, and its second answer
   // dropped the result (2026-12-20).
   sawLive(seenAt) {
+    const seen = new Map([...(seenAt ?? [])].map(([k, t]) => [appKey(k) || k, t]));
     for (const key of [...this.unchecked.keys()]) {
-      if ((seenAt?.get(key) ?? 0) > (this.changedAt.get(key) ?? Infinity)) { this.unchecked.delete(key); this.looked = true; }
+      if ((seen.get(key) ?? 0) > (this.changedAt.get(key) ?? Infinity)) { this.unchecked.delete(key); this.looked = true; }
     }
   }
 
@@ -255,7 +263,7 @@ export class Verifier {
   async verdictNow(judge, tools = []) {
     if (!this.enabled || !judge?.brain || !this.acted) return null;
     if (judge.look && this.unchecked.size) await this.lookNow(judge);
-    const apps = [...this.states.values()].filter((s) => s.now).sort((a, b) => b.changed - a.changed);
+    const apps = [...this.states.values()].filter((s) => s.now).sort((a, b) => b.changed - a.changed).map(withBefore);
     if (!apps.length) return null;
     const r = await judge.brain.turn({ messages: judgeMessages(judge.said ?? [], apps, this.ledger), tools, toolChoice: "none", signal: judge.signal, onToolCall() {} })
       .catch((e) => { if (judge.signal?.aborted) throw e; judge.emit?.({ type: "verdict", error: e.message }); return null; });

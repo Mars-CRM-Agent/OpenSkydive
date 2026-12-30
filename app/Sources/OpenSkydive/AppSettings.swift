@@ -22,6 +22,8 @@ final class AppSettings: ObservableObject {
     /// Displays of hotkeys that macOS refused to register (another app holds them). Not stored.
     @Published var unavailableHotkeys: Set<String> = []
     @Published var listenOnOpen: Bool { didSet { d.set(listenOnOpen, forKey: "listenOnOpen") } }
+    /// Voice mode starts when the app opens, as a voice-key tap starts it (VoiceOnLaunch). Off by default.
+    @Published var voiceOnLaunch: Bool { didSet { d.set(voiceOnLaunch, forKey: "voiceOnLaunch") } }
     /// The bar listens for the answer to a spoken payment question (ListenDefaults): on unless turned off before.
     let listenForAnswer: Bool
     /// What a click on our icon (the Dock tile, RunBadge's mark) opens, set by talking (change_settings icon_click);
@@ -92,6 +94,7 @@ final class AppSettings: ObservableObject {
         // The bar opens ready for typing and the voice key starts listening, unless the user turned listening on.
         ListenDefaults.migrate(d, domain: Bundle.main.bundleIdentifier)
         listenOnOpen = ListenDefaults.listenOnOpen(d)
+        voiceOnLaunch = d.object(forKey: "voiceOnLaunch") != nil && d.bool(forKey: "voiceOnLaunch")
         listenForAnswer = ListenDefaults.listenForAnswer(d)
         iconClick = IconClick(rawValue: d.string(forKey: "iconClick") ?? "")
         speechLanguage = d.string(forKey: "speechLanguage") ?? SpeechLanguage.automatic

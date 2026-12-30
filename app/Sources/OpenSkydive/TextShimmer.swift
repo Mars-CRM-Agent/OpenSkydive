@@ -6,19 +6,22 @@ struct TextShimmer: ViewModifier {
     var active: Bool
     /// Seconds for one pass, left edge to right edge.
     var period: Double = 1.8
+    /// The words' colour and how far they dim under the band: white on the dark glass; dark over a light desktop (BackdropTone).
+    var ink: Color = .white
+    var base: Double = 0.45
 
     func body(content: Content) -> some View {
         if active {
             // White text dimmed into the dark grey glass, and a white band over it: the bar's glass is dark
             // whatever the system appearance, so both colours are fixed rather than taken from the scheme.
             content
-                .foregroundStyle(Color.white.opacity(0.45))
+                .foregroundStyle(ink.opacity(base))
                 .overlay {
                     TimelineView(.animation) { ctx in
                         let p = ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
                         GeometryReader { geo in
                             let band = max(40, geo.size.width * 0.35)
-                            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .white, location: 0.5),
+                            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: ink, location: 0.5),
                                                    .init(color: .clear, location: 1)],
                                            startPoint: .leading, endPoint: .trailing)
                                 .frame(width: band, height: geo.size.height)
@@ -36,5 +39,5 @@ struct TextShimmer: ViewModifier {
 }
 
 extension View {
-    func shimmer(_ active: Bool) -> some View { modifier(TextShimmer(active: active)) }
+    func shimmer(_ active: Bool, ink: Color = .white, base: Double = 0.45) -> some View { modifier(TextShimmer(active: active, ink: ink, base: base)) }
 }

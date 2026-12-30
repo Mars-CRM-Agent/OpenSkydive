@@ -71,7 +71,7 @@
 "Microphone" = "麥克風";
 "Lets OpenSkydive look at the one window it is working in, even behind other windows." = "讓 OpenSkydive 查看它正在操作的那個視窗，即使視窗被其他視窗擋住。";
 "Lets it read buttons and fields and click or type in background apps without moving your pointer." = "讓它讀取按鈕和輸入欄位，並在背景 App 中按一下或輸入，不移動你的指標。";
-"Only while you speak a task. Speech is turned into text on this Mac when macOS supports it." = "只在你說出任務時使用。macOS 支援時，語音在這台 Mac 上轉成文字。";
+"Only while it listens: in voice mode, or for your answer to a question it reads aloud. Depending on the voice model, speech becomes text on this Mac or in the cloud." = "只在聆聽時使用：語音模式中，或聽你回答它朗讀的問題。語音依所選語音模型，在這台 Mac 上或雲端轉成文字。";
 
 /* Settings: tabs and General */
 "General" = "一般";
@@ -123,6 +123,7 @@
 /* Settings: voice */
 "Voice" = "語音";
 "Start listening when the command bar opens" = "打開命令列時開始聆聽";
+"Start voice mode when OpenSkydive opens" = "啟動後自動進入語音模式";
 "Engine" = "引擎";
 "Apple (on this Mac, streaming)" = "Apple（在這台 Mac 上，串流）";
 "Doubao (Volcengine, cloud)" = "豆包（火山引擎，雲端）";
@@ -247,6 +248,7 @@
 /* Run activity */
 "Planning…" = "規劃中…";
 "Steering: %@" = "修正：%@";
+"New task: %@" = "新任務：%@";
 "Continuing: %@" = "繼續：%@";
 "Queued: %@ (%@)" = "已排入佇列：%1$@（%2$@）";
 "Stopped" = "已停止";
@@ -1117,3 +1119,5 @@
 "Say only the amount, or click Pay" = "請只說出金額，或點「付款」";
 "Click Pay to confirm this amount" = "請點「付款」確認這個金額";
 "Say the amount, or click Pay" = "說出金額，或點「付款」";
+"Could not find the file to save" = "找不到要儲存的檔案";
+"Milk, eggs, oats" = "牛奶、雞蛋、燕麥";

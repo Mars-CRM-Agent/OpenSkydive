@@ -28,6 +28,7 @@ public sealed partial class OutputCard : Grid
     readonly Grid cardHost;
     readonly Grid iconHost;
     readonly TextBlock headerText;
+    readonly TextBlock voiceNoteText; // why voice feedback stayed silent for this run (HudModel.VoiceNote)
     readonly FontIcon chevron;
     readonly ScrollViewer transcriptScroll;
     readonly StackPanel transcriptList;
@@ -74,6 +75,17 @@ public sealed partial class OutputCard : Grid
             Foreground = new SolidColorBrush(Colors.White),
             VerticalAlignment = VerticalAlignment.Top,
         };
+        voiceNoteText = new TextBlock
+        {
+            FontFamily = new FontFamily("Segoe UI Variable Text"),
+            FontSize = 13,
+            FontWeight = Microsoft.UI.Text.FontWeights.Medium,
+            Foreground = new SolidColorBrush(BarInk.Secondary),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 2, 0, 0),
+            Visibility = Visibility.Collapsed,
+        };
+        var headerTexts = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { headerText, voiceNoteText } };
         chevron = new FontIcon
         {
             Glyph = "\uE70D",
@@ -93,10 +105,10 @@ public sealed partial class OutputCard : Grid
         headerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         headerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetColumn(iconHost, 0);
-        Grid.SetColumn(headerText, 1);
+        Grid.SetColumn(headerTexts, 1);
         Grid.SetColumn(chevron, 2);
         headerRow.Children.Add(iconHost);
-        headerRow.Children.Add(headerText);
+        headerRow.Children.Add(headerTexts);
         headerRow.Children.Add(chevron);
 
         var headerBtn = ControlPalette.CreateBareButton();
@@ -176,6 +188,8 @@ public sealed partial class OutputCard : Grid
         headerText.TextWrapping = open || small ? TextWrapping.NoWrap : TextWrapping.Wrap;
         headerText.TextTrimming = open || small ? TextTrimming.CharacterEllipsis : TextTrimming.None;
         headerText.MaxLines = open || small ? 1 : 0;
+        voiceNoteText.Text = model.VoiceNote ?? "";
+        voiceNoteText.Visibility = model.VoiceNote is not null && !open && !small ? Visibility.Visible : Visibility.Collapsed;
         chevron.Glyph = open ? "\uE70E" : "\uE70D";
         chevron.Visibility = model.Phase == HudPhase.Running ? Visibility.Visible : Visibility.Collapsed;
 

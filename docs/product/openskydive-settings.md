@@ -13,7 +13,7 @@ Three macOS permissions are requested during onboarding:
    background apps without moving your pointer.
 2. **Screen Recording (屏幕录制 / 螢幕錄製):** lets OpenSkydive capture the target app's window
    (even behind other windows) via ScreenCaptureKit.
-3. **Microphone (麦克风 / 麥克風):** used only while you speak a command in the command bar.
+3. **Microphone (麦克风 / 麥克風):** used only while OpenSkydive listens: voice mode you start (tap the voice key, hold it to talk, or click the waveform button); voice mode that starts by itself when you turn it on in Settings > Voice ("Start listening when the command bar opens", also for a Dock icon click, and "Start voice mode when OpenSkydive opens", which stops after 5 minutes without an accepted command); and, with voice feedback on, a short listen for your answer after OpenSkydive reads a payment question aloud.
 
 **Important after granting permissions:**
 - If OpenSkydive does not appear in a System Settings privacy list, drag the OpenSkydive app tile

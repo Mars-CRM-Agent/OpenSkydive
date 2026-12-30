@@ -91,6 +91,15 @@ internal sealed partial class VoicePane
 
     static Traits TraitsOf(LocalVoiceModel m) => new(false, false, m.Accuracy, m.Speed, m.Punctuation);
     static readonly Traits WindowsTraits = new(false, false, 4, 5, true);
+    /// <summary>Windows dictation runs on Windows online speech recognition (WindowsSpeechAsr; only its SAPI fallback is
+    /// on the PC), so its card is listed under Online, not Local. The other filters keep judging it by
+    /// <see cref="WindowsTraits"/>, as before.</summary>
+    static bool ShowsWindows(Filter f) => f switch
+    {
+        Filter.Local => false,
+        Filter.Online => true,
+        _ => Shows(f, WindowsTraits),
+    };
     static readonly Traits DoubaoTraits = new(true, true, 5, 4, true);
 
     void Render()
@@ -106,7 +115,7 @@ internal sealed partial class VoicePane
         cardsHost.Children.Clear();
         localCards.Clear();
         foreach (var m in models.Where(m => m.Recommended && Shows(filter, TraitsOf(m)))) cardsHost.Children.Add(LocalCard(m));
-        if (Shows(filter, WindowsTraits)) cardsHost.Children.Add(windowsCard.Element);
+        if (ShowsWindows(filter)) cardsHost.Children.Add(windowsCard.Element);
         if (Shows(filter, MarsTraits)) cardsHost.Children.Add(marsCard.Element);
         if (Shows(filter, DoubaoTraits)) cardsHost.Children.Add(doubaoCard.Element);
         foreach (var m in models.Where(m => !m.Recommended && Shows(filter, TraitsOf(m)))) cardsHost.Children.Add(LocalCard(m));
@@ -154,6 +163,7 @@ internal sealed partial class VoicePane
         var section = new StackPanel { Spacing = 4 };
         section.Children.Add(WindowChrome.MakeSectionLabel(Loc.T("Voice_SectionVoice")));
         var listen = WindowChrome.MakeMacSwitch(prefs.ListenOnOpen, on => { prefs.ListenOnOpen = on; prefs.Save(); });
+        var onLaunch = WindowChrome.MakeMacSwitch(prefs.VoiceOnLaunch, on => { prefs.VoiceOnLaunch = on; prefs.Save(); });
         var speak = WindowChrome.MakeMacSwitch(prefs.SpeakReplies, on => { prefs.SpeakReplies = on; if (!on) OpenSkydive.CommandBar.SpeechOutput.Shared.Stop(); prefs.Save(); });
         var rewrite = WindowChrome.MakeMacSwitch(prefs.VoiceRewrite, on => { prefs.VoiceRewrite = on; prefs.Save(); });
         var vocab = new StackPanel { Spacing = 6 };
@@ -178,6 +188,7 @@ internal sealed partial class VoicePane
         pauseRow.Children.Add(pauseText);
         section.Children.Add(WindowChrome.MakeGroupedCard([
             WindowChrome.MakeLabeledRow(Loc.T("Voice_ListenOnOpen"), listen),
+            WindowChrome.MakeLabeledRow(Loc.T("Voice_OnLaunch"), onLaunch),
             WindowChrome.MakeLabeledRow(Loc.T("Voice_SpeakReplies"), speak),
             vocab,
             WindowChrome.MakeLabeledRow(Loc.T("Voice_Rewrite"), rewrite),

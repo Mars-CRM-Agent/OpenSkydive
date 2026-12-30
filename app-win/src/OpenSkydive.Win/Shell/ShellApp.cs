@@ -170,9 +170,13 @@ public sealed partial class ShellApp : IDisposable
         }
 
         if (!AppPrefs.Shared.OnboardingDone)
+        {
             ShowOnboarding(page: 0);
-        else if (_whatsNew?.HasUnseen == true)
+            return;
+        }
+        if (_whatsNew?.HasUnseen == true)
             ShowWhatsNew();
+        if (AppPrefs.Shared.VoiceOnLaunch) StartVoiceOnLaunch(); // Settings > Voice (ShellApp.Voice.cs)
     }
 
     public void HandleProtocol(Uri uri)

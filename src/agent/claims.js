@@ -7,7 +7,11 @@
 import { laneOf } from "../tools.js";
 
 export const DESKTOP = "*desktop*";
-const key = (app) => String(app ?? "").trim().toLowerCase().split("/").filter(Boolean).pop()?.replace(/\.app$/, "") ?? "";
+const PID = /^pid:\d+$/;
+
+export { appKey } from "./appkey.js";
+import { appKey } from "./appkey.js";
+
 const live = (r) => r && !r.result && !r.stopped;
 
 export class AppClaims {
@@ -16,10 +20,10 @@ export class AppClaims {
     this.waits = new Map(); // run id -> key it waits for
   }
 
-  // Waits until `run` may use `app`, then holds it for the rest of the run. Throws when waiting would deadlock (the
-  // owner waits for an app this run holds) or when `signal` aborts.
+  // Waits until `run` may use `app` (a name, DESKTOP or "pid:<n>"), then holds it for the rest of the run. Throws when
+  // waiting would deadlock (the owner waits for an app this run holds) or when `signal` aborts.
   async hold(app, run, signal) {
-    const k = app === DESKTOP ? DESKTOP : key(app);
+    const k = app === DESKTOP || PID.test(app) ? app : appKey(app);
     if (!k) return;
     for (;;) {
       const owner = this.held.get(k);
@@ -50,10 +54,20 @@ function untilEnd(run, signal) {
   });
 }
 
+// The process of a running app, asked of the executor (its own name matching: localized names, Start menu names),
+// or 0 when it is not running or the executor cannot tell. A name the alias list does not know ("文本编辑" on an
+// English system, "Word" against "WINWORD.EXE") still meets its other names here once the app runs.
+async function pidOf(rt, app) {
+  try { return Number((await rt?.executor?.op?.("pid", { app }, 1500))?.pid) || 0; } catch { return 0; }
+}
+
 // The claims an observe or act of a built-in run needs before it runs (loop.js); nothing when no scheduler is on.
 export async function holdFor(run, app, plan, signal) {
   const claims = run.rt?.claims;
   if (!claims || !app) return;
   if (plan && laneOf("act", plan).exclusive) await claims.hold(DESKTOP, run, signal);
   await claims.hold(app, run, signal);
+  if (app === DESKTOP) return;
+  const pid = await pidOf(run.rt, app);
+  if (pid) await claims.hold(`pid:${pid}`, run, signal);
 }

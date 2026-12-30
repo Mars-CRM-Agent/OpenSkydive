@@ -85,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // Once per release, after onboarding: what changed since the last one this user saw.
             showWhatsNew(activate: false)
         }
+        if !scripted { startVoiceOnLaunch() } // Settings > Voice (VoiceOnLaunch); starts once the service is up
         // Links that launched the app waited for the command bar (LinkInbox); they come last, in order.
         handleLinks(links.open())
     }
@@ -119,6 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "running": hud.show(takeKey: false); hud.model.previewRunning()
         case "failed": hud.show(takeKey: false); hud.model.previewFailed()
         case "tasks": hud.show(takeKey: false); hud.model.previewTasks()
+        case "side-tasks": hud.show(takeKey: false); hud.model.previewSideTasks()
         case "account": SettingsView.request(.account); showSettings(activate: false)
         case "shortcuts": SettingsView.request(.shortcuts); showSettings(activate: false)
         case "model": SettingsView.request(.model); showSettings(activate: false)

@@ -40,6 +40,9 @@ test("signed out, a refusal or a network failure stays silent and tells the apps
   await plan.lines.say("r1", "二");
   assert.equal(plan.calls.length, 1);
   assert.deepEqual(plan.cast, [{ type: "voice", run_id: "r1", error: "plan_required" }]);
+  await plan.lines.say("r2", "三"); // a later run during the pause is told the same reason, without a call
+  assert.equal(plan.calls.length, 1);
+  assert.deepEqual(plan.cast.at(-1), { type: "voice", run_id: "r2", error: "plan_required" });
   const net = harness({ reply: () => { throw new Error("offline"); } });
   await net.lines.say("r1", "x");
   assert.deepEqual(net.cast, [{ type: "voice", run_id: "r1", error: "network" }]);
@@ -105,6 +108,26 @@ test("a live run's words without audio are spoken without casting the words agai
   const quiet = harness({ live: true, speak: false, reply: () => ok([]) });
   await quiet.lines.unvoiced("r1", "不出声");
   assert.equal(quiet.calls.length, 0);
+});
+
+test("a screenshot-mode planner's key is tried as a Gemini key only when it is one: signed out, others are told signed_out", async () => {
+  const out = harness({ token: null, reply: () => ok([]) });
+  out.lines.runs.runs.get("r1").brain = { apiKey: "osa_install", hosted: false, baseUrl: "https://mars.example/api/openskydive/v1/gateway" }; // free credits
+  await out.lines.say("r1", "x");
+  assert.equal(out.calls.length, 0);
+  assert.deepEqual(out.cast, [{ type: "voice", run_id: "r1", error: "signed_out" }]);
+  const plan = harness({ reply: () => ({ ok: false, status: 402, json: async () => ({ error: "credits_exhausted" }) }) });
+  plan.lines.runs.runs.get("r1").brain = { apiKey: "osd_device", hosted: false, baseUrl: "https://mars.example/api/openskydive/v1/gateway" }; // hosted gateway
+  await plan.lines.say("r1", "x");
+  assert.equal(plan.calls.length, 1);
+  assert.deepEqual(plan.cast, [{ type: "voice", run_id: "r1", error: "credits_exhausted" }]);
+  const own = harness({ token: null, reply: () => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/L16;codec=pcm;rate=24000", data: "QUFB" } }] } }] }) }) });
+  own.lines.runs.runs.get("r1").brain = { apiKey: "gk_own", hosted: false, baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai" }; // the user's own Gemini key
+  await own.lines.say("r1", "x");
+  assert.equal(own.calls.length, 1);
+  assert.match(own.calls[0].url, /generativelanguage\.googleapis\.com/);
+  assert.equal(own.calls[0].init.headers["x-goog-api-key"], "gk_own");
+  assert.ok(own.cast.some((e) => e.audio === "QUFB") && !own.cast.some((e) => e.error));
 });
 
 test("a BYOK Gemini Live run signed out of Mars falls back to direct Gemini TTS when Live returns text only", async () => {
