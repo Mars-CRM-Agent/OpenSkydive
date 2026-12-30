@@ -12,6 +12,28 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 - Signing in from the website no longer fails when you turn a VPN or proxy off (or on) after OpenSkydive started: the app now follows the change on its next try instead of reporting that it could not reach the server. (macOS and Windows)
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
 
+## [v0.1.72](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.72) - 2026-12-30
+
+### What's New
+
+- **Start voice mode on launch:** New option in Settings > Voice to enter voice mode automatically when OpenSkydive opens (off by default); automatically stops listening after 5 minutes without an accepted command. (macOS and Windows) (#404)
+- **Concurrent tasks on by default:** Independent tasks now run concurrently by default while tasks targeting the same app take turns automatically; any existing user setting is preserved.
+- **Task list & adaptive contrast:** The command bar's task list now shows other running tasks alongside its own, and task rows and the run capsule adapt text contrast to the desktop behind them. (macOS and Windows) (#418)
+
+### Fixed
+
+- **Voice feedback silence explained:** When voice feedback is on but a reply cannot be spoken (signed out, no plan, out of credits, offline, or synthesis error), the result card now explains why and offers a Sign in button when signed out. (macOS and Windows) (#413)
+- **Minimized Notepad on Windows:** Restoring a minimized Notepad window for a background task now happens behind your active window instead of stealing focus. (#390)
+- **More accurate completion & target checks:** Fixed false "done" results when creating a missing file or reading an empty Word document, and kept typing and keystrokes inside the app and document named in your instruction.
+- **Spoken command handling:** Preserved the real refusal reason when a spoken reply cannot play (#416), and kept ask-first voice runs from running tools before asking you.
+
+### Improvements
+
+- **Clearer microphone & onboarding descriptions:** Updated the macOS microphone permission prompt and onboarding microphone row to clearly state when OpenSkydive listens and where speech is processed, with a square highlight on the stressed onboarding permission row.
+- **Windows Settings > Voice filters:** Removed the "Local" chip from the Windows speech card and listed it under the "Online" filter instead of "Local".
+- **Mars Voice recognition:** Reads both recognition passes of a Mars Voice take for better accuracy.
+- **Diagnostics:** Usage logs now record a specific error code when a run ends unfinished.
+
 ## [v0.1.71](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.71) - 2026-12-30
 
 ### Fixed
