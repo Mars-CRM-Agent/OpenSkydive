@@ -25,6 +25,9 @@ final class RunBadge {
     private let panel: BadgePanel
     private let barVisible: () -> Bool
     private var subs = Set<AnyCancellable>()
+    /// The capsule's words take dark ink over a light desktop and white over a dark one, as the task rows'; sampled
+    /// only while the badge shows.
+    private let tone: BackdropTone
     /// Mark and a two-line talk capsule, with a margin for the glass edge. Sized a little over
     /// Skydive's (founder 2026-12-17): its mark is about 47 pt and its status capsule about 26 pt tall.
     static let size = NSSize(width: 400, height: 160)
@@ -45,7 +48,9 @@ final class RunBadge {
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-        let view = ScaledContent(scale: contentScale) { RunBadgeView(model: model, openBar: openBar) }
+        let tone = BackdropTone(watching: panel)
+        self.tone = tone
+        let view = ScaledContent(scale: contentScale) { RunBadgeView(model: model, openBar: openBar).environmentObject(tone) }
         panel.contentView = BadgeHost(rootView: LocalizedRoot { view })
         // @Published sinks run before the property changes, so they pass the new value on.
         model.$phase.map { $0 == .running }.removeDuplicates().sink { [weak self] running in
@@ -60,9 +65,10 @@ final class RunBadge {
     /// the bar shows or hides.
     func sync(running: Bool? = nil, listening: Bool? = nil) {
         let up = (running ?? (model.phase == .running)) || (listening ?? model.isListening)
-        guard up, !barVisible() else { panel.orderOut(nil); return }
+        guard up, !barVisible() else { tone.run(false); panel.orderOut(nil); return }
         if !panel.isVisible { place() }
         panel.orderFrontRegardless()
+        tone.run(true)
     }
 
     /// The bar was given another place while it is away: the mark and its capsule go there.
@@ -80,6 +86,7 @@ final class RunBadge {
 
 private struct RunBadgeView: View {
     @ObservedObject var model: HUDModel
+    @EnvironmentObject private var tone: BackdropTone
     var openBar: () -> Void
 
     var body: some View {
@@ -105,9 +112,10 @@ private struct RunBadgeView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(line).font(.system(size: 14, weight: .semibold))
                     .lineLimit(heard == nil ? 2 : 1).truncationMode(.head)
-                    .shimmer(model.phase == .running)
+                    .foregroundStyle(tone.ink())
+                    .shimmer(model.phase == .running, ink: tone.ink(), base: 0.7)
                 if let heard {
-                    Text(heard).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                    Text(heard).font(.system(size: 12, weight: .medium)).foregroundStyle(tone.ink(TaskRow.dim))
                         .lineLimit(1).truncationMode(.head)
                 }
             }
