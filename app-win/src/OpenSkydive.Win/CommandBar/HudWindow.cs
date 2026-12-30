@@ -148,6 +148,7 @@ public sealed partial class HudWindow : IDisposable
         HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, 0, 0, 0, 0,
             HudWin32.SWP_NOMOVE | HudWin32.SWP_NOSIZE | HudWin32.SWP_NOACTIVATE | HudWin32.SWP_SHOWWINDOW);
         visible = true;
+        backdrop.OnShown();
         MarkShown();
         if (anchor is null) UpdateBackdropShapes();
         flight.Launch(placedX, placedY, flightW, flightH);
@@ -234,7 +235,8 @@ public sealed partial class HudWindow : IDisposable
     // The blurred desktop shows only inside the glass shapes.
     void UpdateBackdropShapes()
     {
-        if (!visible || scaleHost.XamlRoot is not { } root) return;
+        if ((!visible && !flight.IsLanding) || scaleHost.XamlRoot is not { } root) return;
+        backdrop.MenuMoving = view.MenuMoving;
         var (wPx, hPx) = TargetPixelSize();
         backdrop.SetShapes(HudGlass.Shapes(scaleHost, root.RasterizationScale), new System.Numerics.Vector2(wPx, hPx), root.RasterizationScale);
     }

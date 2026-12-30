@@ -64,7 +64,7 @@ test("LiquidLayer keeps the blur backdrop attached under the copy and only hides
   assert.match(exit, /resuming = true;[\s\S]*SetActive\(false\);\s*window\.DispatcherQueue\.TryEnqueue\([\s\S]*SetActive\(true, afterMove: true\)/,
     "the capture starts again on a later dispatcher turn, never in the call that stopped it");
   const first = between(src, "void OnFirstFrame()", "public void RememberShapes(");
-  assert.match(first, /if \(reverted \|\| dragging\) return;/);
+  assert.match(first, /if \(reverted \|\| dragging \|\| flying \|\| target\.Paused \|\| target\.Frames == 0\) return;/);
   assert.match(first, /stale = false;\s*RestoreLook\(\);/);
 });
 
@@ -94,7 +94,7 @@ test("HudBackdrop keeps the drag mask current at rest and routes drags", () => {
   assert.match(card, /following = onDragStarted\(pressInWindow\);/, "the output card's drag starts from its press, not from the 5 DIP threshold");
 
   const feed = win("CommandBar/DesktopFeed.cs");
-  assert.match(feed, /SetActive\(!t\.Paused && IsWindowVisible\(t\.Hwnd\), park: !t\.Paused\)/);
+  assert.match(feed, /var capture = !t\.Paused && IsWindowVisible\(t\.Hwnd\);\s+t\.Source\?\.SetActive\(capture, park: !t\.Paused\)/);
   const glass = win("CommandBar/HudGlass.cs");
   assert.match(glass, /static Brush DragFill\(\) => new SolidColorBrush\(Color\.FromArgb\(0,/, "the XAML fill only clears the refraction");
   assert.match(backdrop, /CreateEffectFactory\(tinted, \["tint\.Color"\]\)/, "the live blur carries an animatable tint");

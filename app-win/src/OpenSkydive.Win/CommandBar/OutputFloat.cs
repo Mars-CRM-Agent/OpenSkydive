@@ -175,6 +175,7 @@ internal sealed partial class OutputFloat : IDisposable
         visible = true;
         HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, x, y, wPx, hPx, HudWin32.SWP_NOACTIVATE);
         window.AppWindow.Show(activateWindow: false);
+        backdrop.OnShown();
         HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, x, y, wPx, hPx,
             HudWin32.SWP_NOACTIVATE | HudWin32.SWP_SHOWWINDOW);
         UpdateBackdropShapes();
