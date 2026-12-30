@@ -112,7 +112,7 @@ export class Aim {
   /** What the words ask of an app; a correction rules the last pick out and takes its window changes back. */
   async heed(text) {
     const r = appRequest(text), wrong = isCorrection(text), last = this.memory.lastPick;
-    Object.assign(this, { said: mend(text), notes: [], shown: null, missed: null, refused: new Set() });
+    Object.assign(this, { said: mend(text), notes: [], shown: null, missed: null, refused: new Set(), notFront: false });
     if (wrong && last && r?.name) rejectLast(this.memory, last, r.name, this.list, this.os);
     this.request = r?.name ? { ...r, ...(await this.find(r.name)) } : null;
     if (this.request?.none && !this.request.browser && r.only && !saysWeb(text)) Object.assign(this.request, await this.findNew(r.name));
@@ -241,7 +241,7 @@ export class Aim {
       await rt.run(() => this.open(r.app.id, { front: true }), { reset: false, exclusive: true, label: `OpenSkydive show ${r.app.name} (foreground)` }).catch(() => null);
     }
     this.memory.left(this.entry(this.front));
-    return this.shown ? null : notShown(r.app, zh);
+    return this.shown ? null : ((this.notFront = true), notShown(r.app, zh)); // notFront: usage-log code not_front (run-code.js)
   }
 }
 

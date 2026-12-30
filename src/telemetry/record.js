@@ -2,6 +2,7 @@
 // user typed or said, nothing read from the screen, no error text, path or file name is ever copied
 // into a record: errors become a code here, on the device, and the text is dropped.
 import { randomUUID } from "node:crypto";
+import { runEndCode } from "./run-code.js";
 
 const MAX_PRIMITIVES = 50;
 const MAX_APPS = 20;
@@ -91,7 +92,8 @@ const OUTCOMES = ["done", "error", "stopped", "paused"];
 
 // One built-in agent run: result is AgentRun.result ({ok, state, turns, tool_calls, ms}).
 // id: the run's own id (its local trace file); trace: raw trajectory entries, rebuilt here from allowed fields.
-export function runRecord({ result, message, apps = [], planner, at, id, trace }) {
+// flags: {notFront, localDown} (run-code.js runFlags): with the end message they pick a run end code.
+export function runRecord({ result, message, apps = [], planner, at, id, trace, flags = {} }) {
   const paused = /^paused/.test(message ?? "");
   const outcome = paused ? "paused" : OUTCOMES.includes(result.state) ? result.state : result.ok ? "done" : "error";
   const ok = outcome === "done";
@@ -103,6 +105,8 @@ export function runRecord({ result, message, apps = [], planner, at, id, trace }
     apps: [...new Set(apps.map(appId).filter(Boolean))].slice(0, MAX_APPS),
     planner: plannerOf(planner),
   };
+  const end = ok || outcome === "stopped" ? null : runEndCode({ message, text: result.text, ...flags });
+  if (end) r.error_code = end;
   if (UUID.test(id ?? "")) r.id = id;
   if (Array.isArray(trace)) r.trace = trajectory(trace);
   return r;
