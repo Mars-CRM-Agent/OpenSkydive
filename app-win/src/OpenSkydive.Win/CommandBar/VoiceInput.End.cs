@@ -16,8 +16,9 @@ public sealed partial class VoiceInput
     {
         silenceTimer = dispatcher.CreateTimer();
         silenceTimer.Interval = TimeSpan.FromMilliseconds(200);
-        silenceTimer.Tick += (_, _) =>
+        silenceTimer.Tick += (timer, _) =>
         {
+            if (timer != silenceTimer || finishing) return;
             var now = DateTime.UtcNow;
             var pcm = Interlocked.Read(ref lastPcm);
             if (pcm != 0 && (now - new DateTime(pcm, DateTimeKind.Utc)).TotalSeconds > 3)
@@ -48,7 +49,7 @@ public sealed partial class VoiceInput
         sapiAsr?.Finish();
         finalTimer = dispatcher.CreateTimer();
         finalTimer.Interval = TimeSpan.FromSeconds(4); finalTimer.IsRepeating = false;
-        finalTimer.Tick += (_, _) => End(null);
+        finalTimer.Tick += (timer, _) => { if (timer == finalTimer) End(null); };
         finalTimer.Start();
     }
 
@@ -59,6 +60,7 @@ public sealed partial class VoiceInput
 
     void End(string? error)
     {
+        Interlocked.Increment(ref generation); // Invalidate pending device opens and queued callbacks before cleanup.
         Interlocked.Exchange(ref lastPcm, 0);
         var wasFinishing = finishing;
         var wasCanceled = userCanceled;
@@ -69,8 +71,7 @@ public sealed partial class VoiceInput
         mic.Stop();
         doubaoAsr?.Dispose(); doubaoAsr = null;
         localAsr?.Dispose(); localAsr = null;
-        winAsr?.Dispose(); winAsr = null;
-        sapiAsr?.Dispose(); sapiAsr = null;
+        ReleaseRecognizers();
         // With the hint switched off (NoWordsHint), such a take ends as before issue #136.
         var hadSilentSpeech = NoWordsHint.On && error is null && !wasCanceled && wasFinishing && !streamingUtterances && silentWatch.HadSpeech(DateTime.UtcNow) && string.IsNullOrEmpty(latest);
         silentWatch.Reset(enabled: false);
