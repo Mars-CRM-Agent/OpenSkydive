@@ -58,3 +58,19 @@ test("a document the app shows from another folder is not a missing file", async
   m.note("open_app", "error: open TextEdit: /Users/x/Documents/QX9.txt does not exist yet. If an app was just saving it");
   assert.deepEqual(m.files, ["QX9.txt"]);
 });
+
+test("a run that typed the missing file's name goes back once whatever the verdict says, then ends not done", async () => {
+  const v = new Verifier({ said: () => said });
+  v.note([gone, { ...call("type_text", { app: "Excel", text: "香蕉" }), text: "ok: typed", app: "Excel", state: "A1 香蕉" },
+    { ...call("type_text", { app: "Excel", text: "sched-QX9.xlsx" }), text: "ok: typed", app: "Excel", state: "Save As" }]);
+  const first = await v.review(tools, judgeSays("- file: shown\nDONE"), "我新建了 sched-QX9.xlsx 并写上了香蕉");
+  assert.match(first.push, /does not exist, and this run then typed that name/);
+  assert.ok(first.push.includes(DONT_MAKE));
+  const second = await v.review(tools, judgeSays("DONE"), "已写好");
+  assert.equal(second.end, "未完成：找不到文件「sched-QX9.xlsx」。");
+  // Its own NOT DONE then stands (rule 1), and typing only the asked-for text is not making the file.
+  assert.equal(await v.review(tools, judgeSays("DONE"), "NOT DONE: 找不到文件"), null);
+  const typedText = new Verifier({ said: () => said });
+  typedText.note([gone, { ...call("type_text", { app: "Excel", text: "香蕉" }), text: "ok: typed", app: "Excel", state: "A1 香蕉" }]);
+  assert.equal(typedText.missing.made(said, typedText.typed), null);
+});

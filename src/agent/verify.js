@@ -142,7 +142,7 @@ export class Verifier {
   async review(tools, judge, answer = "", seenAt) {
     this.sawLive(seenAt); this.doneText = null; // the DONE verdict of this answer only (doubt.js)
     // The planner's own NOT DONE over a named file the computer reported missing stands (missing.js): sent back, it made the file.
-    if (this.enabled && CLAIM.test(answer) && this.missing.active(judge?.said ?? this.said() ?? [])) return null;
+    if (this.enabled && CLAIM.test(answer) && this.missing.active(judge?.said ?? this.said() ?? [])) return null; const made = this.enabled && !CLAIM.test(answer) ? this.missing.made(judge?.said ?? this.said() ?? [], this.typed) : null; if (made) return made;
     // An answer that says a thing was done that no tool did ("已经重新标好了" after only an observe) goes back once.
     // A run that called no tool at all is early-check.js's (an app opened while the user spoke) or a state report.
     const claim = this.enabled && !this.claimAsked && this.calls > 0 ? falseClaim(answer, this.okNow()) : null;
