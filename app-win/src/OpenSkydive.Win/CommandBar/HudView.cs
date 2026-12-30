@@ -31,7 +31,6 @@ public sealed partial class HudView : Grid
     readonly Grid statusIdleRow;
     readonly Grid idleCapsules;
     readonly AgentMenuCard agentMenuCard;
-    readonly GlassBlob agentBlob = new(), voiceBlob = new();
     readonly DropdownMorph agentMorph;
     Button? agentPill;
     readonly StackPanel taskRows;
@@ -259,18 +258,15 @@ public sealed partial class HudView : Grid
         taskRows = new StackPanel { Spacing = 8, Width = 560 };
 
         rootStack.Children.Add(barHost);
-        // The status row and its two cards share one cell: a card grows out of its capsule (DropdownMorph), drawn
-        // over the row, with the merged glass (GlassBlob) under it so the capsule label stays on top.
+        // Keep the trigger row in place while either menu unfolds below it.
         var statusLayer = new Grid { Width = 560 };
         statusIdleRow.VerticalAlignment = VerticalAlignment.Top;
         var voiceCard = CreateVoiceMenu();
-        statusLayer.Children.Add(voiceBlob.Host);
-        statusLayer.Children.Add(agentBlob.Host);
         statusLayer.Children.Add(statusIdleRow);
         statusLayer.Children.Add(voiceCard);
         statusLayer.Children.Add(agentMenuCard);
-        agentMorph = new DropdownMorph(agentMenuCard, agentMenuCard.Rows, statusLayer, agentBlob, () => agentPill, room => Room("agent", room));
-        voiceMorph = new DropdownMorph(voiceCard, voiceCard.Rows, statusLayer, voiceBlob, () => voicePill, room => Room("voice", room));
+        agentMorph = new DropdownMorph(agentMenuCard, agentMenuCard.Rows, statusLayer, () => agentPill, room => Room("agent", room));
+        voiceMorph = new DropdownMorph(voiceCard, voiceCard.Rows, statusLayer, () => voicePill, room => Room("voice", room));
         rootStack.Children.Add(statusLayer);
         rootStack.Children.Add(creditsSlot);
         rootStack.Children.Add(taskRows);
