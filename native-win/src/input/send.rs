@@ -60,6 +60,14 @@ fn mouse_at(x: i32, y: i32, flags: MOUSE_EVENT_FLAGS, data: i32) -> INPUT {
     }
 }
 
+// A release must not move the cursor back if a person took over during the hold.
+fn button_only(flags: MOUSE_EVENT_FLAGS) -> INPUT {
+    INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flags, ..Default::default() } },
+    }
+}
+
 pub fn zero_move() {
     let i = INPUT {
         r#type: INPUT_MOUSE,
@@ -124,16 +132,17 @@ pub fn click(x: i32, y: i32, button: &str, count: u32, hold_ms: u32, mods: &[Mod
         "middle" => (MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP),
         b => return Err(format!("invalid-args: unknown button: {b}")),
     };
+    crate::cancel::check()?;
     with_mods(mods, || {
         emit(&[mouse_at(x, y, MOUSE_EVENT_FLAGS(0), 0)])?;
-        for i in 0..count.max(1) {
-            emit(&[mouse_at(x, y, down, 0)])?;
-            if hold_ms > 0 && i == 0 {
-                sleep(Duration::from_millis(hold_ms.min(500) as u64));
+        crate::cancel::clicks(count, hold_ms.min(500), |_, pressed| {
+            if !pressed { return emit(&[button_only(up)]); }
+            let (px, py) = crate::win::focus::snapshot().cursor;
+            if px.abs_diff(x) > 1 || py.abs_diff(y) > 1 {
+                return Err("needs-focus: pointer moved before press".into());
             }
-            emit(&[mouse_at(x, y, up, 0)])?;
-        }
-        Ok(())
+            emit(&[button_only(down)])
+        })
     })
 }
 

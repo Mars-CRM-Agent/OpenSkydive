@@ -1,12 +1,14 @@
 // OpenSkydive's native executor: talks to the macOS (native/) or Windows (native-win/) helper over
 // JSON lines (docs/native-executor.md, docs/windows-executor.md). Same methods as OpenSkydiveExecutor.
 // Both helpers serve overlapping requests per app (`concurrent`), keyed by process (`laneKey`).
+import { consentScope } from "../consent/gate.js";
 import { NativeClient, ConnectionLost } from "./native/client.js";
 import { DEFAULT_SOCKET, findHelper, helperCandidates, launchHelper } from "./native/helper.js";
 import { drawFront } from "./pen.js";
 import { canvasClick, clickNote, keyAfterFrontClick } from "./canvas-click.js";
 import { drawFrontWin, raiseWin } from "./pen-win.js";
 import { CdpBridge } from "./cdp.js";
+import { startMenu } from "./native/start-menu.js";
 import { AppNames } from "./native/apps.js";
 import { scaleDown, scaleBoxes } from "./native/scale.js";
 import { Quits } from "./native/quits.js";
@@ -27,6 +29,7 @@ export class NativeExecutor {
     this.log = log;
     this.timeoutMs = timeoutMs;
     const os = deps.platform ?? platform; // tests take the other system's path
+    this.windowsInput = os.name === "win32";
     this.canDraw = deps.draw ?? os.draw;
     this.pen = deps.pen ?? (os.name === "win32" ? drawFrontWin : drawFront);
     this.canvasClick = deps.canvasClick !== undefined ? deps.canvasClick : (os.name === "darwin" ? canvasClick : null); // canvas-click.js
@@ -66,18 +69,24 @@ export class NativeExecutor {
 
   // One op. Reads are retried once when the connection drops mid-call (the helper restarted);
   // actions are not, since the helper may already have performed them.
-  async op(op, args = {}, timeoutMs = this.timeoutMs) {
+  async op(op, args = {}, timeoutMs = this.timeoutMs, signal = consentScope().signal) {
+    if (!this.windowsInput || NO_LAUNCH.has(op)) signal = undefined;
+    signal?.throwIfAborted();
     if (args.app && !NO_LAUNCH.has(op)) await this.notQuit(args.app);
     const name = args.app;
     if (name) args = { ...args, app: this.found.get(name) ?? (await this.names.resolve(name)) };
-    const call = (a) => this.bindings.run(op, name, a, (b) => this.client.call(op, b, { timeoutMs }), READS.has(op));
+    const call = (a) => this.bindings.run(op, name, a, (b) => {
+      signal?.throwIfAborted();
+      return this.client.call(op, b, { timeoutMs, ...(signal && { signal }) });
+    }, READS.has(op));
     try {
       const r = await call(args);
       if (name && ACTIONS.has(op)) this.lastActions.set(name, fromHelperReply(op, r));
       return r;
     } catch (e) {
+      signal?.throwIfAborted();
       // Windows: an app named as people say it ("剪映") or a headless helper exe ("codex.exe" -> MSIX AUMID) is found in the Start menu, then asked again.
-      if (this.findApp && name && !NO_LAUNCH.has(op) && /no running app or program named|no window for/i.test(e.message)) return this.startMenu(op, args, name, timeoutMs, e);
+      if (this.findApp && name && !NO_LAUNCH.has(op) && /no running app or program named|no window for/i.test(e.message)) return startMenu(this, op, args, name, timeoutMs, e, signal);
       if (!(e instanceof ConnectionLost) || !READS.has(op)) throw e;
       this.log(`native: ${op} lost its connection; retrying once`);
       return call(args);
@@ -104,22 +113,6 @@ export class NativeExecutor {
     return { ...r, waited_ms: timeoutMs };
   }
 
-  // Start menu lookup for `name` (Windows); retries once if an elevated updater settles first.
-  async startMenu(op, args, name, timeoutMs, err) {
-    this.found.delete(name);
-    const id = await this.findApp(name);
-    if (!id) throw err;
-    const image = /\.exe$/i.test(id) ? id.split(/[\\/]/).pop() : id;
-    this.found.set(name, image);
-    this.log(`native: ${name} is ${id} (Start menu)`);
-    try {
-      return await this.client.call(op, { ...args, app: id }, { timeoutMs: Math.max(timeoutMs, 20000) });
-    } catch (e) {
-      if (image === id || !/permission: elevated|started but showed no window/.test(e.message)) throw e;
-      await new Promise((ok) => setTimeout(ok, this.settleMs ?? 3000));
-      return this.client.call(op, { ...args, app: image }, { timeoutMs });
-    }
-  }
 
   // The AX text of app; window: another window of it by title, for looking only (native/winrows.js).
   async ax(app, full = true, window = null) { return axRead(this, app, full, window); }
@@ -163,17 +156,18 @@ export class NativeExecutor {
   }
 
   takeLastAction(app) { const r = this.lastActions.get(app) ?? null; this.lastActions.delete(app); return r; }
-  async viaCdp(op, args) {
-    const ok = this.cdp ? await this.cdp.tryOp(op, args, { scale: this.scales.get(args.app) }) : null;
+  async viaCdp(op, args, signal) {
+    const ok = this.cdp ? await this.cdp.tryOp(op, args, { scale: this.scales.get(args.app), ...(signal && { signal }) }) : null;
     if (ok && args.app) this.lastActions.set(args.app, actionResult({ effect: "unverifiable", route: "cdp" }));
     return ok;
   }
 
   async click(app, target, opts = {}) {
-    const { button, count, holdMs, modifiers, captureId } = opts;
+    const { button, count, holdMs, modifiers, captureId, signal = consentScope().signal } = opts;
+    signal?.throwIfAborted();
     const row = this.winRows?.pick(this.bindings, app, target); if (row) return row; // another window (winrows.js)
-    if (await this.viaCdp("click", { app, target, button, count, modifiers })) return "ok";
-    const send = async () => { const r = await this.op("click", { app, target, ...(button && { button }), ...(count && { count }), ...(holdMs != null && { hold_ms: holdMs }), ...(modifiers && { modifiers }), ...(opts.option != null && { option: opts.option }), ...(captureId && { capture_id: captureId }), ...this.measured(app, target) }); return clickNote(r, target); };
+    if (await this.viaCdp("click", { app, target, button, count, modifiers }, signal)) return "ok";
+    const send = async () => { const r = await this.op("click", { app, target, ...(button && { button }), ...(count && { count }), ...(holdMs != null && { hold_ms: holdMs }), ...(modifiers && { modifiers }), ...(opts.option != null && { option: opts.option }), ...(captureId && { capture_id: captureId }), ...this.measured(app, target) }, this.timeoutMs, signal); return clickNote(r, target); };
     return this.canvasClick ? this.canvasClick(this, app, target, opts, send) : send();
   }
 

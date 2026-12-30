@@ -174,6 +174,7 @@ fn client(pipe: Pipe, worker: Worker) {
     let h = pipe.0;
     let writer = Arc::new(Writer { pipe, ev: Mutex::new(Event::new()) });
     let inflight = Arc::new(Inflight::default());
+    let mut requests = crate::cancel::Requests::default();
     if let Some(rev) = Event::new() {
         let mut lines = LineBuffer::default();
         let mut buf = vec![0u8; 64 * 1024];
@@ -187,9 +188,10 @@ fn client(pipe: Pipe, worker: Worker) {
             for line in lines.push(&buf[..n as usize]) {
                 match line {
                     Ok(l) => {
+                        let Some(flag) = requests.register(&l) else { continue };
                         inflight.enter();
                         let (w, f) = (writer.clone(), inflight.clone());
-                        let sent = worker.submit(&l, move |reply| {
+                        let sent = worker.submit_with(&l, flag, move |reply| {
                             w.write(reply.as_bytes());
                             f.leave();
                         });
@@ -209,6 +211,7 @@ fn client(pipe: Pipe, worker: Worker) {
     }
     // The client hung up or the read failed: replies still running finish (and fail to write)
     // before the handle goes.
+    requests.disconnect();
     inflight.wait_zero();
     unsafe {
         let _ = FlushFileBuffers(h);

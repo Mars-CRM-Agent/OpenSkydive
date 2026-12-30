@@ -2,11 +2,12 @@
 //! the background when it is not running (docs/windows-executor.md, "What `app` names").
 
 use super::shared::GATE;
-use super::{focus, geom, launch, session};
+use super::{focus, geom, session};
 use crate::appname::{self, AppQuery, ShellResolution, ShellWindows};
 use crate::binding;
 use crate::error::OpError;
-use std::time::{Duration, Instant};
+mod start;
+use start::launch_and_wait;
 use windows::core::PWSTR;
 use windows::Win32::Foundation::{CloseHandle, HWND};
 
@@ -26,8 +27,6 @@ pub struct ResolvedApp {
     /// The window the request named with `bind` (resolve_bound), which replies name again.
     pub bound: Option<HWND>,
 }
-
-const LAUNCH_WAIT: Duration = Duration::from_secs(12);
 
 pub fn processes() -> Vec<(u32, String)> {
     let mut out = Vec::new();
@@ -129,21 +128,6 @@ fn by_handler(scheme: &str) -> Option<ResolvedApp> {
     by_aumid(&super::protocol::handler_aumid(scheme)?).filter(|a| !crate::input::is_high_risk(&a.image))
 }
 
-fn wait_for(find: impl Fn() -> Option<ResolvedApp>) -> Option<ResolvedApp> {
-    let start = Instant::now();
-    let mut last = None;
-    while start.elapsed() < LAUNCH_WAIT {
-        if let Some(a) = find() {
-            if a.hwnd.is_some() {
-                return Some(a);
-            }
-            last = Some(a);
-        }
-        std::thread::sleep(Duration::from_millis(100));
-    }
-    last
-}
-
 fn shell_windows() -> ShellWindows {
     ShellWindows {
         desktop: geom::desktop().map(geom::hwnd_id),
@@ -239,6 +223,7 @@ pub fn resolve(raw: &str) -> Result<ResolvedApp, OpError> {
         Err(w) => w,
     };
     let before = focus::snapshot();
+    crate::cancel::check()?;
     let launched = launch_and_wait(&q);
     let mut app = match (launched, windowless) {
         (Ok(Some(a)), _) => a,
@@ -246,51 +231,14 @@ pub fn resolve(raw: &str) -> Result<ResolvedApp, OpError> {
         (Ok(None), None) => return Err(OpError::NotFound(format!("{raw} started but showed no window"))),
         (Err(e), None) => return Err(e),
     };
-    if focus::snapshot().foreground != before.foreground {
-        focus::restore(&before);
+    let front = focus::snapshot().foreground;
+    if front != before.foreground && app.hwnd.is_some_and(|h| h.0 as isize == front) {
+        focus::restore_from(&before, front);
         app.focus_taken = true;
     }
     Ok(app)
 }
 
-fn launch_and_wait(q: &AppQuery) -> Result<Option<ResolvedApp>, OpError> {
-    Ok(match q {
-        AppQuery::ExePath(p) => {
-            let pid = launch::shell_execute(p)?;
-            let image = appname::image_of_path(p);
-            // A launcher (剪映's Apps\\JianyingPro.exe) starts the real app from another folder and
-            // exits: a windowed process with the same image name is that app.
-            wait_for(|| {
-                pid.and_then(|pid| geom::main_window(pid).map(|_| make(pid, image.clone())))
-                    .or_else(|| by_path(p))
-                    .or_else(|| by_image(&image).filter(|a| a.hwnd.is_some()))
-            })
-        }
-        AppQuery::Aumid(a) => {
-            let pid = launch::activate_aumid(a)?;
-            wait_for(|| by_aumid(a).or_else(|| geom::main_window(pid).map(|_| make(pid, String::new()))))
-        }
-        // The shell opens the URI with its packaged app, whose window is then the one to find. A URI
-        // without one is not opened: the shell would ask which app to use, or start one we never find.
-        AppQuery::Uri { uri, scheme } => {
-            let missing = || OpError::NotFound(format!("no running app or program named {uri}"));
-            super::protocol::handler_aumid(scheme).ok_or_else(missing)?;
-            launch::shell_execute(uri).map_err(|_| missing())?;
-            wait_for(|| by_handler(scheme))
-        }
-        AppQuery::FileExplorer => {
-            launch::shell_execute("explorer.exe").map_err(|_| OpError::NotFound("failed to launch File Explorer".into()))?;
-            wait_for(|| geom::explorer_folder_window().map(app_from_hwnd))
-        }
-        AppQuery::Desktop | AppQuery::Taskbar => None,
-        AppQuery::Image { image, name } => {
-            launch::shell_execute(name).map_err(|_| OpError::NotFound(format!("no running app or program named {name}")))?;
-            wait_for(|| by_image(image).filter(|a| a.hwnd.is_some()).or_else(|| by_text(name)))
-        }
-    })
-}
-
-/// Top-level app windows of `bound`'s class in processes of `image`, front first (binding::same_kind).
 /// The window of the app's kind (same_kind_windows) titled `want`, or titled `want` and more after a space.
 pub fn titled_window(app: &ResolvedApp, want: &str) -> Result<HWND, OpError> {
     let base = app.bound.or_else(|| app.hwnd.and_then(geom::base_window)).ok_or_else(|| OpError::NotFound(format!("no window for {}", app.image)))?;

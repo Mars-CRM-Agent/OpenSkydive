@@ -36,6 +36,7 @@ impl Router {
     pub(super) fn input(&mut self, op: &str, app: &ResolvedApp, req: &Req) -> OpResult {
         shared().gestures.with(&app.pid, || {
             let _gate = GATE.shared();
+            crate::cancel::check()?;
             self.input_held(op, app, req)
         })
     }
@@ -52,8 +53,8 @@ impl Router {
             // app it changes no foreground at all (active_doc.rs). Should the front move anyway, it goes back at once.
             let in_front = geom::owner_pid(geom::hwnd_from(before.foreground as i64)) == app.pid;
             let ok = if in_front { super::active_doc::switch_to(h) } else { super::active_doc::switch_behind(h, active) };
-            if !in_front && focus::snapshot().foreground != before.foreground {
-                focus::restore(&before);
+            if !in_front && focus::snapshot().foreground == win.hwnd {
+                focus::restore_from(&before, win.hwnd);
                 took = true;
             }
             if !ok {
@@ -65,6 +66,7 @@ impl Router {
                 return Err(OpError::NeedsFocus(super::active_doc::refusal(h, active, &app.image)));
             }
         }
+        crate::cancel::check()?;
         let result = self.run_input(op, app, req, &win, size);
         let after = focus::snapshot();
         let mut out = result.map_err(OpError::from)?;
@@ -78,8 +80,8 @@ impl Router {
         if switched {
             out.insert("document".into(), Value::String(format!("made \"{}\" the window {} works in", geom::title(h), app.image)));
         }
-        if changed.contains(&"foreground") && !out.contains_key("focusTaken") && !kept {
-            focus::restore(&before);
+        if changed.contains(&"foreground") && after.foreground == win.hwnd && !out.contains_key("focusTaken") && !kept {
+            focus::restore_from(&before, win.hwnd);
             out.insert("focusTaken".into(), Value::Bool(true));
         }
         if !changed.is_empty() {
