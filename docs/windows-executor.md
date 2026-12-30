@@ -78,6 +78,13 @@ with `reset` of its app only. Inside the helper:
   sits inside the gate, so no op restores focus over another's legitimate focus take.
 - `draw` (Paint, real mouse with `SendInput`) stays in the service and runs alone: `laneOf` makes it exclusive and
   it holds the host-wide desk, as `open_app` with `front: true` does.
+- Stop (`native-win/src/cancel.rs`): a request sent with `"cancellable": true` can be stopped by
+  `{"op": "cancel", "cancel_id": n}` on the same connection. The reader thread handles it at once (it gets no reply)
+  and wakes the request even while every worker is busy; the original request still answers, with `stopped`, once
+  any pressed button is released. A dropped connection stops its own outstanding requests. Input already handed to
+  Windows cannot be withdrawn. Brief focus also yields to the user: it refuses (`needs-focus`) while a mouse button
+  is held or when the pointer or the foreground moved just before input, and gives the front back only when the
+  target's own app took it.
 
 `OPENSKYDIVE_NATIVE_TRACE=1` in the helper's environment logs each op's start and end with its worker thread to
 `native.log` (millisecond timestamps), which shows the overlap.

@@ -232,7 +232,9 @@ pub fn resolve(raw: &str) -> Result<ResolvedApp, OpError> {
         (Err(e), None) => return Err(e),
     };
     let front = focus::snapshot().foreground;
-    if front != before.foreground && app.hwnd.is_some_and(|h| h.0 as isize == front) {
+    // The launched app (its splash or main window) gives the front back; a window the user switched to stays.
+    let ours = geom::owner_pid(geom::hwnd_from(front as i64)) == app.pid || app.hwnd.is_some_and(|h| focus::same_owner(h.0 as isize, front));
+    if front != before.foreground && front != 0 && ours {
         focus::restore_from(&before, front);
         app.focus_taken = true;
     }

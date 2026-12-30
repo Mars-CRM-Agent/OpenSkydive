@@ -57,8 +57,9 @@ impl Restore {
     }
 
     pub(super) fn give_back(&self, previous: isize, current: isize, target: isize) -> bool {
-        // Do not undo a deliberate switch to a third window during layout.
-        previous != 0 && current != previous && current == target
+        // Do not undo a deliberate switch to another app during layout. Notepad may also switch
+        // between its own windows on purpose, so there only the restored window itself goes back.
+        previous != 0 && current != previous && (current == target || (!self.notepad && super::focus::same_owner(current, target)))
     }
 }
 

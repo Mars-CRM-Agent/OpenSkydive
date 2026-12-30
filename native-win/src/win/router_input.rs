@@ -53,7 +53,7 @@ impl Router {
             // app it changes no foreground at all (active_doc.rs). Should the front move anyway, it goes back at once.
             let in_front = geom::owner_pid(geom::hwnd_from(before.foreground as i64)) == app.pid;
             let ok = if in_front { super::active_doc::switch_to(h) } else { super::active_doc::switch_behind(h, active) };
-            if !in_front && focus::snapshot().foreground == win.hwnd {
+            if !in_front && focus::same_owner(focus::snapshot().foreground, win.hwnd) {
                 focus::restore_from(&before, win.hwnd);
                 took = true;
             }
@@ -80,7 +80,8 @@ impl Router {
         if switched {
             out.insert("document".into(), Value::String(format!("made \"{}\" the window {} works in", geom::title(h), app.image)));
         }
-        if changed.contains(&"foreground") && after.foreground == win.hwnd && !out.contains_key("focusTaken") && !kept {
+        // A dialog the input opened in the target app goes back too; another app the user switched to stays.
+        if changed.contains(&"foreground") && focus::same_owner(after.foreground, win.hwnd) && !out.contains_key("focusTaken") && !kept {
             focus::restore_from(&before, win.hwnd);
             out.insert("focusTaken".into(), Value::Bool(true));
         }

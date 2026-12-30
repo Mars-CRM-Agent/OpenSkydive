@@ -130,10 +130,10 @@ fn run_brief<F: FnOnce() -> Result<(), String>>(win: &Win, destination: Option<(
     // Keyboard input never owns the pointer. Never warp it back over a user's move.
     let after = focus::snapshot();
     if sent && destination.is_some_and(|p| same_point(after.cursor, p)) && !mouse_down()
-        && (after.foreground == win.hwnd || after.foreground == before.foreground) {
+        && (focus::same_owner(after.foreground, win.hwnd) || after.foreground == before.foreground) {
         let _ = unsafe { SetCursorPos(before.cursor.0, before.cursor.1) };
     }
-    if !already_front && after.foreground == win.hwnd {
+    if !already_front && focus::same_owner(after.foreground, win.hwnd) {
         focus::restore_from(&before, win.hwnd);
         sleep(Duration::from_millis(20));
     }
