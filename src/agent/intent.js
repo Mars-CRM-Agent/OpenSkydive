@@ -12,7 +12,7 @@
 // aloud and be left out. A left-out take is held for a moment (HeldTake) and shown with the next one
 // ("before"): when the model says the new take continues it ("joins"), the two are sent as one.
 
-import { noteAsk, swapAsk } from "./clarify.js";
+import { noteAsk, noteAlt, swapAsk } from "./clarify.js";
 import { localVerdict } from "./intent-local.js";
 
 export const INTENT_PROMPT = `You sit between an always-on microphone and an agent that operates the user's Mac.
@@ -65,6 +65,11 @@ never add details, answer the request or translate it. When nothing needs fixing
 Only when the utterance, as heard, could really mean two different things to act on (a heard word that may be an
 app or site name or a different, common word, e.g. "打开 term 后台": the Temu seller center or a terminal), add
 "ask": one short question in the user's language naming both meanings. Leave "ask" out whenever one meaning is clear.
+"Also heard", when given, is the recognizer's earlier pass over the same speech; the utterance is its final pass.
+They differ only where the recognizer was unsure, and neither is always right: the final pass is usually better at
+names, numbers and spelling, the earlier pass sometimes keeps a short word the final pass changed (a verb ending, an
+article, a split between two words). Judge each place they differ on its own: keep the reading under which the whole
+request reads most naturally as what the user wants done, and take nothing that neither pass heard.
 
 Answer with exactly one JSON object and nothing else, keys in this order:
 {"instruction": true or false, "reason": "<a few words>", "text": "<the rewritten utterance>", "ask"?: "<question>"}`;
@@ -141,6 +146,7 @@ export async function classifyIntent(brain, text, context = {}, options = {}) {
   const swap = options.rewrite && verdict.instruction !== false && !verdict.ask ? swapAsk(text, verdict.text, options.vocabulary) : null;
   if (swap) verdict.ask = swap;
   noteAsk(text, verdict); // clarify.js: the run of this take asks before it acts
+  if (options.rewrite && verdict.instruction !== false) noteAlt(acceptRewrite(text, verdict.text), options.alt); // the run hears of the other hearing
   const { text: rewritten, joins, ...rest } = verdict;
   if (joins && rest.instruction && context.before) {
     const whole = joinTakes(context.before, text);
@@ -168,6 +174,7 @@ async function classify(brain, text, context, options) {
   if (options.rewrite && vocabulary.length) lines.push(`The user's vocabulary: ${vocabulary.join(", ")}`);
   if (context.before) lines.push(`Said a moment before (left out on its own): ${String(context.before).slice(0, 300)}`);
   lines.push(`The user's latest utterance: ${text.trim().slice(0, 600)}`);
+  if (options.rewrite && typeof options.alt === "string" && options.alt.trim() && options.alt.trim() !== text.trim()) lines.push(`Also heard: ${options.alt.trim().slice(0, 600)}`);
   // A verdict-only answer opens with "instruction" (VERDICT_FORMAT): the stream is cut once it is read, so the
   // reason's tokens are not waited for. A rewrite or a join needs the rest of the answer.
   const enough = new AbortController(), quick = !options.rewrite && !context.before;

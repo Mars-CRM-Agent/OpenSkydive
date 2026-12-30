@@ -8,6 +8,7 @@
 // stops the open burst, or sends one for speech the gate was still judging, and the take ends (is_eof) once
 // every burst has settled; a take that heard nothing ends at once. A burst the server could not transcribe is
 // dropped without an error, since the gate may have opened it on noise.
+import { differs, firstPass } from "./alt-hearing.js";
 import { SpeechGate, level } from "./gate.js";
 import { SPEECH } from "./speech-log.js";
 
@@ -111,8 +112,12 @@ export class MarsRelay {
     const settled = b.settled ?? "";
     const final = String((m.type === "done" ? m.text : m.final) ?? "");
     b.settled = final;
-    b.unsent = (b.unsent ?? "") + (final.startsWith(settled) ? final.slice(settled.length) : "");
+    const added = final.startsWith(settled) ? final.slice(settled.length) : "";
+    b.unsent = (b.unsent ?? "") + added;
     const interim = m.type === "text" ? String(m.interim ?? "").trim() : "";
+    // The first-pass words of what just settled (alt-hearing.js); the settled words stand in when none came.
+    if (added.trim()) b.alt = `${b.alt ?? ""} ${firstPass(b.interim, interim) || added.trim()}`;
+    b.interim = interim;
     if (b.unsent.trim() || interim) b.heard = true;
     if (m.type === "done" || SENTENCE_END.test(b.unsent.trim())) this.flush(b);
     if (m.type === "text" && b === this.burst) this.result(`${b.unsent}${interim}`.trim(), false);
@@ -122,13 +127,13 @@ export class MarsRelay {
    *  (its burst was stopped) and no newer burst is open, so the speaker has finished: the apps send it without a
    *  pause of their own, which measures the room and can wait out a noisy one (SpeechInput+Pause.swift). */
   flush(b) {
-    const text = (b.unsent ?? "").trim();
-    b.unsent = "";
-    if (text) this.result(text, true, b !== this.burst && !this.burst && b.why === "trailing silence");
+    const text = (b.unsent ?? "").trim(), alt = (b.alt ?? "").trim();
+    b.unsent = ""; b.alt = "";
+    if (text) this.result(text, true, b !== this.burst && !this.burst && b.why === "trailing silence", differs(text, alt) ? alt : null);
   }
 
-  result(text, final, endpoint = false) {
-    this.onResult({ type: "result", text, segment: final ? this.segment++ : this.segment, is_final: final, is_eof: false, ...(endpoint && { endpoint: true }) });
+  result(text, final, endpoint = false, alt = null) {
+    this.onResult({ type: "result", text, segment: final ? this.segment++ : this.segment, is_final: final, is_eof: false, ...(endpoint && { endpoint: true }), ...(alt && { alt }) });
   }
 
   closed(b, { code, refused }) {
