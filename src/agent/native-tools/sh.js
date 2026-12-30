@@ -1,6 +1,6 @@
 // Shared shell, AppleScript, JXA and home-path safety helpers for native agent tools.
 import { execFile } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, normalize, relative, resolve } from "node:path";
 import { applescript, jxa as runJxa } from "../../osa/pool.js";
@@ -28,29 +28,36 @@ export const jxa = (script, timeout = 30000, run = exec) =>
 const BLOCKED_SEGMENTS = new Set([".ssh", ".gnupg", ".aws", ".kube", ".config", "Keychains"]);
 const normSeg = (s) => String(s ?? "").toLowerCase().replace(/[\s_-]+/g, "");
 
-// Walk path segments inside homeAbs: when a segment does not exist verbatim, resolve it to an
-// existing entry in the same directory if exactly one entry matches ignoring case, spaces,
-// hyphens and underscores (e.g. spoken "OSD compare" -> existing "osd-compare").
-function matchExistingSegments(homeAbs, target, exists) {
+// Walk intermediate directory segments inside homeAbs: when a directory segment does not exist
+// verbatim, resolve it to an existing directory in the same parent if exactly one directory
+// matches ignoring case, spaces, hyphens and underscores (e.g. spoken "OSD compare" -> existing
+// "osd-compare"). The final path segment is NEVER fuzzy-matched so write/delete/move targets
+// always keep their exact requested filename (e.g. writing my-page.html never overwrites mypage.html).
+function matchExistingParentDirs(homeAbs, target, exists) {
   if (exists(target)) return target;
   const rel = relative(homeAbs, normalize(target));
   if (!rel || rel.startsWith("..") || isAbsolute(rel)) return target;
   const parts = rel.split(/[\\/]+/).filter(Boolean);
+  if (parts.length < 2) return target;
   let cur = homeAbs;
-  for (const seg of parts) {
+  for (let i = 0; i < parts.length - 1; i++) {
+    const seg = parts[i];
     const exact = join(cur, seg);
     if (exists(exact)) { cur = exact; continue; }
     let matched = null;
     try {
       const want = normSeg(seg);
       if (want) {
-        const hits = readdirSync(cur).filter((e) => !e.startsWith(".") && normSeg(e) === want);
+        const hits = readdirSync(cur).filter((e) => {
+          if (e.startsWith(".") || normSeg(e) !== want) return false;
+          try { return statSync(join(cur, e)).isDirectory(); } catch { return false; }
+        });
         if (hits.length === 1) matched = join(cur, hits[0]);
       }
     } catch { /* parent does not exist yet */ }
     cur = matched ?? exact;
   }
-  return cur;
+  return join(cur, parts[parts.length - 1]);
 }
 
 // Resolve a user-supplied path inside the user's home directory. Rejects paths outside home
@@ -70,10 +77,10 @@ export function resolveHomePath(raw, { home = homedir(), searchDesktop = false, 
   else {
     const candidates = [resolve(homeAbs, s)];
     if (searchDesktop) candidates.push(resolve(homeAbs, "Desktop", s), resolve(homeAbs, "Documents", s));
-    const resolved = candidates.map((c) => matchExistingSegments(homeAbs, c, exists));
+    const resolved = candidates.map((c) => matchExistingParentDirs(homeAbs, c, exists));
     target = resolved.find((c) => exists(c)) ?? resolved[0];
   }
-  target = matchExistingSegments(homeAbs, target, exists);
+  target = matchExistingParentDirs(homeAbs, target, exists);
   const rel = relative(homeAbs, normalize(target));
   if (rel.startsWith("..") || isAbsolute(rel)) throw new Error(`path must stay inside the home folder: ${raw}`);
   const parts = rel.split(/[\\/]+/).filter(Boolean);
