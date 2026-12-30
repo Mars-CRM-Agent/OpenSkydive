@@ -55,11 +55,11 @@ foreground window and focused control and replies `focusTaken: true`.
 
 ## Known limits
 
-- Windows 11 Notepad started minimized shows an empty editor after a restore without
-  activation, and takes the foreground on any restore. The helper restores Notepad for real
-  (`SC_RESTORE`), gives the previous foreground and focused control back and replies
-  `focusTaken: true`. A previous foreground of an elevated app cannot be given back from
-  normal integrity (`SetForegroundWindow` and `SwitchToThisWindow` both have no effect).
+- Windows 11 Notepad started minimized can show the frame before the document paints. The
+  helper restores it without activation, requests a repaint including child windows and allows
+  800 ms for layout. It tries to place Notepad just behind the active window, which may still
+  cover the document. If an app takes focus on its own, returning it to an elevated window
+  can fail at normal integrity.
 - A UWP app's `Windows.UI.Core.CoreWindow` is not always a child of its frame (Calculator's
   can be a cloaked top-level window); the helper then pairs frame and CoreWindow by title and
   client size.
