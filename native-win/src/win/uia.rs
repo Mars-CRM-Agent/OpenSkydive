@@ -124,7 +124,7 @@ struct Walk {
     lines: Vec<String>,
     elements: Vec<IUIAutomationElement>,
     cut: usize,
-    bodies: bool, // a look: empty text areas are read through their TextPattern (body)
+    bodies: bool, // empty text areas are read through their TextPattern (body)
     last_body: Option<String>, // Word nests the same text three deep (document, page, body): shown once
 }
 
@@ -178,10 +178,13 @@ impl Uia {
         Ok(Uia { auto, cache })
     }
 
-    /// `ax`: the main window's tree; replaces this app's element indices.
+    /// `ax`: the main window's tree; replaces this app's element indices. Text areas with an empty Value show their
+    /// whole text (body), as a look does: a run bound to a Word document that was not Word's working one read it with
+    /// no text, and the verdict, left with the screenshot alone, called an empty line above the new one done
+    /// (scheduling bench, Windows, 2026-12-30).
     pub fn dump(&self, app: &ResolvedApp) -> Result<String, OpError> {
         let hwnd = app.hwnd.ok_or_else(|| OpError::NotFound(format!("no window for {}", app.image)))?;
-        let (text, elements) = self.walk(hwnd, &app.image, false)?;
+        let (text, elements) = self.walk(hwnd, &app.image, true)?;
         lock(&shared().store).insert(app.pid, elements.into_iter().map(Elem).collect());
         Ok(text)
     }
