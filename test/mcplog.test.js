@@ -30,14 +30,14 @@ test("resolveHttpClient prefers non-generic User-Agent when clientInfo.name is o
   const seen = {};
   const initBody = { jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "openskydive", version: "1.0.0" } } };
   const r1 = resolveHttpClient(req("WorkBuddy/5.11.4"), new URL("http://127.0.0.1:18790/mcp"), initBody, sessions, seen);
-  assert.equal(r1.client, "WorkBuddy/5.11.4");
+  assert.equal(r1.client, "WorkBuddy");
   assert.ok(r1.sessionId);
   noteClient(seen, initBody, r1.client);
-  assert.equal(seen.lastClient?.name, "WorkBuddy/5.11.4");
+  assert.equal(seen.lastClient?.name, "WorkBuddy");
 
   const listBody = { jsonrpc: "2.0", id: 2, method: "tools/list" };
   const r2 = resolveHttpClient(req("node", { headers: { "mcp-session-id": r1.sessionId } }), new URL("http://127.0.0.1:18790/mcp"), listBody, sessions, seen);
-  assert.equal(r2.client, "WorkBuddy/5.11.4");
+  assert.equal(r2.client, "WorkBuddy");
 });
 
 test("mcpLine logs explicit ?client= query when clientInfo is absent or openskydive", () => {
@@ -51,4 +51,20 @@ test("mcpLine logs explicit ?client= query when clientInfo is absent or openskyd
     mcpLine(req("node", { url: "/mcp?client=doubao" }), listBody),
     "mcp tools/list from 127.0.0.1 ua=node client=doubao",
   );
+});
+
+test("WorkBuddy's bundled executor is recorded as WorkBuddy, in the log and for its calls", () => {
+  const url = new URL("http://127.0.0.1:18790/mcp");
+  const init = { jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "executor-mcp", version: "0.1.0" } } };
+  const sessions = new Map();
+  assert.equal(mcpLine(req("WorkBuddy/5.13.2"), init), "mcp initialize from 127.0.0.1 ua=WorkBuddy/5.13.2 client=WorkBuddy");
+  const first = resolveHttpClient(req("WorkBuddy/5.13.2"), url, init, sessions, {});
+  assert.equal(first.client, "WorkBuddy");
+  const call = { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "act" } };
+  const next = resolveHttpClient(req("WorkBuddy/5.13.2", { headers: { "mcp-session-id": first.sessionId } }), url, call, sessions, {});
+  assert.equal(next.client, "WorkBuddy");
+  // A handshake without clientInfo joins the same row instead of adding "WorkBuddy/<version>".
+  assert.equal(mcpLine(req("WorkBuddy/5.13.2"), { id: 3, method: "tools/list" }), "mcp tools/list from 127.0.0.1 ua=WorkBuddy/5.13.2 client=WorkBuddy");
+  // ?client= still wins over the executor's generic name.
+  assert.match(mcpLine(req("WorkBuddy/5.13.2", { url: "/mcp?client=workbuddy" }), init), / client=workbuddy$/);
 });

@@ -18,6 +18,7 @@ import { pointRoute } from "./point/http.js";
 import { platform } from "./platform/index.js";
 import { mcpLine } from "./mcplog.js";
 import { modelStatus, noteClient, isLocal } from "./status.js";
+import { appFromUa, isGenericName } from "./client-name.js";
 import { Account } from "./account/index.js";
 import { applyProxy, rerouteProxy } from "./net/proxy.js";
 import { UsageLog } from "./telemetry/usage.js";
@@ -42,7 +43,6 @@ import { helperStatus } from "./executor/native/launch-status.js";
 import { startLoopProbe } from "./loop-probe.js";
 
 const GENERIC_UA = /^(node|undici|curl|python|axios|got|fetch|mozilla)/i;
-const SELF_CLIENT = /^openskydive$/i;
 
 function uaToken(req) {
   const ua = String(req.headers?.["user-agent"] ?? "").trim();
@@ -59,7 +59,7 @@ export function resolveHttpClient(req, url, body, sessions, seen) {
   if (typeof header === "string" && header.trim()) return { client: header.trim().slice(0, 60), sessionId: null };
   if (initName) {
     const raw = String(initName).trim().slice(0, 60);
-    const client = SELF_CLIENT.test(raw) ? (uaToken(req) ?? raw) : raw;
+    const client = isGenericName(raw) ? (appFromUa(req) ?? uaToken(req) ?? raw) : raw;
     const sid = randomUUID();
     sessions.set(sid, client);
     if (sessions.size > 200) sessions.delete(sessions.keys().next().value);
@@ -67,7 +67,7 @@ export function resolveHttpClient(req, url, body, sessions, seen) {
   }
   const sid = req.headers["mcp-session-id"];
   if (typeof sid === "string" && sessions.has(sid)) return { client: sessions.get(sid), sessionId: null };
-  const token = uaToken(req);
+  const token = appFromUa(req) ?? uaToken(req);
   if (token) return { client: token, sessionId: null };
   return { client: seen.lastClient?.name ?? "unknown", sessionId: null };
 }
