@@ -97,10 +97,14 @@ export class SpokenLines {
     return this.say(run, text, { gen });
   }
 
-  // A BYOK Gemini Live run's own API key (never a hosted Mars-Live device token), for direct Gemini TTS fallback.
+  // The user's own Gemini API key, for direct Gemini TTS fallback: a BYOK Gemini Live run's (never a hosted Mars-Live
+  // device token), or a screenshot-mode planner's that calls the Gemini API itself. Another planner's key (the
+  // signed-out free credits' install token, the hosted gateway's device token, another provider's key) is no Gemini
+  // key: trying it failed with HTTP 400 and hid the reason the line was refused (signed out, no plan, no credits).
   geminiKey(run) {
-    const b = this.runs.runs.get(run)?.brain;
-    return b && !b.hosted && typeof b.apiKey === "string" && b.apiKey ? b.apiKey : null;
+    const r = this.runs.runs.get(run), b = r?.brain;
+    if (!b || b.hosted || typeof b.apiKey !== "string" || !b.apiKey) return null;
+    return r.live || isGeminiApi(b.baseUrl) ? b.apiKey : null;
   }
 
   // `gen`: a live generation's number to speak under (its words were already cast); else a line of its own.
@@ -237,6 +241,11 @@ export class SpokenLines {
     this.log(`tts: run ${run} silent (${reason})`);
     this.runs.cast({ type: "voice", run_id: run, error: reason });
   }
+}
+
+/** A base URL on the Gemini API's own host (generativelanguage.googleapis.com). */
+function isGeminiApi(url) {
+  try { return new URL(url).hostname === new URL(GEMINI_TTS_BASE).hostname; } catch { return false; }
 }
 
 /** The JSON lines of a streamed body. */
