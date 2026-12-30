@@ -68,6 +68,7 @@
   <data name="Lang_System" xml:space="preserve"><value>System default</value></data>
   <data name="General_BehaviorSection" xml:space="preserve"><value>While it works</value></data>
   <data name="General_BarSize" xml:space="preserve"><value>Command bar size</value></data>
+  <data name="General_BarTools" xml:space="preserve"><value>Show toolbar below command bar</value></data>
   <data name="General_BarSizeDetail" xml:space="preserve"><value>Text and layout scale together (70% to 160%).</value></data>
   <data name="General_BarSizeHint" xml:space="preserve"><value>Text and size change together. In the bar: Ctrl+- smaller, Ctrl+= larger, Ctrl+0 default; or say "make the bar smaller".</value></data>
   <data name="General_BarPosition" xml:space="preserve"><value>Command bar position</value></data>
@@ -237,6 +238,12 @@
   <data name="Bar_Placeholder" xml:space="preserve"><value>Tell OpenSkydive what to do</value></data>
   <data name="Bar_Ears" xml:space="preserve"><value>I'm all ears…</value></data>
   <data name="Bar_Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="Bar_ShowTools" xml:space="preserve"><value>Show toolbar</value></data>
+  <data name="Bar_HideTools" xml:space="preserve"><value>Hide toolbar</value></data>
+  <data name="Bar_Unlock" xml:space="preserve"><value>Unlock position</value></data>
+  <data name="Bar_Cut" xml:space="preserve"><value>Cut</value></data>
+  <data name="Bar_Paste" xml:space="preserve"><value>Paste</value></data>
+  <data name="Bar_SelectAll" xml:space="preserve"><value>Select all</value></data>
   <data name="Bar_CaptionSteer" xml:space="preserve"><value>Steering the running task</value></data>
   <data name="Bar_CaptionContinue" xml:space="preserve"><value>Continuing the last task · Ctrl+N for a new one</value></data>
   <data name="Bar_CaptionNewReplaces" xml:space="preserve"><value>New task · replaces the running one</value></data>

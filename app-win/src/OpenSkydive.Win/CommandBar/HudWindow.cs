@@ -17,8 +17,6 @@ namespace OpenSkydive.CommandBar;
 /// </summary>
 public sealed partial class HudWindow : IDisposable
 {
-    const double BaseWidth = 600;
-    const double BaseHeight = 136;
     // Room under the status row for an open menu: the Agent menu with its Live video section (Off and three services)
     // needs about 500 DIPs, as on macOS (HUDController.menuExtra); 340 cut the live rows off.
     const double ExpandedExtra = 540;
@@ -58,7 +56,7 @@ public sealed partial class HudWindow : IDisposable
         companion = new CursorCompanion(window.DispatcherQueue);
         runBadge = new RunBadge(Model, () => Show(takeKey: true), () => visible, BarFramePx);
         outputFloat = new OutputFloat(Model, BarFramePx, () => visible);
-        view = new HudView(Model, board, onOpenSettings ?? (() => { }), ResizeForContent);
+        view = new HudView(Model, board, onOpenSettings ?? (() => { }), ResizeForContent, () => visible);
         Model.OpenAccount = () => { VoiceMenuCard.RequestAccountPane(); onOpenSettings?.Invoke(); };
         Model.TurnOnBrowser = id => { BrowserControl.RequestConfirm(id); SettingsPanes.Request(SettingsPaneId.Browsers); onOpenSettings?.Invoke(); };
         Model.OpenSetup = onOpenSetup; Model.OpenSettings = onOpenSettings;
@@ -74,6 +72,8 @@ public sealed partial class HudWindow : IDisposable
         scaleHost = new Canvas { Background = new SolidColorBrush(Colors.Transparent) };
         scaleHost.Children.Add(view);
         flight = SetUpFlight();
+        view.CanAnimateToolbar = () => visible && !flight.IsFlying;
+        view.ToolbarTransformChanged = UpdateBackdropShapes;
         window.Content = scaleHost;
         backdrop.UseLiquid(window, hwnd);
         scaleHost.LayoutUpdated += (_, _) => UpdateBackdropShapes();
@@ -130,6 +130,7 @@ public sealed partial class HudWindow : IDisposable
 
         CreditsWatch.Poke(); CreditsWatch.BarOpened();
         HudWin32.SetNoActivate(hwnd, !takeKey);
+        if (!visible && Model.Phase == HudPhase.Running) view.Refresh();
         PositionAndResize();
         var (flightW, flightH) = TargetPixelSize();
         flight.Prepare(anchor, flightW, flightH);
@@ -235,7 +236,8 @@ public sealed partial class HudWindow : IDisposable
     {
         if (!visible || scaleHost.XamlRoot is not { } root) return;
         var (wPx, hPx) = TargetPixelSize();
-        backdrop.SetShapes(HudGlass.Shapes(scaleHost, root.RasterizationScale), new System.Numerics.Vector2(wPx, hPx), root.RasterizationScale);
+        var surface = hostPixels == default ? new System.Numerics.Vector2(wPx, hPx) : hostPixels;
+        backdrop.SetShapes(HudGlass.Shapes(scaleHost, root.RasterizationScale), surface, root.RasterizationScale);
     }
 
     (int X, int Y, int W, int H) BarFramePx()
@@ -251,7 +253,7 @@ public sealed partial class HudWindow : IDisposable
         placedY = y;
         placedW = wPx;
         hasPlaced = true;
-        HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, x, y, wPx, hPx, HudWin32.SWP_NOACTIVATE);
+        ApplyHostFrame(wPx, hPx, HudWin32.MonitorDpiAt(x + wPx / 2, y));
         UpdateBackdropShapes();
     }
 
@@ -262,21 +264,20 @@ public sealed partial class HudWindow : IDisposable
         if (!hasPlaced) { PositionAndResize(); return; }
         var newX = placedX + (placedW - wPx) / 2;
         placedX = newX;
-        if (placedW != wPx) KeepOnScreen();
+        if (placedW != wPx) FitBarToScreen(wPx);
         placedW = wPx;
-        // Mid-flight the flight owns the position; only the size follows the content.
-        HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, placedX, placedY, wPx, hPx,
-            HudWin32.SWP_NOACTIVATE | (flight.IsFlying ? HudWin32.SWP_NOMOVE : 0));
+        ApplyHostFrame(wPx, hPx, Math.Max(96u, HudWin32.GetDpiForWindow(hwnd)));
         UpdateBackdropShapes();
     }
 
     (int W, int H) TargetPixelSize() => PixelSize(Math.Max(96u, HudWin32.GetDpiForWindow(hwnd)), Model.Expanded);
 
-    (int W, int H) PixelSize(uint dpi, bool expanded)
+    (int W, int H) PixelSize(uint dpi, bool expanded, bool host = false)
     {
-        var dipH = BaseHeight + (expanded ? ExpandedExtra : 0) + board.HeightForItems()
+        var dipW = host ? HudView.HostWidth : view.PanelWidth;
+        var dipH = (host ? HudView.HostHeight : view.BaseHeight) + (expanded ? ExpandedExtra : 0) + board.HeightForItems()
             + (CreditsWatch.Left is null ? 0 : CreditsWatch.RowHeight);
-        return ((int)Math.Ceiling(BaseWidth * scale * dpi / 96.0), (int)Math.Ceiling(dipH * scale * dpi / 96.0));
+        return ((int)Math.Ceiling(dipW * scale * dpi / 96.0), (int)Math.Ceiling(dipH * scale * dpi / 96.0));
     }
 
     void RestorePreviousForeground()
@@ -287,6 +288,8 @@ public sealed partial class HudWindow : IDisposable
 
     public void Dispose()
     {
+        if (flight.IsFlying) flight.Cancel();
+        view.StopToolbarMotion();
         UnwatchEscape();
         hotkeys.Dispose();
         voiceKey.Dispose();

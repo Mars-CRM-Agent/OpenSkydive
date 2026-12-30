@@ -23,6 +23,7 @@ public sealed partial class HudWindow
     void HandleEscape()
     {
         escHandledAt = Environment.TickCount64;
+        if (view.ContextMenuOpen) { view.CloseContextMenu(); return; }
         if (Model.IsBusy || Model.Consent is not null) Model.Stop(); else Hide();
     }
 
@@ -54,7 +55,7 @@ public sealed partial class HudWindow
 
     void OnHookEscape(long seen)
     {
-        if (!visible || HudWin32.GetForegroundWindow() != hwnd) return;
+        if (!visible || view.ContextMenuOpen || HudWin32.GetForegroundWindow() != hwnd) return;
         escCheck?.Stop();
         escCheck = window.DispatcherQueue.CreateTimer();
         escCheck.Interval = TimeSpan.FromMilliseconds(250);

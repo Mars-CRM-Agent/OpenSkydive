@@ -55,7 +55,7 @@ public sealed partial class HudWindow
     void GlassDragEnded()
     {
         var pos = window.AppWindow.Position;
-        (placedX, placedY, hasPlaced) = (pos.X, pos.Y, true);
+        (placedX, placedY, hasPlaced) = (pos.X + hostInset, pos.Y, true);
         Settle();
     }
 
@@ -63,10 +63,10 @@ public sealed partial class HudWindow
     {
         // Screen pixels from the cursor, not the event's point: the window moves under the pointer while it follows.
         if (!dragOn || !HudWin32.GetCursorPos(out var p)) return;
-        placedX = dragOrigin.X + p.X - dragFrom.X;
+        placedX = dragOrigin.X + hostInset + p.X - dragFrom.X;
         placedY = dragOrigin.Y + p.Y - dragFrom.Y;
         hasPlaced = true;
-        HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, placedX, placedY, 0, 0, HudWin32.SWP_NOSIZE | HudWin32.SWP_NOACTIVATE);
+        HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, placedX - hostInset, placedY, 0, 0, HudWin32.SWP_NOSIZE | HudWin32.SWP_NOACTIVATE);
         backdrop.Follow();
     }
 
@@ -80,7 +80,7 @@ public sealed partial class HudWindow
 
     void Settle()
     {
-        if (placedX == dragOrigin.X && placedY == dragOrigin.Y) return;
+        if (placedX - hostInset == dragOrigin.X && placedY == dragOrigin.Y) return;
         hasUserDragged = true;
         HudPlacement.Save(placedX, placedY);
         UpdateBackdropShapes();

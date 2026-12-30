@@ -42,6 +42,7 @@ public sealed class AppPrefs
     /// <summary>A tray-icon click starts voice input.</summary>
     public bool IconClickListens => IconClick == "voice" || (IconClick != "type" && ListenOnOpen);
     public double HudScale { get; set; } = 1.0;
+    public bool ShowBarTools { get; set; }
     /// <summary>The command bar's position is locked: a drag does not move it (HudWindow.Place). Off by default.</summary>
     public bool BarLocked { get; set; }
     public string SpeechEngine { get; set; } = "windows";

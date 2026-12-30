@@ -19,5 +19,6 @@ test("the unstretched desktop copy is scaled back by the display scale", () => {
 
 test("every glass window passes its display scale", () => {
   for (const file of ["HudWindow.cs", "RunBadge.cs", "OutputFloat.cs"])
-    assert.match(win(`CommandBar/${file}`), /backdrop\.SetShapes\([^;]*\), root\.RasterizationScale\);/, file);
+    assert.match(win(`CommandBar/${file}`),
+      /backdrop\.SetShapes\(HudGlass\.Shapes\(scaleHost, root\.RasterizationScale\), [^;]+, root\.RasterizationScale\);/, file);
 });
