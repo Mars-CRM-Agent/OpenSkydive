@@ -91,6 +91,15 @@ internal sealed partial class VoicePane
 
     static Traits TraitsOf(LocalVoiceModel m) => new(false, false, m.Accuracy, m.Speed, m.Punctuation);
     static readonly Traits WindowsTraits = new(false, false, 4, 5, true);
+    /// <summary>Windows dictation runs on Windows online speech recognition (WindowsSpeechAsr; only its SAPI fallback is
+    /// on the PC), so its card is listed under Online, not Local. The other filters keep judging it by
+    /// <see cref="WindowsTraits"/>, as before.</summary>
+    static bool ShowsWindows(Filter f) => f switch
+    {
+        Filter.Local => false,
+        Filter.Online => true,
+        _ => Shows(f, WindowsTraits),
+    };
     static readonly Traits DoubaoTraits = new(true, true, 5, 4, true);
 
     void Render()
@@ -106,7 +115,7 @@ internal sealed partial class VoicePane
         cardsHost.Children.Clear();
         localCards.Clear();
         foreach (var m in models.Where(m => m.Recommended && Shows(filter, TraitsOf(m)))) cardsHost.Children.Add(LocalCard(m));
-        if (Shows(filter, WindowsTraits)) cardsHost.Children.Add(windowsCard.Element);
+        if (ShowsWindows(filter)) cardsHost.Children.Add(windowsCard.Element);
         if (Shows(filter, MarsTraits)) cardsHost.Children.Add(marsCard.Element);
         if (Shows(filter, DoubaoTraits)) cardsHost.Children.Add(doubaoCard.Element);
         foreach (var m in models.Where(m => !m.Recommended && Shows(filter, TraitsOf(m)))) cardsHost.Children.Add(LocalCard(m));
