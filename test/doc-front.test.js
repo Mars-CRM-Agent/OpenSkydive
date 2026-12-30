@@ -36,7 +36,7 @@ test("the picked window counts only while the run is still bound to it", () => {
   let bound = { window: 11, pid: 5 };
   const bindings = { learn: (app, r) => { bound = { window: r.bound.window, pid: r.bound.pid }; }, bound: () => bound };
   assert.equal(rows.chosen(bindings, "Word"), null, "nothing picked yet");
-  rows.pick(bindings, "Word", 2);
+  rows.pick(bindings, "Word", 3); // row 2 is "a", the window input goes to now
   assert.equal(rows.chosen(bindings, "Word"), 22);
   bound = { window: 33, pid: 5 }; // the run followed a new window it opened (bind.js)
   assert.equal(rows.chosen(bindings, "Word"), null);
