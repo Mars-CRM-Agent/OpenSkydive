@@ -22,10 +22,10 @@
  "tools": {
   "native": {
    "name": "OpenSkydive",
-   "at": "2026-12-30T06:39:22.249Z",
+   "at": "2026-12-30T22:30:02.272Z",
    "reps": 5,
    "stamp": {
-    "commit": "40a7a6142e3c",
+    "commit": "6a3374729858",
     "dirty": false,
     "machine": {
      "model": "Mac17,15",
@@ -55,61 +55,61 @@
     "calculator-keys": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 330,
-     "minMs": 287,
-     "maxMs": 424
+     "medianMs": 328,
+     "minMs": 300,
+     "maxMs": 417
     },
     "calculator-ax-clicks": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 160,
-     "minMs": 149,
-     "maxMs": 211
+     "medianMs": 142,
+     "minMs": 118,
+     "maxMs": 174
     },
     "textedit-unicode": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 93,
-     "minMs": 88,
-     "maxMs": 98
+     "medianMs": 89,
+     "minMs": 78,
+     "maxMs": 124
     },
     "settings-read-pane": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 178,
-     "minMs": 144,
-     "maxMs": 199
+     "medianMs": 139,
+     "minMs": 132,
+     "maxMs": 197
     },
     "preview-zoom": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 238,
-     "minMs": 196,
-     "maxMs": 293
+     "medianMs": 259,
+     "minMs": 208,
+     "maxMs": 287
     },
     "stocks-catalyst-click": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 458,
-     "minMs": 224,
-     "maxMs": 485
+     "medianMs": 483,
+     "minMs": 464,
+     "maxMs": 581
     },
     "finder-scroll-list": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 486,
-     "minMs": 459,
-     "maxMs": 520
+     "medianMs": 435,
+     "minMs": 409,
+     "maxMs": 646
     }
    },
    "fastestOn": 6
   },
   "chatgpt": {
    "name": "ChatGPT app runtime",
-   "at": "2026-12-30T06:42:04.849Z",
+   "at": "2026-12-30T22:32:50.786Z",
    "reps": 5,
    "stamp": {
-    "commit": "40a7a6142e3c",
+    "commit": "6a3374729858",
     "dirty": false,
     "machine": {
      "model": "Mac17,15",
@@ -127,7 +127,7 @@
    },
    "macos": "27.2.1",
    "unavailable": null,
-   "passed": 34,
+   "passed": 35,
    "runs": 35,
    "skipped": 0,
    "setupErrors": 0,
@@ -139,61 +139,61 @@
     "calculator-keys": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 370,
-     "minMs": 361,
-     "maxMs": 746
+     "medianMs": 454,
+     "minMs": 385,
+     "maxMs": 936
     },
     "calculator-ax-clicks": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 492,
-     "minMs": 457,
-     "maxMs": 506
+     "medianMs": 738,
+     "minMs": 729,
+     "maxMs": 871
     },
     "textedit-unicode": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 6403,
-     "minMs": 6352,
-     "maxMs": 6476
+     "medianMs": 6413,
+     "minMs": 6353,
+     "maxMs": 6906
     },
     "settings-read-pane": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 543,
-     "minMs": 509,
-     "maxMs": 723
+     "medianMs": 762,
+     "minMs": 695,
+     "maxMs": 1027
     },
     "preview-zoom": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 620,
-     "minMs": 604,
-     "maxMs": 678
+     "medianMs": 876,
+     "minMs": 783,
+     "maxMs": 1774
     },
     "stocks-catalyst-click": {
-     "passed": 4,
+     "passed": 5,
      "runs": 5,
-     "medianMs": 510,
-     "minMs": 494,
-     "maxMs": 554
+     "medianMs": 926,
+     "minMs": 738,
+     "maxMs": 992
     },
     "finder-scroll-list": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 3078,
-     "minMs": 2820,
-     "maxMs": 3308
+     "medianMs": 3295,
+     "minMs": 3153,
+     "maxMs": 5721
     }
    },
    "fastestOn": 0
   },
   "agent-desktop": {
    "name": "agent-desktop",
-   "at": "2026-12-30T06:45:42.610Z",
+   "at": "2026-12-30T22:36:58.954Z",
    "reps": 5,
    "stamp": {
-    "commit": "40a7a6142e3c",
+    "commit": "6a3374729858",
     "dirty": false,
     "machine": {
      "model": "Mac17,15",
@@ -223,51 +223,51 @@
     "calculator-keys": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 993,
-     "minMs": 963,
-     "maxMs": 1362
+     "medianMs": 1358,
+     "minMs": 990,
+     "maxMs": 1484
     },
     "calculator-ax-clicks": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 1814,
-     "minMs": 1686,
-     "maxMs": 1819
+     "medianMs": 1717,
+     "minMs": 1662,
+     "maxMs": 1836
     },
     "textedit-unicode": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 146,
-     "minMs": 139,
-     "maxMs": 171
+     "medianMs": 162,
+     "minMs": 149,
+     "maxMs": 252
     },
     "settings-read-pane": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 263,
-     "minMs": 255,
-     "maxMs": 314
+     "medianMs": 245,
+     "minMs": 214,
+     "maxMs": 289
     },
     "preview-zoom": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 961,
-     "minMs": 939,
-     "maxMs": 987
+     "medianMs": 907,
+     "minMs": 897,
+     "maxMs": 920
     },
     "stocks-catalyst-click": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 800,
-     "minMs": 642,
-     "maxMs": 2829
+     "medianMs": 706,
+     "minMs": 639,
+     "maxMs": 2986
     },
     "finder-scroll-list": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 292,
-     "minMs": 289,
-     "maxMs": 349
+     "medianMs": 288,
+     "minMs": 265,
+     "maxMs": 339
     }
    },
    "fastestOn": 1
