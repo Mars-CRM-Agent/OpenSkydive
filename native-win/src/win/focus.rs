@@ -4,7 +4,7 @@
 use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId, SetForegroundWindow, SwitchToThisWindow, GUITHREADINFO,
+    GetCursorPos, GetForegroundWindow, IsIconic, IsWindowVisible, GetGUIThreadInfo, GetWindowThreadProcessId, SetForegroundWindow, SwitchToThisWindow, GUITHREADINFO,
 };
 use windows::Win32::System::Threading::AttachThreadInput;
 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
@@ -45,6 +45,13 @@ impl Snapshot {
     }
 }
 
+/// Only the target of our operation can have taken the front from the user.
+/// A third window may be the one the user just switched to.
+pub fn restore_from(prev: &Snapshot, target: isize) -> bool {
+    let now = unsafe { GetForegroundWindow() }.0 as isize;
+    now == prev.foreground || (now == target && restore(prev))
+}
+
 /// Gives the foreground and the keyboard focus back to what `prev` recorded. A background
 /// process may not set the foreground on its own, so it borrows the input queues of the
 /// window that now holds the foreground and of the window it restores.
@@ -54,6 +61,8 @@ pub fn restore(prev: &Snapshot) -> bool {
     }
     let fg = HWND(prev.foreground as *mut core::ffi::c_void);
     unsafe {
+        // Never unminimize a window the user just put away, even via SwitchToThisWindow.
+        if IsIconic(fg).as_bool() || !IsWindowVisible(fg).as_bool() { return false; }
         let me = GetCurrentThreadId();
         let mut attached = Vec::new();
         for t in [GetWindowThreadProcessId(GetForegroundWindow(), None), GetWindowThreadProcessId(fg, None)] {
@@ -69,7 +78,7 @@ pub fn restore(prev: &Snapshot) -> bool {
         if GetForegroundWindow() != fg {
             SwitchToThisWindow(fg, true);
         }
-        if prev.focus != 0 {
+        if prev.focus != 0 && GetForegroundWindow() == fg {
             let _ = SetFocus(Some(HWND(prev.focus as *mut core::ffi::c_void)));
         }
         for t in attached {

@@ -38,6 +38,7 @@ impl Router {
             "reset" => return self.reset(req),
             _ => {}
         }
+        crate::cancel::check()?;
         if !session::interactive() {
             return Err(OpError::Permission("no-desktop".into()));
         }
@@ -256,6 +257,7 @@ fn unminimize(app: &mut ResolvedApp) -> Result<HWND, OpError> {
     }
     let before = focus::snapshot();
     let restore = restore::plan(&app.image);
+    crate::cancel::check()?;
     restore.show(h, before.foreground);
     // The app may take the foreground late, after its first restore was undone: try a few times.
     // An elevated previous foreground cannot be given back from normal integrity (measured).

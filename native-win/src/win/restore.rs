@@ -57,8 +57,8 @@ impl Restore {
     }
 
     pub(super) fn give_back(&self, previous: isize, current: isize, target: isize) -> bool {
-        // Do not undo a deliberate switch to a third window during Notepad's layout.
-        current != previous && (!self.notepad || current == target)
+        // Do not undo a deliberate switch to a third window during layout.
+        previous != 0 && current != previous && current == target
     }
 }
 
@@ -93,7 +93,8 @@ mod tests {
             assert!(!restore.notepad);
             assert_eq!(restore.command, SW_SHOWNOACTIVATE);
             assert_eq!(restore.layout, Duration::from_millis(250));
-            assert!(restore.give_back(1, 3, 2));
+            assert!(!restore.give_back(1, 3, 2));
+            assert!(restore.give_back(1, 2, 2));
         }
     }
 }

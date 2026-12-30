@@ -32,7 +32,6 @@ export const DEFAULT_TYPE_CHUNK_SIZE = 12;
 function abortError(signal) {
   return signal.reason instanceof Error ? signal.reason : new Error(String(signal.reason ?? "aborted"));
 }
-
 function sleep(ms, signal) {
   return new Promise((ok, fail) => {
     if (signal?.aborted) return fail(abortError(signal));
@@ -41,7 +40,6 @@ function sleep(ms, signal) {
     signal?.addEventListener("abort", stop, { once: true });
   });
 }
-
 function checkAbort(signal) { if (signal?.aborted) throw abortError(signal); }
 
 // Only for model calls (vision). Never race an executor call: it runs inside the Runtime queue,
@@ -142,7 +140,7 @@ export class Engine {
       if (step.hold_ms != null && !(Number.isFinite(step.hold_ms) && step.hold_ms >= 0 && step.hold_ms <= 5000)) throw new Error("hold_ms must be 0-5000");
       if (step.option != null && (typeof step.option !== "string" || Array.isArray(t))) throw new Error("option takes the title of a menu item, with an element index of a pop-up or menu button");
       if (step.count != null && ![1, 2].includes(step.count)) throw new Error("count must be 1 or 2");
-      const opts = { ...(step.count === 2 && { count: 2 }), ...(step.hold_ms != null && { holdMs: step.hold_ms }), ...(modifiersOf(step) && { modifiers: modifiersOf(step) }), ...(step.option != null && { option: step.option }), ...(hooks.captureId && { captureId: hooks.captureId }) };
+      const opts = { ...(sig && { signal: sig }), ...(step.count === 2 && { count: 2 }), ...(step.hold_ms != null && { holdMs: step.hold_ms }), ...(modifiersOf(step) && { modifiers: modifiersOf(step) }), ...(step.option != null && { option: step.option }), ...(hooks.captureId && { captureId: hooks.captureId }) };
       const r = await this.x.click(app, t, Object.keys(opts).length ? opts : undefined);
       return typeof r === "string" && r.startsWith("clicked; ") ? r : "clicked";
     }
@@ -198,7 +196,7 @@ export class Engine {
       checkAbort(sig);
       await on("click", r.point, r.size, step.locate_click);
       checkAbort(sig);
-      await this.x.click(app, r.point);
+      await this.x.click(app, r.point, sig ? { signal: sig } : undefined);
       return `clicked ${q(r.point)} from vision in ${r.ms} ms${r.aborted ? " (stream stopped early)" : ""}`;
     }
     if ("fill" in step) { checkAbort(sig); return fillStep(app, step.fill, { signal: sig, onStep: on }); }

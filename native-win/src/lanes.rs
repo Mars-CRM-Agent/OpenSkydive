@@ -24,6 +24,7 @@ type Done = Box<dyn FnOnce(String) + Send>;
 
 struct Job {
     line: String,
+    flag: Option<Arc<crate::cancel::Flag>>,
     done: Done,
 }
 
@@ -57,7 +58,7 @@ impl Pool {
                             Ok(j) => j,
                             Err(_) => return,
                         };
-                        let reply = handle(&mut state, &job.line);
+                        let reply = crate::cancel::within(job.flag, || handle(&mut state, &job.line));
                         (job.done)(reply);
                     }
                 })
@@ -67,8 +68,13 @@ impl Pool {
     }
 
     /// Queues one line; `done` gets its reply on the worker thread. False when the pool stopped.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn submit(&self, line: &str, done: impl FnOnce(String) + Send + 'static) -> bool {
-        self.tx.send(Job { line: line.to_string(), done: Box::new(done) }).is_ok()
+        self.submit_with(line, None, done)
+    }
+
+    pub fn submit_with(&self, line: &str, flag: Option<Arc<crate::cancel::Flag>>, done: impl FnOnce(String) + Send + 'static) -> bool {
+        self.tx.send(Job { line: line.to_string(), flag, done: Box::new(done) }).is_ok()
     }
 
     /// Runs one line and waits for its reply.

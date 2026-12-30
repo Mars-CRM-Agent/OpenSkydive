@@ -14,6 +14,7 @@ use serde_json::{Map, Value};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
 use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, IsIconic, SetCursorPos,
@@ -37,8 +38,18 @@ pub fn is_high_risk(image: &str) -> bool {
     HIGH_RISK.contains(&name)
 }
 
-fn focus_window(target: HWND) -> bool {
+fn mouse_down() -> bool {
+    [VK_LBUTTON, VK_MBUTTON, VK_RBUTTON].iter().any(|vk| unsafe { GetAsyncKeyState(vk.0 as i32) < 0 })
+}
+
+fn same_point((x, y): (i32, i32), (a, b): (i32, i32)) -> bool {
+    // Absolute SendInput coordinates round to the nearest screen pixel.
+    x.abs_diff(a) <= 1 && y.abs_diff(b) <= 1
+}
+
+fn focus_window(target: HWND, previous: isize) -> bool {
     unsafe {
+        if crate::cancel::check().is_err() { return false; }
         if IsIconic(target).as_bool() {
             let _ = ShowWindow(target, SW_RESTORE);
         }
@@ -47,6 +58,7 @@ fn focus_window(target: HWND) -> bool {
             if GetForegroundWindow() == target {
                 return true;
             }
+            if GetForegroundWindow().0 as isize != previous || mouse_down() { return false; }
             let cur_tid = GetWindowThreadProcessId(GetForegroundWindow(), None);
             let tgt_tid = GetWindowThreadProcessId(target, None);
             let a1 = cur_tid != 0 && cur_tid != me && AttachThreadInput(me, cur_tid, true).as_bool();
@@ -66,45 +78,66 @@ fn focus_window(target: HWND) -> bool {
             if GetForegroundWindow() == target {
                 return true;
             }
-            sleep(Duration::from_millis(30));
+            if crate::cancel::wait(30).is_err() { return false; }
         }
         GetForegroundWindow() == target
     }
 }
 
-fn run_brief<F: FnOnce() -> Result<(), String>>(win: &Win, f: F) -> Reply {
+fn run_brief<F: FnOnce() -> Result<(), String>>(win: &Win, destination: Option<(i32, i32)>, f: F) -> Reply {
     if is_high_risk(&win.image) {
         return Err(format!("needs-focus: {} is high risk (terminal or password manager); refusing to drive it", win.image));
     }
     // Real input in the foreground: no other request's input or focus check may run meanwhile.
     // The caller holds the gate shared (router_input.rs); this takes it alone, then shares again.
     let _alone = crate::win::shared::GATE.exclusive();
+    crate::cancel::check()?;
     let top = surface::hwnd(win.hwnd);
     let before = focus::snapshot();
     let already_front = before.foreground == win.hwnd;
     let t0 = Instant::now();
 
+    // No input hooks: sample again just before activation and dispatch. In particular
+    // do not steal a drag or type into a window selected during Chromium activation.
+    if mouse_down() { return Err("needs-focus: mouse button held by the user".into()); }
+    if destination.is_some() || !already_front {
+        crate::cancel::wait(32)?;
+        let now = focus::snapshot();
+        if now.foreground != before.foreground || now.cursor != before.cursor || mouse_down() {
+            return Err("needs-focus: user moved the pointer or switched windows".into());
+        }
+    }
     if !already_front {
-        if !focus_window(top) {
-            let _ = unsafe { SetCursorPos(before.cursor.0, before.cursor.1) };
-            let _ = focus::restore(&before);
+        if !focus_window(top, before.foreground) {
+            focus::restore_from(&before, win.hwnd);
             return Err("needs-focus: could not briefly focus the window".into());
         }
         // Let Chromium's renderer process register window activation before input lands.
-        sleep(Duration::from_millis(60));
+        let _ = crate::cancel::wait(60);
     }
 
-    let op_res = f();
-    sleep(Duration::from_millis(50));
+    let ready = focus::snapshot();
+    let mut sent = false;
+    let op_res = crate::cancel::check().and_then(|_| {
+        if ready.foreground != win.hwnd || ready.cursor != before.cursor || mouse_down() {
+            return Err("needs-focus: foreground or cursor changed before input".into());
+        }
+        sent = true;
+        f()
+    });
+    if sent { let _ = crate::cancel::wait(50); }
 
-    let _ = unsafe { SetCursorPos(before.cursor.0, before.cursor.1) };
-    let restored = if already_front {
-        true
-    } else {
-        focus::restore(&before);
+    // Keyboard input never owns the pointer. Never warp it back over a user's move.
+    let after = focus::snapshot();
+    if sent && destination.is_some_and(|p| same_point(after.cursor, p)) && !mouse_down()
+        && (after.foreground == win.hwnd || after.foreground == before.foreground) {
+        let _ = unsafe { SetCursorPos(before.cursor.0, before.cursor.1) };
+    }
+    if !already_front && after.foreground == win.hwnd {
+        focus::restore_from(&before, win.hwnd);
         sleep(Duration::from_millis(20));
-        focus::snapshot().foreground == before.foreground
-    };
+    }
+    let restored = focus::snapshot().foreground == before.foreground;
 
     let ms = t0.elapsed().as_millis() as u64;
     op_res?;
@@ -115,34 +148,41 @@ fn run_brief<F: FnOnce() -> Result<(), String>>(win: &Win, f: F) -> Reply {
     out.insert("focusMs".into(), Value::Number(ms.into()));
     out.insert("focusRestored".into(), Value::Bool(restored));
     if !restored {
-        out.insert("note".into(), Value::String("previous foreground could not be restored (elevated or closed)".into()));
+        out.insert("note".into(), Value::String("foreground changed, closed or could not be restored".into()));
     }
     Ok(out)
 }
 
 pub fn click(win: &Win, (x, y): (i32, i32), button: &str, count: u32, hold_ms: u32, mods: &[Mod]) -> Reply {
-    run_brief(win, || send::click(x, y, button, count, hold_ms, mods))
+    run_brief(win, Some((x, y)), || send::click(x, y, button, count, hold_ms, mods))
 }
 
 pub fn drag(win: &Win, from: (i32, i32), to: (i32, i32), mods: &[Mod]) -> Reply {
-    run_brief(win, || send::drag(from, to, mods))
+    run_brief(win, Some(to), || send::drag(from, to, mods))
 }
 
 pub fn scroll(win: &Win, (x, y): (i32, i32), direction: &str, notches: u32) -> Reply {
-    run_brief(win, || send::scroll(x, y, direction, notches))
+    run_brief(win, Some((x, y)), || send::scroll(x, y, direction, notches))
 }
 
 pub fn type_text(win: &Win, text: &str) -> Reply {
-    run_brief(win, || send::text(text))
+    run_brief(win, None, || send::text(text))
 }
 
 pub fn key(win: &Win, spec: &Spec) -> Reply {
-    run_brief(win, || send::key(spec))
+    run_brief(win, None, || send::key(spec))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_our_destination_may_move_back() {
+        assert!(same_point((-200, 10), (-201, 11)));
+        assert!(!same_point((15, 44), (13, 44)));
+        assert!(!same_point((0, 0), (0, 2)));
+    }
 
     #[test]
     fn high_risk_blocks_terminals_and_password_managers_not_browsers() {
