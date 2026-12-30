@@ -262,6 +262,7 @@ export class RunManager {
 
   stop(id) {
     const run = this.find(id);
+    run?.typedShow?.cancel?.();
     if (run && !run.result) run.stop();
     return run;
   }
