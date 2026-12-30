@@ -16,23 +16,25 @@ public sealed partial class HudModel
         if (pointMarks.Take(ev)) return; // a ring or pen strokes (mark_screen), or the screen board (BoardOverlay)
         if (ev is AgentEvent.Step step)
         {
+            if (step.RunId is { } ended && endedRuns.Contains(ended)) return;
             var line = DescribeStep(step.Action, step.App, step.Label);
             var name = DisplayAgent(step.Agent);
             var key = step.AgentId ?? name;
+            var ownStep = step.RunId is not null && Phase == HudPhase.Running && IsMine(step.RunId);
             sideTasks.Step(step.RunId, key);
             if (step.RunId is not null && Phase != HudPhase.Running && step.RunId != runId && step.RunId != LastRunId && !endedRuns.Contains(step.RunId))
             {
                 foreignRuns.Add(step.RunId);
                 if (foreignRuns.Count > 200) foreignRuns.Clear();
             }
-            else if (step.RunId is not null && IsMine(step.RunId) && Phase == HudPhase.Running)
+            else if (ownStep)
             {
                 activeAgentId = key;
                 Activity = line;
                 Note(line);
                 Notify();
             }
-            StepReceived?.Invoke(key, name, step.Point, line);
+            StepReceived?.Invoke(key, name, step.Point, line, ownStep);
             return;
         }
 

@@ -6,10 +6,7 @@ namespace OpenSkydive.CommandBar;
 public enum HudPhase { Idle, Running, Queued, Finished, Failed }
 public enum HudMode { Fresh, Steer, ContinueLast }
 
-/// <summary>
-/// State machine for the command bar: run phase, steering, continuation, queueing while the
-/// service is unavailable, health polling, and SSE event tracking.
-/// </summary>
+/// <summary>Tracks the bar's runs, steering, offline queue, health and service events.</summary>
 public sealed partial class HudModel : IDisposable
 {
     readonly DispatcherQueue dispatcher;
@@ -68,7 +65,7 @@ public sealed partial class HudModel : IDisposable
 
     public event Action? StateChanged;
     public event Action? LevelsChanged;
-    public event Action<string, string, ScreenPoint?, string>? StepReceived;
+    public event Action<string, string, ScreenPoint?, string, bool>? StepReceived;
     public event Action<string?>? RunEnded;
     public event Action? RunStarted;
 
@@ -231,8 +228,8 @@ public sealed partial class HudModel : IDisposable
         streaming = false;
         CloseMenus();
         OutputOpen = false;
-        Notify();
         RunStarted?.Invoke();
+        Notify();
     }
 
     async Task RequestAsync(string instruction, string? thread, Dictionary<string, object?>? context = null)
