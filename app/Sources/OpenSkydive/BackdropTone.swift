@@ -66,11 +66,10 @@ final class BackdropTone: ObservableObject {
         let own = content.applications.filter { $0.processID == getpid() }
         let cfg = SCStreamConfiguration()
         cfg.sourceRect = rect
-        cfg.width = 32; cfg.height = 8
-        // Stretched, not fitted: fitted, a rect of another shape than 4:1 came back with black bars beside it, which
-        // read the run capsule's 400 x 160 over a white desktop as 0.66 and over a light colourful one as 0.40 (0.60
-        // measured whole), so its words stayed white on a light glass (test Mac, 2026-12-30).
-        cfg.preservesAspectRatio = false
+        // In the rect's own shape: a fixed 32 x 8 came back with black bars beside a rect of another shape, which read
+        // the run capsule's 400 x 160 over a white desktop as 0.66 and over a light colourful one as 0.40 (0.60 at full
+        // size), so its words stayed white on light glass; 32 x 13 read 1.00 and 0.60 (test Mac, 2026-12-30).
+        cfg.width = 32; cfg.height = max(2, Int((32 * rect.height / max(rect.width, 1)).rounded()))
         cfg.showsCursor = false
         let filter = SCContentFilter(display: d, excludingApplications: own, exceptingWindows: [])
         guard let img = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg) else { return nil }
