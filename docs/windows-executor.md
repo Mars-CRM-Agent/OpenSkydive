@@ -128,6 +128,14 @@ task starts unbound and two runs never clear each other's bindings. One left unu
 run's binding for that app; without either it does nothing on Windows (`src/platform/win32.js`), so the binding stays.
 A quit drops it too. Helpers without binding (macOS, older Windows helpers) send no `bound`, and nothing changes for them.
 
+The service lists those windows after the AX text as rows a click on which binds that window
+(`src/executor/native/winrows.js`). For a document editor (Word, Excel, PowerPoint, Notepad, WordPad) with two or more
+windows open, the window input goes to now gets a row too, and typing or a key press is refused until the run has chosen
+a window on its rows: `nothing was typed: Word has 2 windows open and this task has not chosen one, so input would go
+into "steer-sb - Word". Click the row of the window this task works in (…)`. An unaddressed read binds the window in
+front, which may be another task's document; typed at once, a task's words went into it (scheduling bench, Windows).
+A read by title binds nothing, so it chooses nothing. A browser's or File Explorer's windows are not guarded.
+
 Some apps keep every document in a top-level window of one GUI thread (Word), and posted input follows the document
 the thread works in, whatever window it is sent to. Input bound to another of those documents first makes it the
 working one (`src/win/active_doc.rs`), never taking the front: with the app in front, its thread's active window is set
