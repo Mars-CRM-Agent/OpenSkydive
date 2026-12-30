@@ -166,7 +166,7 @@ public sealed partial class HudModel : IDisposable
         if (!expired) SpeechOutput.Shared.Stop();
         Recall.Release();
         queued.Clear();
-        OffersSignIn = false;
+        OffersSignIn = false; VoiceNote = null;
         OffersSetup = false;
         OffersBrowser = null;
         VoiceFix = SpeechTrouble.None;
@@ -219,7 +219,7 @@ public sealed partial class HudModel : IDisposable
         Recall.Release();
         if (runId is not null) endedRuns.Add(runId);
         pendingSteers.Clear();
-        OffersSignIn = false;
+        OffersSignIn = false; VoiceNote = null;
         OffersSetup = false;
         OffersBrowser = null;
         VoiceFix = SpeechTrouble.None;

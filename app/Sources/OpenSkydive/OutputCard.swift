@@ -106,11 +106,18 @@ struct OutputCard: View {
                             } else if model.outputSmall {
                                 Text(model.activity).lineLimit(1).truncationMode(.tail)
                             } else {
-                                TypewriterText(text: model.activity, start: revealStart)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
-                                        onClosedHeight(model.activity, max(Pill.height, ceil(h) + 2 * Self.textInset))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    TypewriterText(text: model.activity, start: revealStart)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    // Why voice feedback stayed silent for this run (signed out, no plan, offline).
+                                    if let note = model.voiceNote {
+                                        Text(note).font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+                                            .fixedSize(horizontal: false, vertical: true)
                                     }
+                                }
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
+                                    onClosedHeight(model.activity, max(Pill.height, ceil(h) + 2 * Self.textInset))
+                                }
                             }
                         }
                         // Running: light sweeps across the text, left to right (the rainbow is for listening only).

@@ -40,6 +40,9 @@ test("signed out, a refusal or a network failure stays silent and tells the apps
   await plan.lines.say("r1", "二");
   assert.equal(plan.calls.length, 1);
   assert.deepEqual(plan.cast, [{ type: "voice", run_id: "r1", error: "plan_required" }]);
+  await plan.lines.say("r2", "三"); // a later run during the pause is told the same reason, without a call
+  assert.equal(plan.calls.length, 1);
+  assert.deepEqual(plan.cast.at(-1), { type: "voice", run_id: "r2", error: "plan_required" });
   const net = harness({ reply: () => { throw new Error("offline"); } });
   await net.lines.say("r1", "x");
   assert.deepEqual(net.cast, [{ type: "voice", run_id: "r1", error: "network" }]);

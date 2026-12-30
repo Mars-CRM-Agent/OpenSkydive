@@ -95,7 +95,7 @@ public sealed partial class HudModel
 
     void ShowRecalled(string line, bool ok)
     {
-        OffersSignIn = false;
+        OffersSignIn = false; VoiceNote = null;
         OffersSetup = false;
         VoiceFix = SpeechTrouble.None;
         Activity = line;

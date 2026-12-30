@@ -22,6 +22,8 @@ final class HUDModel: ObservableObject {
     @Published var offersBrowser: String?
     /// System speech heard sound but produced no text (issue #136): the card offers Settings > Voice in one press.
     @Published var offersVoiceSettings = false
+    /// Voice feedback is on but this run's lines cannot be spoken (signed out, no plan, offline): the card says why (HUDModel+Speech).
+    @Published var voiceNote: String?
     var openPermissions: (() -> Void)?
     var openVoiceSettings: (() -> Void)?
     @Published var isListening = false
@@ -196,6 +198,7 @@ final class HUDModel: ObservableObject {
         offersPermissions = false
         offersBrowser = nil
         offersVoiceSettings = false
+        voiceNote = nil
         phase = .idle
         activity = ""
         outputOpen = false
@@ -208,6 +211,7 @@ final class HUDModel: ObservableObject {
         offersPermissions = false
         offersBrowser = nil
         offersVoiceSettings = false
+        voiceNote = nil
         activity = line
         transcript = [line]
         outputOpen = false
@@ -225,6 +229,7 @@ final class HUDModel: ObservableObject {
         offersPermissions = false
         offersBrowser = nil
         offersVoiceSettings = false
+        voiceNote = nil
         phase = .running
         runID = nil
         activity = line
