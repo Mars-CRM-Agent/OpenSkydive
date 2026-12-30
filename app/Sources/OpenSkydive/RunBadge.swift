@@ -112,10 +112,12 @@ private struct RunBadgeView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(line).font(.system(size: 14, weight: .semibold))
                     .lineLimit(heard == nil ? 2 : 1).truncationMode(.head)
-                    .foregroundStyle(tone.ink())
-                    .shimmer(model.phase == .running, ink: tone.ink(), base: 0.7)
+                    .foregroundStyle(tone.light ? tone.ink() : Color.primary)
+                    // Over a dark desktop the line stays exactly as before (white, dimmed to 0.45 under the band); over a
+                    // light one it takes the task rows' dark ink and their dimming (TaskRow).
+                    .shimmer(model.phase == .running, ink: tone.ink(), base: tone.light ? 0.7 : 0.45)
                 if let heard {
-                    Text(heard).font(.system(size: 12, weight: .medium)).foregroundStyle(tone.ink(TaskRow.dim))
+                    Text(heard).font(.system(size: 12, weight: .medium)).foregroundStyle(tone.light ? tone.ink(TaskRow.dim) : Color.secondary)
                         .lineLimit(1).truncationMode(.head)
                 }
             }
