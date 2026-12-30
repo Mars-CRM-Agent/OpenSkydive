@@ -70,6 +70,9 @@ final class HUDModel: ObservableObject {
     var onStep: ((String, String, CGPoint?, String) -> Void)?
     /// Passes the active agent id for this command bar's run when it finishes.
     var onRunEnded: ((String?) -> Void)?
+    /// A task beside the bar's own ended (SideTasks.swift): its agent id, whether it is done, and its result.
+    var onSideEnded: ((String, Bool, String) -> Void)?
+    let sideTasks = SideTasks()
     var onRunStarted: (() -> Void)?
     /// A correction went to the running task: the bar steps aside again, like at the start of a run.
     var onSteered: (() -> Void)?
@@ -153,7 +156,7 @@ final class HUDModel: ObservableObject {
             note(activity)
             onSteered?()
             if let runID {
-                Task { await client.steer(runID, instruction, context: context) }
+                steerOrSplit(runID, instruction, context)
             } else {
                 pending.append((instruction, context))
             }
@@ -271,8 +274,19 @@ final class HUDModel: ObservableObject {
         runID = id
         let queuedSteers = pending
         pending.removeAll()
-        for p in queuedSteers { Task { await client.steer(id, p.text, context: p.context) } }
+        for p in queuedSteers { steerOrSplit(id, p.text, p.context) }
         for event in early.release(for: id) { handle(event) }
+    }
+
+    /// Steers the run. The scheduler (agent.concurrent) may start the words as a task of their own: the line then says
+    /// so ("New task"), not "Steering", even when the running task's status already replaced it (the verdict takes a
+    /// model call).
+    private func steerOrSplit(_ run: String, _ instruction: String, _ context: [String: Any]?) {
+        Task {
+            if let id = await client.steer(run, instruction, context: context), id != run, runID == run, phase == .running {
+                activity = String(ui: "New task: \(instruction)"); note(activity)
+            }
+        }
     }
 
     private func flushQueue() {
@@ -355,6 +369,7 @@ final class HUDModel: ObservableObject {
             let line = Self.describe(action: action, app: app, label: label)
             let name = Self.displayAgent(agent)
             let key = agentID ?? name
+            sideTasks.step(run: run, agentID: key)
             if let run, phase != .running, run != runID, run != lastRunID, !ended.contains(run) {
                 foreign.insert(run)
                 if foreign.count > 200 { foreign.removeAll() }
@@ -366,6 +381,7 @@ final class HUDModel: ObservableObject {
             onStep?(key, name, point, line)
             return
         }
+        if case .final(let run, let ok, let text, _, _) = event, let id = sideTasks.ended(run) { onSideEnded?(id, ok, text); return }
         if phase != .running, let run = event.runID, run != runID, run != lastRunID, !ended.contains(run) {
             foreign.insert(run)
             if foreign.count > 200 { foreign.removeAll() }
