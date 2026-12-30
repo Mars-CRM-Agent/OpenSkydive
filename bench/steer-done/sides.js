@@ -2,7 +2,7 @@
 // The steer bench on one test machine (README.md), macOS or Windows: for each rep, scenario and side (a checkout), its
 // own service on its own port and config, one take of run.js, then the service stops. Sides alternate within a rep.
 //   node bench/steer-done/sides.js <out dir> <key file> <reps> <name=checkout>... [-- scenario ids]
-// Env: SD_PORT (18911), SD_CONCURRENT=1 (agent.concurrent on), SD_PROVIDER (deepseek-aisa; openskydive-cloud is the hosted default, openskydive-cloud-live the live
+// Env: SD_PORT (18911), SD_CONCURRENT=1 / 0 (agent.concurrent set on / off; unset: the default, on), SD_PROVIDER (deepseek-aisa; openskydive-cloud is the hosted default, openskydive-cloud-live the live
 // model), SD_NATIVE (the helper: OpenSkydive's own, which holds the grants). A hosted planner runs on a copy of
 // SD_ACCOUNT (the host's account file) per take, and a take refuses to run unless /account is SD_ACCOUNT_EMAIL
 // (required with a hosted planner). The live model (-live) runs with agent.realtime on.
@@ -37,7 +37,7 @@ const health = () => fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSig
 const keyCommand = [process.execPath, "-e", "process.stdout.write(require('fs').readFileSync(process.argv[1],'utf8').trim())", key];
 const config = {
   providers: [{ name: "deepseek-aisa", baseUrl: "https://api.aisa.one/v1", model: "deepseek-v4.1-flash", contextTokens: 65536, convention: "norm1000", reasoningStyle: "deepseek", stream: true, apiKeyCommand: keyCommand }],
-  agent: { decider: "local", provider, plannerPinned: true, reasoning: { "deepseek-aisa": "off" }, ...(process.env.SD_CONCURRENT === "1" && { concurrent: true }), ...(provider.endsWith("-live") && { realtime: true }) },
+  agent: { decider: "local", provider, plannerPinned: true, reasoning: { "deepseek-aisa": "off" }, ...(process.env.SD_CONCURRENT === "1" && { concurrent: true }), ...(process.env.SD_CONCURRENT === "0" && { concurrent: false }), ...(provider.endsWith("-live") && { realtime: true }) },
 };
 
 mkdirSync(out, { recursive: true });

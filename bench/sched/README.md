@@ -12,11 +12,12 @@ document and file is made up.
 
 ## Run
 
-A take needs its own service with `agent.concurrent` on. `../steer-done/sides.js` starts one per take for each
-checkout and alternates them:
+A take needs its own service with `agent.concurrent` on, which is the default; `SD_CONCURRENT=0` sets it off for a
+comparison, `SD_CONCURRENT=1` sets it on by name. `../steer-done/sides.js` starts one per take for each checkout and
+alternates them:
 
 ```sh
-SD_BENCH=sched SD_CONCURRENT=1 node bench/steer-done/sides.js <out dir> <key file> 3 before=<main checkout> after=<branch checkout>
+SD_BENCH=sched node bench/steer-done/sides.js <out dir> <key file> 3 before=<main checkout> after=<branch checkout>
 ```
 
 Run it in the test machine's GUI session, as the steer bench's README says (over ssh macOS has no Screen Recording;

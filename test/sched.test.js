@@ -7,7 +7,7 @@ import { FakeExecutor } from "./fake-llm.js";
 import { tc, gate } from "./fake-brain.js";
 import { RunManager } from "../src/agent/runs.js";
 import { Engine } from "../src/engine.js";
-import { Scheduler, ruleKind, startScheduled, steerScheduled } from "../src/agent/sched.js";
+import { Scheduler, concurrentOn, ruleKind, startScheduled, steerScheduled } from "../src/agent/sched.js";
 import { AppClaims, DESKTOP } from "../src/agent/claims.js";
 
 const CALC = "com.apple.calculator", NOTES = "com.apple.TextEdit", CAL = "com.apple.iCal";
@@ -184,4 +184,16 @@ test("a task beside another fails on its own: the other ends done", async () => 
   hold.open();
   await a.closed;
   assert.equal(a.result.ok, true, a.result.text);
+});
+
+test("on by default: no setting is on; a setting the user made, false or true, stands", () => {
+  assert.equal(concurrentOn(undefined), true);
+  assert.equal(concurrentOn({}), true);
+  assert.equal(concurrentOn({ concurrent: false }), false, "turned off by the user: stays off");
+  assert.equal(concurrentOn({ concurrent: true }), true, "turned on by the user: stays on");
+  for (const [agent, want] of [[{}, true], [{ concurrent: false }, false], [{ concurrent: true }, true]]) {
+    const { runs } = manager(null);
+    runs.rt.cfg.agent = agent;
+    assert.equal(runs.sched.on(), want, JSON.stringify(agent));
+  }
 });

@@ -80,6 +80,7 @@ function fakeRuns(usage, outcome) {
     rt: { usage, cfg: {} },
     provider() { throw new Error("no provider in this test"); },
     start(instruction) { this.started = instruction; return run; },
+    runs: new Map(), subscribe() {}, // what the scheduler reads (agent.concurrent is on by default)
   };
   return { runs, end: () => { Object.assign(run, outcome); finish(); return run.closed; } };
 }
