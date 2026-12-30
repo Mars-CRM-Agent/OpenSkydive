@@ -7,7 +7,22 @@
 import { laneOf } from "../tools.js";
 
 export const DESKTOP = "*desktop*";
-const key = (app) => String(app ?? "").trim().toLowerCase().split("/").filter(Boolean).pop()?.replace(/\.app$/, "") ?? "";
+const PID = /^pid:\d+$/;
+
+// One app goes by several names: its own ("TextEdit"), a Mac bundle id ("com.apple.TextEdit"), a path, a Windows image
+// ("WINWORD.EXE") or a longer name ("Microsoft Word"). Each must give the same claim, or two tasks work in one app side
+// by side: with "TextEdit" and "com.apple.TextEdit" two runs typed into each other's documents and undid each other's
+// lines, then both reported done (scheduling bench three-in-one, Mac, 2026-12-30).
+const ALIAS = { winword: "word", powerpnt: "powerpoint", calc: "calculator", calculatorapp: "calculator", mspaint: "paint",
+  文本编辑: "textedit", 計算機: "calculator", 计算器: "calculator", 记事本: "notepad", 画图: "paint" };
+export function appKey(app) {
+  let s = String(app ?? "").trim().toLowerCase().split(/[\\/]/).filter(Boolean).pop() ?? "";
+  s = s.replace(/\.(?:app|exe)$/, "");
+  if (/^[a-z0-9-]+(?:\.[a-z0-9-]+){2,}$/.test(s)) s = s.split(".").pop(); // a bundle id: its last part
+  s = s.replace(/^microsoft\s+/, "");
+  return ALIAS[s] ?? s;
+}
+
 const live = (r) => r && !r.result && !r.stopped;
 
 export class AppClaims {
@@ -16,10 +31,10 @@ export class AppClaims {
     this.waits = new Map(); // run id -> key it waits for
   }
 
-  // Waits until `run` may use `app`, then holds it for the rest of the run. Throws when waiting would deadlock (the
-  // owner waits for an app this run holds) or when `signal` aborts.
+  // Waits until `run` may use `app` (a name, DESKTOP or "pid:<n>"), then holds it for the rest of the run. Throws when
+  // waiting would deadlock (the owner waits for an app this run holds) or when `signal` aborts.
   async hold(app, run, signal) {
-    const k = app === DESKTOP ? DESKTOP : key(app);
+    const k = app === DESKTOP || PID.test(app) ? app : appKey(app);
     if (!k) return;
     for (;;) {
       const owner = this.held.get(k);
@@ -50,10 +65,20 @@ function untilEnd(run, signal) {
   });
 }
 
+// The process of a running app, asked of the executor (its own name matching: localized names, Start menu names),
+// or 0 when it is not running or the executor cannot tell. A name the alias list does not know ("文本编辑" on an
+// English system, "Word" against "WINWORD.EXE") still meets its other names here once the app runs.
+async function pidOf(rt, app) {
+  try { return Number((await rt?.executor?.op?.("pid", { app }, 1500))?.pid) || 0; } catch { return 0; }
+}
+
 // The claims an observe or act of a built-in run needs before it runs (loop.js); nothing when no scheduler is on.
 export async function holdFor(run, app, plan, signal) {
   const claims = run.rt?.claims;
   if (!claims || !app) return;
   if (plan && laneOf("act", plan).exclusive) await claims.hold(DESKTOP, run, signal);
   await claims.hold(app, run, signal);
+  if (app === DESKTOP) return;
+  const pid = await pidOf(run.rt, app);
+  if (pid) await claims.hold(`pid:${pid}`, run, signal);
 }
