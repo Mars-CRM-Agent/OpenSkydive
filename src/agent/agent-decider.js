@@ -7,6 +7,8 @@
 // login is never read or copied. The launcher is this process's child: it stops when the service does (its stdin
 // closes), and the service starts it again when it dies. A start-up that fails before attaching ends the wait at
 // once with the launcher's reason, so the user hears why instead of waiting out the attach timeout.
+// A failed start is then held back from callers that only read the status (ensure({ auto: true })): every status read
+// asks for the agent, and without the hold an exhausted usage limit started a new session every few seconds for hours.
 import { spawn } from "node:child_process";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,13 +16,16 @@ import { fileURLToPath } from "node:url";
 const BIN = resolve(fileURLToPath(new URL("../../bin/openskydive.js", import.meta.url)));
 export const ATTACH_MS = 120_000;
 const RESUME_MS = 30000; // a new session: start-up turn plus attach, about 4 s; more on a cold start
+export const HOLD_MS = 60_000; // after a failed start; doubles per failure in a row, up to HOLD_MAX_MS
+export const HOLD_MAX_MS = 15 * 60_000;
 // Words of a failed start-up that mean the agent is not signed in.
 const LOGIN = /not (signed|logged) in|sign in|log ?in|authenticat|unauthori[sz]ed|credential|oauth|\b401\b/i;
 
 export class AgentDecider {
   // name: what the user calls it; isBridge(b): its bridge; ready(): {ok} or {missing}; launch: the openskydive args.
-  constructor({ name, isBridge, launch, channel, port = 18790, log = () => {}, spawnFn = spawn, ready, env = process.env, tag = name.toLowerCase() }) {
-    Object.assign(this, { name, isBridge, launch, channel, port, log, spawnFn, ready, env, tag });
+  constructor({ name, isBridge, launch, channel, port = 18790, log = () => {}, spawnFn = spawn, ready, env = process.env, tag = name.toLowerCase(), now = Date.now }) {
+    Object.assign(this, { name, isBridge, launch, channel, port, log, spawnFn, ready, env, tag, now });
+    this.held = null; // the latest failed start: {result, ms, until}
     this.child = null;
     this.wanted = false;
     this.delay = 2000;
@@ -32,11 +37,28 @@ export class AgentDecider {
   running() { return !!this.child; }
 
   // The attached bridge: {bridge} once attached, else {missing} or {error}. Starts the session if needed.
-  ensure({ wait = ATTACH_MS } = {}) {
+  // auto: nobody asked just now, so a start that failed lately is not tried again yet.
+  ensure({ wait = ATTACH_MS, auto = false } = {}) {
     const b = this.attached();
-    if (b) return Promise.resolve({ bridge: b });
-    this.starting ??= this.connect(wait).finally(() => { this.starting = null; });
+    if (b) { this.held = null; return Promise.resolve({ bridge: b }); }
+    if (auto && !this.starting && this.now() < this.held?.until) return Promise.resolve(this.held.result);
+    this.starting ??= this.connect(wait).then((r) => this.settle(r)).finally(() => { this.starting = null; });
     return this.starting;
+  }
+
+  settle(r) {
+    if (r.bridge) { this.held = null; return r; }
+    const ms = this.held ? Math.min(this.held.ms * 2, HOLD_MAX_MS) : HOLD_MS;
+    this.held = { result: r, ms, until: this.now() + ms };
+    this.log(`${this.tag} decider: not started again by itself for ${ms / 1000} s`);
+    return r;
+  }
+
+  // What a start-up failure means to the caller.
+  outcome(why) {
+    const net = /^unreachable: (\S+) \((\w+)\)/.exec(why);
+    if (net) return { missing: "network", host: net[1], relay: net[2] !== "default", error: why };
+    return LOGIN.test(why) ? { missing: "login", error: why } : { error: why };
   }
 
   async connect(wait) {
@@ -57,9 +79,7 @@ export class AgentDecider {
       // A failed start-up does not mend itself by trying again (a login, a dead relay): the launcher stops, so it
       // neither retries every minute nor asks for a sign-in again; the next request starts it anew.
       this.stop();
-      const net = /^unreachable: (\S+) \((\w+)\)/.exec(b.why);
-      if (net) return { missing: "network", host: net[1], relay: net[2] !== "default", error: b.why };
-      return LOGIN.test(b.why) ? { missing: "login", error: b.why } : { error: b.why };
+      return this.outcome(b.why);
     }
     return b ? { bridge: b } : { error: `${this.name} started but did not connect in time` };
   }
@@ -89,7 +109,11 @@ export class AgentDecider {
     const text = l.replace(/^openskydive [a-z]+: /, "").slice(0, 300);
     this.log(`${this.tag} decider: ${text}`);
     const m = /start-up failed: (.*)$/.exec(text) ?? /not ready after .*$/.exec(text);
-    if (m) { this.failed = { why: m[1] ?? m[0], at: Date.now() }; this.onFail?.(this.failed); }
+    if (!m) return;
+    this.failed = { why: m[1] ?? m[0], at: Date.now() };
+    if (this.onFail) this.onFail(this.failed);
+    // Nobody waits (a session that ran before is starting again): the launcher would retry every minute for good.
+    else if (this.wanted) { this.stop(); this.settle(this.outcome(this.failed.why)); }
   }
 
   // Stop the session, wait for its bridge to leave, and start a new one (a new model from config.json).

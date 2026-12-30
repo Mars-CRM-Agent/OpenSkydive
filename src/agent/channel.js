@@ -185,7 +185,7 @@ export class Channel {
     if (d === "mcp") {
       // A session of the user's own that just dropped is back in about 0.5 s; one the service runs takes seconds.
       if (this.attached() || (Date.now() - this.lastDetach < REATTACH_MS && !serviceDecider(this.runs)?.running?.())) return true;
-      serviceDecider(this.runs)?.ensure?.().catch?.(() => {});
+      serviceDecider(this.runs)?.ensure?.({ auto: true }).catch?.(() => {});
       return this.runs?.plannerUsable?.(settings) === false;
     }
     return !!this.attached() || Date.now() - this.lastDetach < REATTACH_MS || this.runs?.plannerUsable?.(settings) === false;
