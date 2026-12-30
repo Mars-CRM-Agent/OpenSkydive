@@ -65,7 +65,7 @@ public sealed partial class HudView
         RefreshIdleCapsules();
         RefreshConsent();
         if (agentMenuOpen) agentMenuCard.Update(model.Health?.Decider);
-        agentMorph.SetOpen(agentMenuOpen);
+        agentMorph.SetOpen(agentMenuOpen, voiceMorph);
         agentMorph.Sync();
         RefreshVoiceMenu();
         RefreshTasks();
@@ -74,7 +74,7 @@ public sealed partial class HudView
     public void SetAgentMenuOpen(bool open)
     {
         if (agentMenuOpen == open) return;
-        if (open) SetVoiceMenuOpen(false);
+        if (open) voiceMenuOpen = false;
         agentMenuOpen = open;
         Refresh();
     }
@@ -82,7 +82,7 @@ public sealed partial class HudView
     void RefreshIdleCapsules()
     {
         var key = string.Join("\u001f", LocalVoiceModels.ModelId(AppPrefs.Shared.SpeechEngine) is not null,
-            VoiceMenuCard.Title(), voiceMenuOpen, agentMenuOpen, model.Health?.Ok, model.Health?.Model, model.Health?.Provider,
+            VoiceMenuCard.Title(), model.Health?.Ok, model.Health?.Model, model.Health?.Provider,
             model.Health?.Models is { } km ? km.AgentGlyph + km.AgentLabel : null, Loc.T("Bar_Ready"));
         if (key == capsulesKey) return;
         capsulesKey = key;
@@ -98,7 +98,7 @@ public sealed partial class HudView
             // The Agent capsule stretches to the speaker (as macOS HUDView.status): left and right outer gaps are both 8 DIP.
             var agentBtn = ControlPalette.CreateBareButton();
             agentBtn.HorizontalAlignment = HorizontalAlignment.Stretch;
-            agentBtn.Content = MakeAgentPill(m.AgentGlyph, Loc.Format("Bar_AgentPill", AgentTitle(m.AgentLabel)), agentMenuOpen);
+            agentBtn.Content = MakeAgentPill(m.AgentGlyph, Loc.Format("Bar_AgentPill", AgentTitle(m.AgentLabel)), agentMorph);
             agentBtn.Click += (_, _) => SetAgentMenuOpen(!agentMenuOpen);
             agentPill = agentBtn;
             second = agentBtn;
@@ -126,11 +126,11 @@ public sealed partial class HudView
         return s[..head] + "…" + s[^(limit - 1 - head)..];
     }
 
-    static Grid MakeAgentPill(string glyph, string text, bool open) =>
-        MakeMenuPill(new FontIcon { Glyph = glyph, FontSize = 16, Foreground = new SolidColorBrush(Colors.White) }, text, open, double.PositiveInfinity, double.PositiveInfinity, fills: true);
+    static Grid MakeAgentPill(string glyph, string text, DropdownMorph menu) =>
+        MakeMenuPill(new FontIcon { Glyph = glyph, FontSize = 16, Foreground = new SolidColorBrush(Colors.White) }, text, menu, double.PositiveInfinity, double.PositiveInfinity, fills: true);
 
     /// <summary>`fills`: the capsule takes the row's remaining width, text left-aligned and the chevron at its right end; given less room, the text trims with an ellipsis.</summary>
-    static Grid MakeMenuPill(UIElement icon, string text, bool open, double maxWidth, double textMax, bool fills = false)
+    static Grid MakeMenuPill(UIElement icon, string text, DropdownMorph menu, double maxWidth, double textMax, bool fills = false)
     {
         var host = new Grid
         {
@@ -160,7 +160,9 @@ public sealed partial class HudView
         };
         var chevron = new FontIcon
         {
-            Glyph = open ? "\uE70E" : "\uE70D",
+            Glyph = "\uE70D",
+            RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5),
+            RenderTransform = menu.NewArrow(),
             FontSize = 12,
             Foreground = new SolidColorBrush(Colors.White),
             VerticalAlignment = VerticalAlignment.Center,

@@ -37,7 +37,7 @@ public sealed partial class HudView
     public void SetVoiceMenuOpen(bool open)
     {
         if (voiceMenuOpen == open) return;
-        if (open) { LocalVoiceModels.Shared.Refresh(); MarsVoice.Refresh(); SetAgentMenuOpen(false); }
+        if (open) { LocalVoiceModels.Shared.Refresh(); MarsVoice.Refresh(); agentMenuOpen = false; }
         voiceMenuOpen = open;
         Refresh();
     }
@@ -51,16 +51,23 @@ public sealed partial class HudView
             LocalVoiceModels.Shared.Refresh();
         }
         if (voiceMenuOpen) voiceMenuCard.Update();
-        voiceMorph.SetOpen(voiceMenuOpen);
+        if (voicePill is not null && (voiceMenuOpen || agentMenuOpen) != tipSuppressed)
+        {
+            tipSuppressed = voiceMenuOpen || agentMenuOpen;
+            HoverTip.Attach(voicePill, tipSuppressed ? "" : Loc.T("Bar_VoiceHelp"));
+        }
+        voiceMorph.SetOpen(voiceMenuOpen, agentMorph);
         voiceMorph.Sync();
     }
 
-    /// <summary>A card needs the panel's extra room from before it opens until it has melted back.</summary>
+    /// <summary>Reserve room through the last frame of the closing animation.</summary>
     void Room(string menu, bool needed)
     {
         model.Menu(menu, needed);
         onLayoutChanged();
     }
+
+    bool tipSuppressed;
 
     Button MakeVoicePill()
     {
@@ -70,11 +77,12 @@ public sealed partial class HudView
             : CreateWaveformGlyph();
         var btn = ControlPalette.CreateBareButton();
         var text = Loc.Format("Bar_VoicePill", VoiceMenuCard.Title());
-        btn.Content = MakeMenuPill(icon, text, voiceMenuOpen, maxWidth: 300, textMax: 240);
+        btn.Content = MakeMenuPill(icon, text, voiceMorph, maxWidth: 300, textMax: 240);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, text);
         btn.Click += (_, _) => SetVoiceMenuOpen(!voiceMenuOpen);
         HoverTip.Attach(btn, Loc.T("Bar_VoiceHelp"));
-        btn.SizeChanged += (_, _) => agentMorph.Sync();
+        tipSuppressed = false;
+        btn.SizeChanged += (_, _) => { agentMorph.Sync(); voiceMorph.Sync(); };
         voicePill = btn;
         return btn;
     }
