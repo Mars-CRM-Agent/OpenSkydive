@@ -79,8 +79,9 @@ is dropped). Lookup order: `apiKey`, `apiKeyEnv`, this file, a pasted key, `apiK
 ## Planner and vision
 
 `provider` in `config.json` is the vision provider (it finds what to click); `agent.provider` is the command bar's
-built-in planner. `use` switches both unless told otherwise. While you are signed in with "Use the hosted model"
-on, the hosted model still plans; `providers.list` says so in `planner_note`.
+built-in planner. `use` switches both unless told otherwise. Switching the planner turns "Use the hosted model"
+off, so the pick takes effect. If you turn it back on while signed in, the hosted model plans again and
+`providers.list` says so in `planner_note`.
 
 Coordinates: a relay serving a general model (GPT, Claude, Gemini) usually answers clicks in `pixels`; Qwen models
 answer in `norm1000`. Check a new model with `node bench/grounding-conventions.js <provider>` before relying on it.
