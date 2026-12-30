@@ -26,6 +26,7 @@ public sealed partial class HudModel
         SpeechOutput.Shared.Stop();
         voiceContinuous = continuous;
         voiceChecksIntent = continuous;
+        WatchUnaskedVoice(continuous); // HudModel.IdleStop.cs
         quickEmptyTakes = 0;
         IsListening = true;
         ListeningStatus = Loc.T("Voice_Listening");

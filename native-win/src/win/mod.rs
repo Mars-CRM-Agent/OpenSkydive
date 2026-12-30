@@ -11,6 +11,7 @@ pub mod geom;
 pub mod launch;
 pub mod ocr;
 pub mod quit;
+pub mod restore;
 pub mod pipe;
 pub mod printwin;
 pub mod protocol;
