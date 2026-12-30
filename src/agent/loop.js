@@ -21,7 +21,7 @@ import { stepNote } from "../action-result.js";
 import { DEFAULT_CONTEXT_TOKENS } from "../config.js";
 import { RealtimeBrain } from "./realtime.js";
 import { videoFor } from "./video.js"; import { CLOCK_TYPED, typesClock, withoutClock } from "./frame-clock.js";
-import { Thread, withContext, ASK_LEAD } from "./thread.js";
+import { Thread, withContext, ASK_LEAD } from "./thread.js"; import { ASK_NUDGE } from "./clarify.js";
 import { limitsFor, shrinkOn413 } from "./projection.js";
 import { Shots, quotesPixels } from "./shots.js";
 import { Verifier, highRiskStop, judgeOf, notDoneClaim, unfinished, withBrowserNotice } from "./verify.js";
@@ -145,12 +145,12 @@ export class AgentRun {
   }
 
   async turns() {
-    const t = this.thread, budget = this.budget, askFirst = this.askFirst;
+    const t = this.thread, budget = this.budget;
     for (let turn = (this.turnNo ?? 0) + 1; ; turn++) {
       this.turnNo = turn;
       if (this.stopped) return this.finish(false, "Stopped.", "stopped");
       const capped = turn > 1 && await creditCap(this); if (capped) return capped; // hosted credits per task (credit-cap.js)
-      if (this.inbox.length) { budget.reset(); await this.aim?.steered(this.inbox); } // aim.js: the screen and the app the new words mean
+      if (this.inbox.length) { budget.reset(); this.askFirst = false; await this.aim?.steered(this.inbox); } // aim.js: the screen and the app the new words mean; new words answer a pending question
       while (this.inbox.length) t.push({ role: "user", content: this.inbox.shift() }, { kind: "steer", run: this.id });
       if (budget.stalled() || !budget.take()) {
         const end = await pauseRun(this, budget);
@@ -169,7 +169,7 @@ export class AgentRun {
       try {
         await this.video?.flush();
         r = await this.brain.turn({
-          messages: this.view(), tools: this.tools(), toolChoice: turn === 1 && askFirst ? "none" : undefined, signal,
+          messages: this.view(), tools: this.tools(), toolChoice: this.askFirst ? "none" : undefined, signal,
           onThought: () => { if (!thinking) { thinking = true; this.status("thinking"); } },
           onText: (delta) => this.emit({ type: "text", delta }),
           onRetry: (r) => this.status(...retryStatus(r)),
@@ -200,10 +200,10 @@ export class AgentRun {
       const held = !results.length && !r.text ? await drawHeld(this) : null; // a drawing sent back and never sent again (mark-run.js)
       if (!results.length && !r.text && (held || !this.nudged)) { // an empty reply is neither an action nor an answer: ask once more
         this.nudged = true;
-        t.push({ role: "user", content: held ?? "You replied with nothing. Call the next tool, or answer if the task is done." }, { kind: "nudge", run: this.id });
+        t.push({ role: "user", content: held ?? (this.askFirst ? ASK_NUDGE : "You replied with nothing. Call the next tool, or answer if the task is done.") }, { kind: "nudge", run: this.id });
         continue;
       }
-      this.reviewing = !results.length && !!r.text;
+      if (this.askFirst && !results.length && r.text) return this.finish(true, r.text); /* the question is the answer: no review, no tool (clarify.js) */ this.reviewing = !results.length && !!r.text;
       const back = this.reviewing ? await this.verifier.review(this.tools(), judgeOf(this, signal), r.text, this.video?.seenAt).catch((e) => { if (signal.aborted) return { steered: true }; throw e; }) : null;
       this.reviewing = false; const own = !results.length ? notDoneClaim(r.text, [this.instruction]) ?? unfinished(r.text, [this.instruction], this.verifier.acted) : null;
       if (back?.steered || settleAnswer(this, back, r.text, !!own)) continue; // new words: never an end branch below

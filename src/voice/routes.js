@@ -20,6 +20,7 @@ import { openLocalFirst } from "./local-first.js";
 import { level } from "./gate.js";
 import { SPEECH } from "./speech-log.js";
 import { localPhrases, phrasesWithNames } from "./names.js";
+import { noteHearing } from "./alt-hearing.js";
 
 // Speech onset and the first words of a take, logged once each, so the time from speaking to the first text
 // and to the first action (agent/early.js) can be read from the service log.
@@ -92,7 +93,8 @@ export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = 
     if (r.type === "notice") { ws.send(JSON.stringify({ notice: r.message, model: r.model, reason: r.reason })); return; }
     if (r.text && r.text !== "…") onHeard(); // words heard: the live gate opens its connection (agent/live-gate.js)
     if (!worded && r.text && r.text !== "…") { worded = true; log(`voice: first words on ${id || "?"} ${onset ? Date.now() - onset : "?"} ms after speech began`); }
-    ws.send(JSON.stringify({ text: r.text, segment: r.segment, is_final: r.is_final, is_eof: r.is_eof, ...(r.endpoint && { endpoint: true }) }));
+    if (r.is_final && r.alt) noteHearing(r.text, r.alt); // the intent rewrite reads both hearings (alt-hearing.js)
+    ws.send(JSON.stringify({ text: r.text, segment: r.segment, is_final: r.is_final, is_eof: r.is_eof, ...(r.endpoint && { endpoint: true }), ...(r.alt && { alt: r.alt }) }));
     if (r.is_eof) ws.close();
   }).then((s) => {
     if (closed) { s.close(); return; }

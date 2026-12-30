@@ -43,6 +43,7 @@
 // These endpoints drive the desktop, so browsers are refused: any request with an Origin header,
 // and POSTs that are not application/json (no CORS-simple form posts).
 
+import { otherHearing } from "../voice/alt-hearing.js";
 import { assertCanRun } from "./permgate.js";
 import { onboardingRecord } from "../telemetry/record.js";
 import { startScheduled, steerScheduled } from "./sched.js";
@@ -165,8 +166,9 @@ export async function agentRoute(req, res, url, runs) {
       const cut = text !== body.text.trim() ? { text } : {};
       if (body.commands_only === true) return json(res, 200, { instruction: true, reason: "not a voice command", by: "command", ...cut });
       // Push-to-talk (ptt): meant for the agent; the rewrite runs only when the take may hold a misheard word (rewrite-need.js).
-      if (body.ptt === true && body.rewrite === true && !needsRewrite(text, vocabulary)) { runs.rt.log?.("agent intent instruction by ptt 0ms"); return json(res, 200, { instruction: true, reason: "push-to-talk, nothing to correct", by: "ptt", text: text.trim() }); }
-      const verdict = await runs.intent(text, { rewrite: body.rewrite === true, vocabulary, ptt: body.ptt === true });
+      const alt = typeof body.alt === "string" ? body.alt : otherHearing(text); // the take's other hearing (alt-hearing.js)
+      if (body.ptt === true && body.rewrite === true && !alt && !needsRewrite(text, vocabulary)) { runs.rt.log?.("agent intent instruction by ptt 0ms"); return json(res, 200, { instruction: true, reason: "push-to-talk, nothing to correct", by: "ptt", text: text.trim() }); }
+      const verdict = await runs.intent(text, { rewrite: body.rewrite === true, vocabulary, ptt: body.ptt === true, alt: alt ?? undefined });
       return json(res, 200, verdict?.instruction && !verdict.text ? { ...verdict, ...cut } : verdict);
     }
     if (url.pathname === "/agent/decider") {

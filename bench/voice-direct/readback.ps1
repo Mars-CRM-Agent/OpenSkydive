@@ -20,10 +20,11 @@ function DocText($win) {
 }
 
 $out = [ordered]@{ notepad = @(); calculator = @(); edge = @(); edge_windows = @(); procs = [ordered]@{} }
+# PowerShell names are case-insensitive: a loop variable named $t would replace $T (TreeScope) for every lookup after it.
 foreach ($p in Get-Process notepad) {
   if ($p.MainWindowHandle -eq 0) { continue }
-  $t = DocText ($A::FromHandle($p.MainWindowHandle))
-  if ($null -ne $t) { $out.notepad += $t }
+  $doc = DocText ($A::FromHandle($p.MainWindowHandle))
+  if ($null -ne $doc) { $out.notepad += $doc }
 }
 # Calculator is hosted by ApplicationFrameHost: find its top-level window by name, then the result element.
 $tops = $A::RootElement.FindAll($T::Children, [System.Windows.Automation.Condition]::TrueCondition)
@@ -39,7 +40,7 @@ foreach ($w in $tops) {
 $out.edge_windows = @()
 foreach ($w in EdgeWindows) {
   $out.edge_windows += [ordered]@{ title = $w.title; cloaked = $w.cloaked; tabs = $w.tabs.Count }
-  foreach ($t in $w.tabs) { $out.edge += [ordered]@{ id = ($t.GetRuntimeId() -join "."); name = $t.Current.Name } }
+  foreach ($tab in $w.tabs) { $out.edge += [ordered]@{ id = ($tab.GetRuntimeId() -join "."); name = $tab.Current.Name } }
 }
 foreach ($n in $Procs.Split(",")) { $out.procs[$n] = @(Get-Process $n | ForEach-Object { $_.Id }) }
 $out | ConvertTo-Json -Compress -Depth 4

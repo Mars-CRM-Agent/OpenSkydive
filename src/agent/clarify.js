@@ -26,15 +26,42 @@ export function takeAsk(text, now = Date.now()) {
   return now - hit.at <= TTL_MS ? hit.ask : null;
 }
 
-/** The lead of the ask-first line; a run whose instruction carries it gets no tool on its first turn (loop.js). */
+/** The lead of the ask-first line; a run whose instruction carries it gets no tool until it has asked (loop.js). */
 export const ASK_LEAD = "Ask first: ";
+
+// An empty first reply used to be nudged with "Call the next tool", and the second turn had its tools again: the run
+// then acted on a guess instead of asking. The nudge of an ask-first run asks for the question instead.
+export const ASK_NUDGE = "You replied with nothing. Ask the user the question from the ask-first note now, in their language, and call no tool.";
 
 /** The context line that tells the planner to ask first. */
 export function askNote(ask) {
   return ask ? `${ASK_LEAD}this spoken request may mean two different things. Call no tool yet: ask the user one short question, in their language, and wait for the answer. The question: ${ask}` : "";
 }
 
-export function forgetAsks() { asked.clear(); }
+export function forgetAsks() { asked.clear(); alts.clear(); }
+
+// The other hearing of a take (alt-hearing.js) that the rewrite did not follow: its run sees it, once, beside the words.
+const alts = new Map(); // normalized instruction -> { alt, at }
+
+/** Keeps `alt` for the run of `text` when the two say different words. */
+export function noteAlt(text, alt, now = Date.now()) {
+  if (typeof alt !== "string" || !norm(alt) || !norm(text) || norm(alt) === norm(text)) return;
+  for (const [k, v] of alts) if (now - v.at > TTL_MS) alts.delete(k);
+  alts.set(norm(text), { alt: alt.trim().slice(0, 300), at: now });
+}
+
+/** The other hearing to show the run of `text`, once, or null. */
+export function takeAlt(text, now = Date.now()) {
+  const k = norm(text), hit = k && alts.get(k);
+  if (!hit) return null;
+  alts.delete(k);
+  return now - hit.at <= TTL_MS ? hit.alt : null;
+}
+
+/** The context line with the other hearing. */
+export function altNote(alt) {
+  return alt ? `[Speech recognition also heard this request as: "${alt}". It was unsure only where the two differ; where they do, follow the reading that makes sense as what the user wants done.]` : "";
+}
 
 // When to ask (founder's rule 2026-12-23: "拿不准时宁可问一句，但普通指令不能多问"). The rewrite replaced a heard Latin
 // word with a vocabulary name, and the heard word is itself a real, different thing the user could mean: an app, a
