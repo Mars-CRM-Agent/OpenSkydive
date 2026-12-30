@@ -110,6 +110,19 @@ test("a live run's words without audio are spoken without casting the words agai
   assert.equal(quiet.calls.length, 0);
 });
 
+test("a screenshot-mode planner's key is never tried as a Gemini key: signed out, the apps are told signed_out", async () => {
+  const out = harness({ token: null, reply: () => ok([]) });
+  out.lines.runs.runs.get("r1").brain = { apiKey: "osa_install", hosted: false }; // the signed-out free credits' planner
+  await out.lines.say("r1", "x");
+  assert.equal(out.calls.length, 0);
+  assert.deepEqual(out.cast, [{ type: "voice", run_id: "r1", error: "signed_out" }]);
+  const plan = harness({ reply: () => ({ ok: false, status: 402, json: async () => ({ error: "credits_exhausted" }) }) });
+  plan.lines.runs.runs.get("r1").brain = { apiKey: "osd_device", hosted: false }; // the hosted gateway's planner
+  await plan.lines.say("r1", "x");
+  assert.equal(plan.calls.length, 1);
+  assert.deepEqual(plan.cast, [{ type: "voice", run_id: "r1", error: "credits_exhausted" }]);
+});
+
 test("a BYOK Gemini Live run signed out of Mars falls back to direct Gemini TTS when Live returns text only", async () => {
   const cast = [];
   const logs = [];

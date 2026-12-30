@@ -99,9 +99,11 @@ export class SpokenLines {
   }
 
   // A BYOK Gemini Live run's own API key (never a hosted Mars-Live device token), for direct Gemini TTS fallback.
+  // Only a live run has one: a screenshot-mode planner's key (the signed-out install token, the hosted gateway's
+  // device token, another provider's key) is no Gemini key, and trying it hid the reason the line was refused.
   geminiKey(run) {
-    const b = this.runs.runs.get(run)?.brain;
-    return b && !b.hosted && typeof b.apiKey === "string" && b.apiKey ? b.apiKey : null;
+    const r = this.runs.runs.get(run), b = r?.brain;
+    return r?.live && b && !b.hosted && typeof b.apiKey === "string" && b.apiKey ? b.apiKey : null;
   }
 
   // `gen`: a live generation's number to speak under (its words were already cast); else a line of its own.
