@@ -54,6 +54,28 @@ test("asks when a real word was swapped for a name; corrects a misspelling witho
   assert.match(swapAsk("open note", "open Notes", [...V, "Notes"]), /Notes or "note"/, "note -> Notes still asks");
 });
 
+test("an ask-first run whose first reply is empty is nudged to ask, still without tools, and ends on the question", async () => {
+  const { fakeLLM, text, finish, FakeExecutor } = await import("./fake-llm.js");
+  const { ChatBrain } = await import("../src/agent/chat.js");
+  const { AgentRun } = await import("../src/agent/loop.js");
+  const { Engine } = await import("../src/engine.js");
+  forgetAsks();
+  noteAsk("打开 turn 后台", { instruction: true, text: "打开 Temu 后台", ask: 'whether they mean Temu or "turn"' });
+  const llm = await fakeLLM([[finish("stop")], [text("你是要打开 Temu 后台，还是 turn？"), finish("stop")]]);
+  const rt = { run: (fn) => fn(), engine: new Engine(new FakeExecutor(), null, { pollMs: 20 }), log() {} };
+  const events = [];
+  const run = new AgentRun({ id: "a3", instruction: "打开 Temu 后台", brain: new ChatBrain({ name: "fake", baseUrl: llm.url, model: "m" }), rt, emit: (e) => events.push(e) });
+  await run.start();
+  llm.close();
+  assert.equal(llm.requests.length, 2);
+  assert.deepEqual(llm.requests.map((r) => r.tool_choice), ["none", "none"], "no tool on the nudged turn either");
+  assert.match(JSON.stringify(llm.requests[1].messages.at(-1)), /Ask the user the question/);
+  const final = events.find((e) => e.type === "final");
+  assert.equal(final?.ok, true);
+  assert.match(final.text, /Temu 后台，还是 turn？$/);
+  assert.ok(!events.some((e) => e.type === "tool"), "no tool ran");
+});
+
 test("a run with a pending question gets no tool on its first turn, and tools after the answer", async () => {
   const { fakeLLM, text, finish, FakeExecutor } = await import("./fake-llm.js");
   const { ChatBrain } = await import("../src/agent/chat.js");

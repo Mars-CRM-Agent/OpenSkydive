@@ -26,8 +26,12 @@ export function takeAsk(text, now = Date.now()) {
   return now - hit.at <= TTL_MS ? hit.ask : null;
 }
 
-/** The lead of the ask-first line; a run whose instruction carries it gets no tool on its first turn (loop.js). */
+/** The lead of the ask-first line; a run whose instruction carries it gets no tool until it has asked (loop.js). */
 export const ASK_LEAD = "Ask first: ";
+
+// An empty first reply used to be nudged with "Call the next tool", and the second turn had its tools again: the run
+// then acted on a guess instead of asking. The nudge of an ask-first run asks for the question instead.
+export const ASK_NUDGE = "You replied with nothing. Ask the user the question from the ask-first note now, in their language, and call no tool.";
 
 /** The context line that tells the planner to ask first. */
 export function askNote(ask) {
