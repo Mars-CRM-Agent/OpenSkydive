@@ -33,6 +33,8 @@ public sealed class AppPrefs
     /// <summary>True after a legacy default LeftCtrl migrated to LeftAlt, until the one-time notice is dismissed.</summary>
     public bool VoiceKeyMigrationNoticePending { get; set; }
     public bool ListenOnOpen { get; set; }
+    /// <summary>Voice mode starts when the app opens, as a voice-key tap starts it (ShellApp.StartVoiceOnLaunch). Off by default.</summary>
+    public bool VoiceOnLaunch { get; set; }
     /// <summary>What a left click on the tray icon opens, set by talking (change_settings icon_click): "voice" or
     /// "type"; empty (never set, or set back to default) follows ListenOnOpen, as the click always did
     /// (macOS AppSettings.iconClick).</summary>
