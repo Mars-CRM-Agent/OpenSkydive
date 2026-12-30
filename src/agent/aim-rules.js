@@ -9,6 +9,7 @@ import { LEAVE_FULL, aboutPage, asksAway, asksQuit, isCorrection, isDismissal, n
 import { isAwayKey, isFullKey, isZoomKey } from "../apps/undo.js";
 import { siteOf } from "../apps/known.js";
 import { calcPrecedenceRefusal } from "./calc.js";
+import { appKey } from "./appkey.js";
 
 // Names that stand for a thing inside an app, not for an app: Finder, Settings or a document app may open it.
 const THING = /设置|設定|偏好|文件|文档|文檔|表格|幻灯片|演示|照片|图片|视频|影片|歌|音乐|目录|下载|桌面|网络|蓝牙|\b(?:settings?|preferences|files?|folders?|documents?|sheets?|slides?|photos?|videos?|songs?|music|downloads?|wi-?fi|bluetooth)\b|\.\w{2,5}$/i;
@@ -108,9 +109,13 @@ function wrongDocument(aim, args) {
 // to open a missing file in Script Editor gave up there, pressed cmd+n in TextEdit and typed its text, which went into
 // the document another task had just finished (scheduling bench one-fails, macOS, 2026-12-31). The run says what it
 // could not do instead; it never writes somewhere the user did not ask.
+// One app under two entries is still the one named: "记事本" resolved to Notepad's packaged entry while the run typed
+// into "Notepad.exe", and the typing was refused (Windows voice take, 2026-12-31); appKey gives both one key.
+const keysOf2 = (a) => [a?.id, a?.name, a?.open, a?.image, a?.path].filter(Boolean).map(appKey).filter(Boolean);
+const oneApp = (a, b) => sameApp(a, b) || keysOf2(a).some((k) => keysOf2(b).includes(k));
 function otherAppInput(aim, app) {
   const r = aim.request;
-  if (!r?.app || sameApp(r.app, app) || saysWeb(aim.said)) return null;
+  if (!r?.app || oneApp(r.app, app) || saysWeb(aim.said)) return null;
   if (appsIn([].concat(aim.run?.said ?? aim.said).join("\n"), [{ ...app, running: true }]).length) return null;
   return `the user asked to work in ${describeApp(r.app)}, and ${app.name} is not named in what they said. Do not type or press keys there; if the task cannot be done in ${r.app.name}, say so`;
 }
