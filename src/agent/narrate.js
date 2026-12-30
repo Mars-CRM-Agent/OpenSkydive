@@ -22,7 +22,8 @@ export function speechLang(text, fallback = "en") {
  *  instruction gets an all-Chinese card whatever the interface language (v0.1.36 mixed them). null without letters. */
 export const wordsLang = (words) => (/[A-Za-z\u3400-\u9fff]/.test(String(words ?? "")) ? { lang: speechLang(words) } : null);
 
-/** The answer cut for speech: markdown and code dropped, the first sentences up to about ANSWER_MAX characters. */
+/** The answer cut for speech: markdown and code dropped, the first sentences up to about ANSWER_MAX characters. A
+ *  longer first sentence is finished (up to twice that): cut at a comma it sounds as if the voice broke off. */
 export function briefAnswer(text) {
   let s = String(text ?? "")
     .replace(/```[\s\S]*?```/g, " ")
@@ -35,12 +36,12 @@ export function briefAnswer(text) {
   if (s.startsWith("Error: ")) s = s.slice(7);
   const max = hasCJK(s) ? ANSWER_MAX : ANSWER_MAX * 2;
   if (s.length <= max) return s;
-  const sentences = s.match(/[^。！？!?；;]+[。！？!?；;]?|[^.]+(?:\.(?=\s|$)|$)/gu) ?? [s];
+  const sentences = s.match(/.+?(?:[。！？!?；;]|\.(?=\s|$)|$)/gu) ?? [s];
   let out = "";
   for (const part of sentences) {
     if (out && (out + part).length > max) break;
     out += part;
   }
-  if (out.length > max) out = out.slice(0, max).replace(/[，,、\s]+[^，,、\s]*$/u, "") + "…";
+  if (out.trim().length > max * 2) out = out.slice(0, max * 2).replace(/[，,、\s]+[^，,、\s]*$/u, "") + "…";
   return out.trim();
 }

@@ -18,3 +18,12 @@ test("answers are cut to their first sentences, without markdown or links", () =
   assert.ok(briefAnswer("Long text. ".repeat(40)).length <= 120);
   assert.equal(briefAnswer("Error: the model refused"), "the model refused");
 });
+
+test("a long first sentence is spoken to its end, up to twice the limit", () => {
+  const zh = "我已经在相册里找到了昨天下午拍摄的全部照片，一共有十二张，其中三张是在公园里拍的，另外九张是在家里给猫拍的，都已经选中了。";
+  assert.equal(briefAnswer(zh + "后面还有说明。".repeat(5)), zh);
+  const en = "I found every photo you took yesterday afternoon in the library, twelve in all, three from the park and nine of the cat at home.";
+  assert.equal(briefAnswer(en + " More notes follow here.".repeat(4)), en);
+  const endless = briefAnswer("很长的一段话，".repeat(40));
+  assert.ok(endless.length <= 121 && endless.endsWith("…"), endless);
+});
