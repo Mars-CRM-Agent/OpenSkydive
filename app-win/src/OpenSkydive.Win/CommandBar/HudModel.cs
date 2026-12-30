@@ -117,7 +117,7 @@ public sealed partial class HudModel : IDisposable
                 Activity = Loc.Format("Bar_Steering", instruction);
                 Note(Activity);
                 Notify();
-                if (runId is not null) _ = client.SteerAsync(runId, instruction, context);
+                if (runId is not null) _ = SteerOrSplitAsync(runId, instruction, context);
                 else pendingSteers.Add(instruction);
                 break;
             case HudMode.ContinueLast:
@@ -263,7 +263,7 @@ public sealed partial class HudModel : IDisposable
         runId = id;
         var toSend = pendingSteers.ToArray();
         pendingSteers.Clear();
-        foreach (var s in toSend) _ = client.SteerAsync(id, s);
+        foreach (var s in toSend) _ = SteerOrSplitAsync(id, s, null);
     }
 
     async Task PollHealthAndFlushAsync()
