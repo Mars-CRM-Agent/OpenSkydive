@@ -15,17 +15,23 @@ const norm = (s) => s.trim().replace(/\.$/, "").toLowerCase();
 // Reminders whose name contains "dentist": {id, name, done, due, remind}; dates as local
 // "Y-M-D H:M" text, built from date parts so no locale-dependent date literal is parsed.
 async function matches() {
-  const out = await applescript(`on stamp(d)
-      if d is missing value then return ""
-      return ((year of d) as text) & "-" & ((month of d as integer) as text) & "-" & ((day of d) as text) & " " & ((hours of d) as text) & ":" & ((minutes of d) as text)
-    end stamp
-    -- One Apple event (about 4 s here, whatever it asks for) returns every match's properties;
-    -- the loop below works on those records locally.
-    set out to {}
+  // No handler: the resident worker wraps each script in a try block, which cannot hold one.
+  // One Apple event (about 4 s here, whatever it asks for) returns every match's properties;
+  // the loop works on those records locally.
+  const out = await applescript(`set out to {}
     tell application id ${asq(APP)}
       set ps to properties of (every reminder whose name contains "dentist")
       repeat with p in ps
-        set end of out to (id of p) & tab & (name of p) & tab & ((completed of p) as text) & tab & my stamp(due date of p) & tab & my stamp(remind me date of p)
+        set row to (id of p) & tab & (name of p) & tab & ((completed of p) as text)
+        repeat with d in {due date of p, remind me date of p}
+          set d to contents of d
+          if d is missing value then
+            set row to row & tab
+          else
+            set row to row & tab & ((year of d) as text) & "-" & ((month of d as integer) as text) & "-" & ((day of d) as text) & " " & ((hours of d) as text) & ":" & ((minutes of d) as text)
+          end if
+        end repeat
+        set end of out to row
       end repeat
     end tell
     set AppleScript's text item delimiters to linefeed
