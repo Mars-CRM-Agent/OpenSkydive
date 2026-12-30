@@ -32,3 +32,17 @@ test("the named row, a run asked for both documents, other elements and words na
   assert.equal(await refuse(aimOf(["在 Word 的 steer-sa 文档末尾另起一行写上：苹果"]), "click", { app: "Word", element: 47 }, deps), null);
   assert.equal(await refuse(aimOf(["在 Word 里写一行字"]), "click", { app: "Word", element: 60 }, deps), null);
 });
+
+test("typing or keys into an app no instruction names, while the user named one, is refused", async () => {
+  const se = { id: "com.apple.ScriptEditor2", name: "Script Editor", running: true };
+  const te = { id: "com.apple.TextEdit", name: "TextEdit", running: true };
+  const apps = { [se.id]: se, [te.id]: te };
+  const aimFor = (said) => ({ said: said.at(-1), request: { app: se, name: "Script Editor" }, os: "darwin", refused: new Set(),
+    entry: (id) => apps[id] ?? null, run: { said, rt: { engine: { x: { dumps: new Map() } } } } });
+  const words = ["另外，在 Script Editor 里打开名叫 sched-QX9 的文件，在里面写上：香蕉"];
+  assert.match(await refuse(aimFor(words), "type_text", { app: te.id, text: "-- 香蕉" }, deps), /^the user asked to work in Script Editor .*TextEdit is not named/);
+  assert.match(await refuse(aimFor(words), "press_key", { app: te.id, key: "cmd+n" }, deps), /Do not type or press keys there/);
+  assert.equal(await refuse(aimFor(words), "type_text", { app: se.id, text: "-- 香蕉" }, deps), null, "the named app");
+  const both = ["在 TextEdit 的 steer-sa 文档末尾另起一行写上：苹果", ...words];
+  assert.equal(await refuse(aimFor(both), "type_text", { app: te.id, text: "苹果" }, deps), null, "an app an earlier instruction of the run names");
+});

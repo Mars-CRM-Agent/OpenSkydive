@@ -104,6 +104,17 @@ function wrongDocument(aim, args) {
   return `element ${hit.i} is the window "${hit.title}", which the user did not name. Click the row of the document the user named: ${named.map((r) => `${r.i} "${r.title}"`).join(", ")}`;
 }
 
+// Typing or keys into an app no instruction of the run names, while the user named the app to work in: a task asked
+// to open a missing file in Script Editor gave up there, pressed cmd+n in TextEdit and typed its text, which went into
+// the document another task had just finished (scheduling bench one-fails, macOS, 2026-12-31). The run says what it
+// could not do instead; it never writes somewhere the user did not ask.
+function otherAppInput(aim, app) {
+  const r = aim.request;
+  if (!r?.app || sameApp(r.app, app) || saysWeb(aim.said)) return null;
+  if (appsIn([].concat(aim.run?.said ?? aim.said).join("\n"), [{ ...app, running: true }]).length) return null;
+  return `the user asked to work in ${describeApp(r.app)}, and ${app.name} is not named in what they said. Do not type or press keys there; if the task cannot be done in ${r.app.name}, say so`;
+}
+
 // Every refusal that has the planner speak to the user asks for the language of what the user said: the refusals are
 // English, and a planner that copies one answered a Chinese sentence in English (Windows, 2026-12-28).
 const SPEAKS = /\b(?:tell|ask) the user\b|\banswer with\b/i, IN_THEIR_LANGUAGE = "Answer in the language of the user's sentence";
@@ -141,6 +152,7 @@ async function why(aim, name, args, { known }) {
     const c = await calcPrecedenceRefusal(aim, app, id, args.text);
     if (c) return c;
   }
+  if ((name === "type_text" || name === "press_key") && app) { const other = otherAppInput(aim, app); if (other) return other; }
   if (name !== "press_key" || !app) return null;
   const keys = keysOf(args);
   if (keys.some((k) => isAwayKey(k, aim.os)) && !asksAway(aim.said)) return `the user did not ask to hide or minimize ${app.name}. "退下" or "go away" is said to the command bar only`;

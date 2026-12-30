@@ -62,7 +62,7 @@ the desktop. `OPENSKYDIVE_TOKEN` applies here as well.
   the work (a hard puzzle ran past 16000 thinking tokens with it on); `reasoning_effort` low, high and max
   differed little. Calculator benchmark (`test/e2e-agent.js`, 5 tasks): off 5/5, median 7.7 s; high 5/5, 8.6 s.
 
-- `concurrent` (off by default; `true` turns it on): new words during a run are scheduled (`src/agent/sched.js`).
+- `concurrent` (on by default; `false` turns it off): new words during a run are scheduled (`src/agent/sched.js`).
   "停" (or "stop") stops the newest task and "全部停下" ("stop all") every task, by rule. Otherwise a small call of the
   planner model (thinking off) reads the words against the running task: a correction or addition goes into it as
   a steer; only words it calls a separate task start a new run beside it, with its own context, cursor and result

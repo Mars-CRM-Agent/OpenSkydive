@@ -1,7 +1,7 @@
 // Instruction scheduling (founder 2026-12-25): words that come while a task runs either correct or add to that task
 // (the run takes them in: loop.js steer, judged per instruction), or start an unrelated task that runs beside it with
-// its own cursor, thread and result. Behind config agent.concurrent (off by default): with it off, every word steers
-// the task in progress as before.
+// its own cursor, thread and result. Config agent.concurrent, on by default (founder 2026-12-31); `false`, which the
+// user sets, turns it off, and then every word steers the task in progress as before.
 // Rules, safest first: a run waiting on the user (hand_to_user) gets the next words; "停" stops the newest task and
 // "全部停下" all of them; words that send, pay or delete, or that correct, never start a task beside another; a task
 // beside another needs the model to call it separate (unsure: in order, in the task in progress); at most MAX_RUNS
@@ -11,6 +11,8 @@ import { ChatBrain } from "./chat.js";
 import { agentSettings, plannerConfig } from "./settings.js";
 
 export const MAX_RUNS = 3;
+/** Scheduling is on unless the user turned it off (agent.concurrent false); a setting they made either way stands. */
+export const concurrentOn = (settings) => settings?.concurrent !== false;
 const EDGE = /^[\s，,。.;；、!！?？]+|[\s，,。.;；、!！?？]+$/g;
 const STOP_ALL = /^(?:全部|全都|都|所有(?:任务)?|一起)(?:给我)?(?:停|停下|停止|停掉|别做了)(?:来|吧)?$|^stop (?:all|everything)(?: now)?$/i;
 const STOP = /^(?:停|停下|停止|停一下|先停|别做了)(?:吧)?$|^stop(?: it| now)?$/i;
@@ -45,7 +47,7 @@ export class Scheduler {
     });
   }
 
-  on(settings = agentSettings(this.runs.rt)) { return settings.concurrent === true && !this.runs.channel?.delegates?.(settings); }
+  on(settings = agentSettings(this.runs.rt)) { return concurrentOn(settings) && !this.runs.channel?.delegates?.(settings); }
   alive() { return [...this.runs.runs.values()].filter(live); }
   waiting() { return this.alive().find((r) => this.state.get(r.id) === "waiting") ?? null; }
 
@@ -120,7 +122,7 @@ export const schedulerOf = (runs) => (runs.sched ??= new Scheduler(runs));
 
 /** POST /agent/steer: through the scheduler when agent.concurrent is on, else straight to the run as before. */
 export async function steerScheduled(runs, id, text, context) {
-  if (!runs.sched && agentSettings(runs.rt).concurrent !== true) return runs.steer(id, text, context);
+  if (!runs.sched && !concurrentOn(agentSettings(runs.rt))) return runs.steer(id, text, context);
   return schedulerOf(runs).steer(id, text, context);
 }
 
@@ -143,7 +145,7 @@ const SPLIT_PROMPT = "Split the user's request to a desktop agent into separate 
 
 /** POST /agent: one start, or several side by side when agent.concurrent is on and the words hold independent tasks. */
 export async function startScheduled(runs, instruction, opts = {}) {
-  const on = agentSettings(runs.rt).concurrent === true && !runs.channel?.delegates?.(agentSettings(runs.rt));
+  const on = concurrentOn(agentSettings(runs.rt)) && !runs.channel?.delegates?.(agentSettings(runs.rt));
   const parts = on && JOINED.test(instruction) && bare(instruction).length >= 8 ? await schedulerOf(runs).split(instruction) : [instruction];
   const first = runs.start(parts[0], opts);
   if (parts.length > 1) announce(runs, first, null);
