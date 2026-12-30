@@ -53,7 +53,7 @@ public sealed partial class AgentMenuCard : Grid
         var liveOn = (decider?.Realtime ?? false) && !delegating;
         var key = string.Join("|", mode, delegating, provider, liveOn, Loc.CurrentLanguage,
             string.Join(",", decider?.Bridges?.Select(b => $"{b.Id}:{b.Label}:{b.Active}") ?? []),
-            string.Join(",", decider?.Providers?.Select(p => $"{p.Name}:{p.Model}:{p.Kind}:{p.NeedsKey}") ?? []));
+            string.Join(",", decider?.Providers?.Select(p => $"{p.Name}:{p.Model}:{p.Kind}:{p.NeedsKey}:{p.Down}") ?? []));
         if (key == shown && rows.Children.Count > 0) return;
         shown = key;
         rows.Children.Clear();
@@ -79,7 +79,10 @@ public sealed partial class AgentMenuCard : Grid
             rows.Children.Add(MakeSeparator());
             rows.Children.Add(MakeHeader(Loc.T("Agent_BuiltInModel")));
             foreach (var p in planners)
-                rows.Children.Add(MakeRow($"{p.Model} · {SourceWord(p)}", !delegating && !liveOn && provider == p.Name,
+                rows.Children.Add(p.Down == true
+                    // A local model that is not running would fail every task at once: say so and open Settings > Model.
+                    ? MenuRows.Row($"{p.Model} · {SourceWord(p)}", !delegating && !liveOn && provider == p.Name, () => { onClose(); SettingsPanes.Request(SettingsPaneId.Model); openSettings(); }, Loc.T("Agent_NotRunning"))
+                    : MakeRow($"{p.Model} · {SourceWord(p)}", !delegating && !liveOn && provider == p.Name,
                     new() { ["decider"] = "local", ["provider"] = p.Name }));
         }
         if (lives.Count > 0)
