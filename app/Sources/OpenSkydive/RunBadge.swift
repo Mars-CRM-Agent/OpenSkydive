@@ -84,6 +84,14 @@ final class RunBadge {
     }
 }
 
+private extension View {
+    /// The dark ink over a light desktop; over a dark one nothing is set, so the line looks exactly as before (an ink set
+    /// on the text itself would override the shimmer's dimming).
+    @ViewBuilder func inkOver(_ light: Bool, _ ink: Color) -> some View {
+        if light { foregroundStyle(ink) } else { self }
+    }
+}
+
 private struct RunBadgeView: View {
     @ObservedObject var model: HUDModel
     @EnvironmentObject private var tone: BackdropTone
@@ -112,12 +120,12 @@ private struct RunBadgeView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(line).font(.system(size: 14, weight: .semibold))
                     .lineLimit(heard == nil ? 2 : 1).truncationMode(.head)
-                    .foregroundStyle(tone.light ? tone.ink() : Color.primary)
+                    .inkOver(tone.light, tone.ink())
                     // Over a dark desktop the line stays exactly as before (white, dimmed to 0.45 under the band); over a
                     // light one it takes the task rows' dark ink and their dimming (TaskRow).
                     .shimmer(model.phase == .running, ink: tone.ink(), base: tone.light ? 0.7 : 0.45)
                 if let heard {
-                    Text(heard).font(.system(size: 12, weight: .medium)).foregroundStyle(tone.light ? tone.ink(TaskRow.dim) : Color.secondary)
+                    Text(heard).font(.system(size: 12, weight: .medium)).inkOver(tone.light, tone.ink(TaskRow.dim)).foregroundStyle(.secondary)
                         .lineLimit(1).truncationMode(.head)
                 }
             }
