@@ -56,7 +56,7 @@ export async function voiceRoute(req, res, url, voice) {
 }
 
 /** The HTTP server's "upgrade" handler for /voice/stream. Returns false for any other path. */
-export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = null, onHeard = () => {}, speech = SPEECH) {
+export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = null, onHeard = () => {}, speech = SPEECH, appNames = () => []) {
   if (url.pathname !== "/voice/stream") return false;
   const ws = acceptWebSocket(req, socket);
   if (!ws) return true;
@@ -79,7 +79,8 @@ export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = 
     stream ? stream.feed(samples) : pending.push(samples);
   });
   const own = url.searchParams.get("phrases") ?? "";
-  url.searchParams.set("phrases", phrasesWithNames(own)); // Mars Voice: app and site names too (names.js)
+  const installed = typeof appNames === "function" ? (appNames() ?? []) : [];
+  url.searchParams.set("phrases", phrasesWithNames(own, installed)); // Mars Voice: built-in + installed app names (names.js)
   const hotwords = localPhrases(own); // on-device models: the user's words and the built-in names (names.js)
   const fallbackId = id === MARS_VOICE ? pickFallback(voice, url.searchParams.get("fallback"), log) : null;
   const cloud = fallbackId ? (cb) => openWithFallback({ account, params: url.searchParams, hotwords, voice, fallbackId, onResult: cb, log })

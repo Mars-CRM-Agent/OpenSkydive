@@ -10,7 +10,11 @@ export const BUILTIN_NAMES = [
   "支付宝", "闲鱼", "美团", "饿了么", "哔哩哔哩", "B站", "知乎", "微博", "百度", "高德地图", "剪映", "豆包",
   "Shopee", "Lazada", "TikTok", "Amazon", "Shopify", "WhatsApp", "Telegram", "YouTube", "ChatGPT", "Gemini",
   "Excel", "Word", "PowerPoint", "Outlook", "Notion", "Figma", "Canva",
+  "Microsoft Edge", "Edge", "Calculator", "Notepad", "Chrome", "Safari", "Finder", "TextEdit",
+  "Pages", "Keynote", "Numbers", "QuickTime Player", "Shortcuts", "Reminders", "File Explorer",
 ];
+
+const EXCLUDED_PHRASES = /^(openskydive|mars)$/i;
 
 const MAX_WORDS = 100;
 
@@ -43,7 +47,10 @@ export function localPhrases(phrases = "", env = process.env) {
     .filter((w) => w && !seen.has(w.toLowerCase()) && seen.add(w.toLowerCase())).slice(0, MAX_WORDS).join(",");
 }
 
-/** A comma-separated phrase list (the `phrases` query of /voice/stream) with the built-in names added. */
-export function phrasesWithNames(phrases = "") {
-  return withBuiltinNames(String(phrases ?? "").split(/[,，、\n]/)).join(",");
+/** A comma-separated phrase list (the `phrases` query of /voice/stream) with built-in and installed app names added. */
+export function phrasesWithNames(phrases = "", extra = []) {
+  const appTerms = (Array.isArray(extra) ? extra : [])
+    .map((w) => (typeof w === "string" ? w.trim() : ""))
+    .filter((w) => w && w.length <= 32 && !EXCLUDED_PHRASES.test(w));
+  return withBuiltinNames([...String(phrases ?? "").split(/[,，、\n]/), ...appTerms]).join(",");
 }
