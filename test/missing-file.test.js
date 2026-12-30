@@ -16,6 +16,8 @@ test("MissingFiles keeps the file open_app reported missing, unless the words as
   m.note("open_app", gone.text);
   m.note("click", "error: open Excel: other.xlsx does not exist yet.");
   assert.deepEqual(m.files, ["sched-QX9.xlsx"]);
+  m.note("open_app", "error: open C:\\Program Files\\Microsoft Office\\root\\Office16\\EXCEL.EXE: C:\\Users\\u\\sched-QX9b.xlsx does not exist yet. If an app was just saving it, observe that app before opening it again.");
+  assert.deepEqual(m.files, ["sched-QX9.xlsx", "sched-QX9b.xlsx"], "a Windows app path and file path");
   assert.equal(m.active(said), true);
   assert.equal(m.active(["新建一个名叫 sched-QX9 的文件"]), false);
   assert.equal(m.active(["create a file named sched-QX9"]), false);
@@ -59,10 +61,14 @@ test("a document the app shows from another folder is not a missing file", async
   assert.deepEqual(m.files, ["QX9.txt"]);
 });
 
-test("a run that typed the missing file's name goes back once whatever the verdict says, then ends not done", async () => {
+test("a run that saved and typed the missing file's name goes back once whatever the verdict says, then ends not done", async () => {
   const v = new Verifier({ said: () => said });
-  v.note([gone, { ...call("type_text", { app: "Excel", text: "香蕉" }), text: "ok: typed", app: "Excel", state: "A1 香蕉" },
-    { ...call("type_text", { app: "Excel", text: "sched-QX9.xlsx" }), text: "ok: typed", app: "Excel", state: "Save As" }]);
+  const typedName = { ...call("type_text", { app: "Excel", text: "sched-QX9.xlsx" }), text: "ok: typed", app: "Excel", state: "Open" };
+  // Typed into an Open box only: it may still find the file in another folder, so nothing is said yet.
+  v.note([gone, typedName]);
+  assert.equal(v.missing.made(said, v.typed), null);
+  v.note([{ ...call("press_key", { app: "Excel", key: "F12" }), text: "ok: pressed", app: "Excel", state: "Save As" },
+    { ...call("type_text", { app: "Excel", text: "香蕉" }), text: "ok: typed", app: "Excel", state: "A1 香蕉" }]);
   const first = await v.review(tools, judgeSays("- file: shown\nDONE"), "我新建了 sched-QX9.xlsx 并写上了香蕉");
   assert.match(first.push, /does not exist, and this run then typed that name/);
   assert.ok(first.push.includes(DONT_MAKE));

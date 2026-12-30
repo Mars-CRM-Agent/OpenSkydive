@@ -7,12 +7,15 @@
 // named file missing:
 // 1. the planner's own NOT DONE ends the run, before any check can send it back;
 // 2. a NOT DONE verdict that sends the run back says not to make the missing file in place of opening it;
-// 3. a run that typed the missing file's name (a Save As box, a new document named after it) made the file in its
+// 3. a run that pressed a save key and typed the missing file's name (a Save As box, a new document named after it) made the file in its
 //    place, so it ends not done whatever it answers: unasked, a Windows run did exactly that, and the verdict, seeing a
 //    window with the name, called it done (scheduling bench one-fails, 2026-12-30).
 // A request that asks to make a file (新建, create) is not affected: making it is the task.
 
-const GONE = /^error: open [^:]+: (.+?) does not exist yet\b/;
+// The app may be a Windows path ("C:\\Program Files\\...\\EXCEL.EXE"): its drive colon is not the end of the app.
+const GONE = /^error: open (?:[A-Za-z]:)?[^:]+: (.+?) does not exist yet\b/;
+// A key that saves the document in front (Save, Save As): after a named file was reported missing, it makes one.
+const SAVE = /^(?:(?:ctrl|cmd|command)\+(?:shift\+)?s|f12)$/i;
 const MAKE = /新建|创建|建立|另存|\b(create|new|make|save as)\b/i;
 
 export const DONT_MAKE = "If a file the request names does not exist, never create, save or rename a file under that name in " +
@@ -21,8 +24,10 @@ export const DONT_MAKE = "If a file the request names does not exist, never crea
 export class MissingFiles {
   constructor() { this.files = []; }
 
-  // One tool result: open_app's error for a file that does not exist.
-  note(name, text) {
+  // One tool result: open_app's error for a file that does not exist, or (args) a save key pressed after one.
+  note(name, text, args) {
+    const keys = [].concat(args?.keys ?? args?.key ?? []);
+    if (name === "press_key" && this.files.length && keys.some((k) => SAVE.test(String(k).replace(/\s+/g, "")))) this.saved = true;
     if (name !== "open_app") return;
     const m = GONE.exec(text ?? "");
     const file = m?.[1].split(/[\\/]/).pop();
@@ -33,7 +38,7 @@ export class MissingFiles {
   // in its own words that the file was not found (rule 1 then ends the run); asked again, the run ends not done.
   // typed: Verifier.typed (app -> texts type_text sent there). {push}, {end} or null.
   made(said = [], typed = new Map()) {
-    if (!this.active(said)) return null;
+    if (!this.active(said) || !this.saved) return null; // typed into an Open box only, it may still have found the file
     const all = [...typed.values()].flat().join("\n");
     const file = this.files.find((f) => { const stem = f.replace(/\.[^.]+$/, ""); return stem.length > 1 && all.includes(stem); });
     if (!file) return null;

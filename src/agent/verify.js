@@ -199,7 +199,7 @@ export class Verifier {
     this.ledger.note(results);
     for (const r of results) {
       const name = r.call.function.name;
-      this.missing.note(name, r.text);
+      this.missing.note(name, r.text, argsOf(r.call));
       if (ok(r.text)) this.okTools.add(name);
       if (ok(r.text) && makes(name, argsOf(r.call))) this.made.add(name);
       if (isNativeTool(name) && ok(r.text)) { this.acted = true; this.looked = true; continue; }
