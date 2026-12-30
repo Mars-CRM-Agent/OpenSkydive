@@ -85,6 +85,25 @@ function otherWindow(aim, app, args) {
   return `no app here is called "${r.name}", and the window of ${app.name} is not it. ${near.length ? `Ask the user one short question: do they mean ${near.map((a) => a.name).join(" or ")}?` : `Tell the user "${r.name}" was not found`}, and leave this window as it is${button ? "" : `. Only if "${r.name}" is something shown inside ${app.name} now, click again`}`;
 }
 
+// A window row of a document app (native winrows.js, DocWindows) whose document the user did not name, while they named
+// another of its windows: a task that had waited for Word chose the row of the window input went to, the document the
+// task before it had just finished, wrote and undid there, then retyped that document's text and left a literal "\n"
+// in it (scheduling bench three-in-one, Windows, 2026-12-30). Refused once per window; the words of every instruction
+// of the run count, so a run asked for two documents may choose either.
+const ROW = /^\s*(\d+) standard window (.+?), Help: (?:the window of|another window of) /gm;
+const docName = (title) => title.replace(/\s+[-–—]\s+[^-–—]+$/, "").replace(/\.\w{2,5}$/, "").trim().toLowerCase();
+function wrongDocument(aim, args) {
+  if (!Number.isInteger(args.element)) return null;
+  const rows = [...String(aim.run.rt?.engine?.x?.dumps?.get(args.app) ?? "").matchAll(ROW)].map((m) => ({ i: Number(m[1]), title: m[2], doc: docName(m[2]) }));
+  const hit = rows.find((r) => r.i === args.element);
+  if (!hit || aim.refused.has(`doc:${hit.title}`)) return null;
+  const words = [].concat(aim.run.said ?? aim.said).join("\n").toLowerCase();
+  const named = rows.filter((r) => r.doc.length > 1 && words.includes(r.doc));
+  if (!named.length || named.some((r) => r.doc === hit.doc)) return null;
+  aim.refused.add(`doc:${hit.title}`);
+  return `element ${hit.i} is the window "${hit.title}", which the user did not name. Click the row of the document the user named: ${named.map((r) => `${r.i} "${r.title}"`).join(", ")}`;
+}
+
 // Every refusal that has the planner speak to the user asks for the language of what the user said: the refusals are
 // English, and a planner that copies one answered a Chinese sentence in English (Windows, 2026-12-28).
 const SPEAKS = /\b(?:tell|ask) the user\b|\banswer with\b/i, IN_THEIR_LANGUAGE = "Answer in the language of the user's sentence";
@@ -117,7 +136,7 @@ async function why(aim, name, args, { known }) {
   if (name === "open_app" && (args.url || args.search)) return strayWeb(aim, args);
   if ((name === "open_app" && !args.file) || name === "activate_app") return app ? wrongTarget(aim, app) : null;
   if (name === "quit_app" && LEAVE_FULL.test(aim.said) && !asksQuit(aim.said)) return `the user asked to leave full screen, not to quit ${app?.name ?? id}. Take its window out of full screen with press_key ${aim.os === "win32" ? "F11" : "ctrl+cmd+f"} if it still is`;
-  if (name === "click" && app) return otherWindow(aim, app, args);
+  if (name === "click" && app) return otherWindow(aim, app, args) ?? wrongDocument(aim, args);
   if (name === "type_text" && aim.os === "win32" && typeof args?.text === "string") {
     const c = await calcPrecedenceRefusal(aim, app, id, args.text);
     if (c) return c;
