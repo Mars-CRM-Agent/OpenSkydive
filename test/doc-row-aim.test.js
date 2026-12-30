@@ -46,3 +46,11 @@ test("typing or keys into an app no instruction names, while the user named one,
   const both = ["在 TextEdit 的 steer-sa 文档末尾另起一行写上：苹果", ...words];
   assert.equal(await refuse(aimFor(both), "type_text", { app: te.id, text: "苹果" }, deps), null, "an app an earlier instruction of the run names");
 });
+
+test("one app under two entries is the one named: no refusal for Notepad.exe after 记事本", async () => {
+  const pkg = { id: "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App", name: "记事本", running: false };
+  const exe = { id: "Notepad.exe", name: "Notepad", running: true };
+  const aim = { said: "打开记事本，写上开会时间是下午3点。", request: { app: pkg, name: "记事本" }, os: "win32", refused: new Set(),
+    entry: (id) => (id === exe.id ? exe : id === pkg.id ? pkg : null), run: { said: ["打开记事本，写上开会时间是下午3点。"], rt: { engine: { x: { dumps: new Map() } } } } };
+  assert.equal(await refuse(aim, "type_text", { app: "Notepad.exe", text: "开会时间是下午3点。" }, deps), null);
+});
