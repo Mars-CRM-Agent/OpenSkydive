@@ -12,6 +12,20 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 - Signing in from the website no longer fails when you turn a VPN or proxy off (or on) after OpenSkydive started: the app now follows the change on its next try instead of reporting that it could not reach the server. (macOS and Windows)
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
 
+## [v0.1.71](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.71) - 2026-12-30
+
+### Fixed
+
+- Spoken answers finish a long first sentence instead of stopping at a comma (#410)
+
+### Changes
+
+- Voice: narrow home-path fuzzy match to intermediate directories only
+- Voice: fuzzy-match existing home folders and include app names in ASR phrases
+- Voice clarify: narrow compound-name check and add negative tests
+- Voice clarify: skip asking when heard word is part of matched app name
+- Windows Calculator: parse thousands-separated display values
+
 ## [v0.1.70](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.70) - 2026-12-30
 
 ### Fixed
