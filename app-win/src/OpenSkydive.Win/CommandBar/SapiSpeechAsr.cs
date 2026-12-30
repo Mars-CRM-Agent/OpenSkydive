@@ -10,7 +10,7 @@ namespace OpenSkydive.CommandBar;
 public sealed class SapiSpeechAsr : IDisposable
 {
     SpeechRecognitionEngine? engine;
-    bool stopped, finishing, fromFile;
+    volatile bool stopped, finishing, fromFile;
 
     /// <summary>Why the last start failed, or <see cref="SpeechTrouble.None"/>.</summary>
     public SpeechTrouble Trouble { get; private set; }
@@ -34,20 +34,23 @@ public sealed class SapiSpeechAsr : IDisposable
     /// Starts listening on the default microphone, or on <paramref name="waveFile"/> for a scripted take (its end reads as
     /// silence, as a microphone never ends by itself); returns an error, or null once listening.
     /// </summary>
-    public string? Start(string bcp47, string? waveFile, Action<string> onPartial, Action<string> onUtterance, Action onFinished, Action<string> onError)
+    public string? Start(string bcp47, string? waveFile, Action<string> onPartial, Action<string> onUtterance, Action onFinished, Action<string> onError, Func<bool> canceled)
     {
         Trouble = SpeechTrouble.None;
         var openingAudio = false;
         try
         {
             if (Find(bcp47) is not { } info) { Trouble = SpeechTrouble.NoRecognizer; return $"no desktop speech recognizer for {bcp47}"; }
+            if (canceled()) return "canceled";
             engine = new SpeechRecognitionEngine(info);
             engine.LoadGrammar(new DictationGrammar());
+            if (canceled()) { Cancel(); return "canceled"; }
             fromFile = !string.IsNullOrEmpty(waveFile);
             openingAudio = true;
             if (!fromFile) engine.SetInputToDefaultAudioDevice();
             else engine.SetInputToWaveFile(waveFile);
             openingAudio = false;
+            if (canceled()) { Cancel(); return "canceled"; }
             engine.SpeechHypothesized += (_, e) =>
             {
                 if (!stopped && !string.IsNullOrWhiteSpace(e.Result.Text)) onPartial(e.Result.Text);

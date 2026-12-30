@@ -16,10 +16,19 @@ public static class SpeechLanguages
     /// Windows speech is set to, then any installed dictation language; returned as Windows names its pack ("zh-Hans-CN").
     /// With no dictation pack at all, the first of those an offline desktop recognizer serves, else "en-US".
     /// </summary>
-    public static string Resolve(string picked)
+    public static string Resolve(string picked) => Resolve(picked, InputLanguage());
+
+    // Read the user's active input method on the window thread before enumerating packs on a worker.
+    internal static string InputLanguage()
+    {
+        try { return Windows.Globalization.Language.CurrentInputMethodLanguageTag ?? ""; }
+        catch { return ""; }
+    }
+
+    internal static string Resolve(string picked, string input)
     {
         if (!string.IsNullOrWhiteSpace(picked)) return picked.Trim();
-        var candidates = Candidates().Where(t => t.Length > 0).ToList();
+        var candidates = Candidates(input).Where(t => t.Length > 0).ToList();
         foreach (var candidate in candidates)
             if (WindowsSpeechAsr.Match(candidate) is { } tag) return tag;
         return Choices().FirstOrDefault()
@@ -27,14 +36,12 @@ public static class SpeechLanguages
             ?? "en-US";
     }
 
-    static IEnumerable<string> Candidates()
+    static IEnumerable<string> Candidates(string input)
     {
-        string? tag = null;
-        try { tag = Windows.Globalization.Language.CurrentInputMethodLanguageTag; } catch { }
-        if (!string.IsNullOrEmpty(tag)) yield return tag;
+        yield return input;
         yield return CultureInfo.InstalledUICulture.Name;
         yield return CultureInfo.CurrentUICulture.Name;
-        tag = null;
+        string? tag = null;
         try { tag = SpeechRecognizer.SystemSpeechLanguage?.LanguageTag; } catch { }
         if (!string.IsNullOrEmpty(tag)) yield return tag;
     }

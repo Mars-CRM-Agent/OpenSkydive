@@ -11,7 +11,7 @@ namespace OpenSkydive.CommandBar;
 public sealed class WindowsSpeechAsr : IDisposable
 {
     SpeechRecognizer? recognizer;
-    bool stopped;
+    volatile bool stopped;
 
     /// <summary>Why the last start failed, or <see cref="SpeechTrouble.None"/>.</summary>
     public SpeechTrouble Trouble { get; private set; }
@@ -64,12 +64,13 @@ public sealed class WindowsSpeechAsr : IDisposable
         catch { return null; }
     }
 
-    public async Task<string?> StartAsync(string bcp47, Action<string> onPartial, Action<string> onUtterance, Action onFinished, Action<string> onError)
+    public async Task<string?> StartAsync(string language, Action<string> onPartial, Action<string> onUtterance, Action onFinished, Action<string> onError, Func<bool> canceled)
     {
         Trouble = SpeechTrouble.None;
         try
         {
-            var lang = new Language(Match(bcp47) ?? bcp47);
+            if (canceled()) return "canceled";
+            var lang = new Language(language);
             recognizer = new SpeechRecognizer(lang);
             recognizer.Constraints.Add(new SpeechRecognitionTopicConstraint(SpeechRecognitionScenario.Dictation, "dictation"));
             var compile = await recognizer.CompileConstraintsAsync();
@@ -79,6 +80,7 @@ public sealed class WindowsSpeechAsr : IDisposable
                 return $"Windows speech constraint compile failed: {compile.Status}";
             }
 
+            if (canceled()) return "canceled";
             recognizer.HypothesisGenerated += (_, args) =>
             {
                 if (!stopped && !string.IsNullOrWhiteSpace(args.Hypothesis.Text))
