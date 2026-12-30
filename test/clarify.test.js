@@ -47,6 +47,7 @@ test("asks when a real word was swapped for a name; corrects a misspelling witho
   assert.equal(swapAsk("帮我在 h 里 search 一下 shoppie seller center", "帮我在 Edge 里 search 一下 Shopee seller center", V), null);
   assert.equal(swapAsk("打开 turn 后台", "打开 turn 后台", V), null, "nothing swapped");
   assert.equal(swapAsk("用 Edge 搜索今天的新闻", "用 Edge 搜索今天的新闻。", V), null, "an ordinary take");
+  assert.equal(swapAsk("In quick time, go to the frame where the screen turns red.", "In QuickTime Player, go to the frame where the screen turns red.", [...V, "QuickTime Player"]), null, "compound app name containing heard word does not ask");
 });
 
 test("a run with a pending question gets no tool on its first turn, and tools after the answer", async () => {

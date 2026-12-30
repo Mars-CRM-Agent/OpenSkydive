@@ -52,5 +52,9 @@ export function swapAsk(heard, rewritten, vocabulary = []) {
   const gone = (was.match(/[a-z][a-z0-9+.-]*/g) ?? []).filter((w) => !new RegExp(`(^|[^a-z])${w.replace(/[.+]/g, "\\$&")}([^a-z]|$)`).test(low));
   const real = gone.find((w) => REAL.has(w));
   const name = vocabulary.find((v) => typeof v === "string" && v.trim() && low.includes(v.toLowerCase()) && !was.includes(v.toLowerCase()));
-  return real && name ? `whether they mean ${name} or "${real}" (the word as heard)` : null;
+  if (!real || !name) return null;
+  // A word that is already part of the matched vocabulary name (e.g. "quick time" -> "QuickTime Player")
+  // is a spacing/casing normalization, not a different meaning.
+  if (name.toLowerCase().includes(real)) return null;
+  return `whether they mean ${name} or "${real}" (the word as heard)`;
 }
