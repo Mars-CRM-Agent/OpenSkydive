@@ -71,7 +71,7 @@
 "Microphone" = "麦克风";
 "Lets OpenSkydive look at the one window it is working in, even behind other windows." = "让 OpenSkydive 查看它正在操作的那个窗口，即使窗口被其他窗口挡住。";
 "Lets it read buttons and fields and click or type in background apps without moving your pointer." = "让它读取按钮和输入框，并在后台 App 中点按或输入，不移动你的指针。";
-"Only while you speak a task. Speech is turned into text on this Mac when macOS supports it." = "仅在你说出任务时使用。macOS 支持时，语音在这台 Mac 上转成文字。";
+"Only while it listens: in voice mode, or for your answer to a question it reads aloud. Depending on the voice model, speech becomes text on this Mac or in the cloud." = "只在聆听时使用：语音模式中，或听你回答它朗读的问题。语音按所选语音模型，在这台 Mac 上或云端转成文字。";
 
 /* Settings: tabs and General */
 "General" = "通用";

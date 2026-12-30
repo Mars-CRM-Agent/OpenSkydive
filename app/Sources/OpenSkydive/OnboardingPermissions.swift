@@ -99,7 +99,7 @@ struct PermissionRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(permission.title).font(.system(size: 15, weight: .semibold))
                 Text(permission.detail).font(.system(size: 11)).foregroundStyle(Onb.secondary)
-                    .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(5).fixedSize(horizontal: false, vertical: true)
                 if stressed {
                     Text("Most often missed: once it is open, if OpenSkydive is not in the list, drag the tile below into it.")
                         .font(.system(size: 11, weight: .semibold)).foregroundStyle(Onb.accent)

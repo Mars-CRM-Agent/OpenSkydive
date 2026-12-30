@@ -19,7 +19,7 @@ enum Permission: String, CaseIterable, Identifiable {
         switch self {
         case .screen: return String(ui: "Lets OpenSkydive look at the one window it is working in, even behind other windows.")
         case .accessibility: return String(ui: "Lets it read buttons and fields and click or type in background apps without moving your pointer.")
-        case .microphone: return String(ui: "Only while you speak a task. Speech is turned into text on this Mac when macOS supports it.")
+        case .microphone: return String(ui: "Only while it listens: in voice mode, or for your answer to a question it reads aloud. Depending on the voice model, speech becomes text on this Mac or in the cloud.")
         }
     }
 
