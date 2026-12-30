@@ -40,6 +40,7 @@ struct PermissionsPage: View {
                         PermissionRow(permission: p, granted: status.granted[p] == true)
                     }
                 }
+                .clipShape(RoundedRectangle(cornerRadius: 18)) // a highlighted first or last row follows the card's corners
                 .background(RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(0.07)))
                 .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.1)))
                 .offset(y: cardDrop)
@@ -130,8 +131,8 @@ struct PermissionRow: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .background(RoundedRectangle(cornerRadius: 14).fill(stressed ? Onb.accent.opacity(0.12) : .clear))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(stressed ? Onb.accent.opacity(0.6) : .clear))
+        .background(Rectangle().fill(stressed ? Onb.accent.opacity(0.12) : .clear))
+        .overlay(Rectangle().strokeBorder(stressed ? Onb.accent.opacity(0.6) : .clear))
     }
 }
 
