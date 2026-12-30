@@ -133,6 +133,26 @@ can both be counted.
 | `quota` | the hosted plan's credits ran out or no plan is active |
 | `other` | anything else |
 
+#### Run end codes
+
+A `run` that ended unfinished for one of these reasons carries its own code instead of `other` (or `model` for a
+local model that is not running), picked on the device from the run's internal end message (`src/telemetry/run-code.js`).
+Like every code, it is a fixed word: no text the user or the model wrote is sent.
+
+| Code | Meaning |
+|---|---|
+| `not_done` | the planner itself answered that the task was not done, or that it failed |
+| `not_verified` | the run's own check did not confirm the result |
+| `high_risk` | an act on a high-risk app was refused and nothing else did the job |
+| `no_answer` | the model gave no answer |
+| `credit_cap` | paused at the per-task hosted credit cap |
+| `turn_budget` | paused at the turn budget, or because it kept repeating the same steps |
+| `not_front` | the app the user asked for did not come to the front |
+| `local_down` | the local planner model server did not answer |
+
+The server accepts them from migration `*_openskydive_activity_error_codes` (Mars_CRM); an older server drops a
+record that carries one, so a client sends them only once production accepts them.
+
 ## Device
 
 Each upload carries the device once, not per record: `app_version`, `platform` (`darwin` or `win32`),

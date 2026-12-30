@@ -37,7 +37,7 @@ import { VoiceOut } from "./voiceout.js"; import { claimCheck } from "./voicegat
 import { SpokenLines } from "./tts.js"; import { mergeStepsOn, skipClosingOn } from "./closing.js";
 import { refreshCatalog } from "./voiceconf.js"; import { typedStart } from "./typed-show.js";
 import { steerRun, voiceStart } from "./steer.js";
-import { changeJudge } from "../consent/change/index.js";
+import { changeJudge } from "../consent/change/index.js"; import { runFlags } from "../telemetry/run-code.js";
 import { appRun } from "./direct.js"; import { mathRun } from "./math-direct.js"; import { aimRun } from "./aim.js"; import { AppMemory } from "../apps/memory.js";
 
 const KEEP_EVENTS = 2000;
@@ -206,7 +206,7 @@ export class RunManager {
     // A local planner that refused the connection: the next words go to the MCP agent (reach.js).
     if (isLocal(p) && /fetch failed|ECONNREFUSED/i.test(run.result.text ?? "")) this.reach.mark(p, false);
     const planner = isCloud(p.name) ? `hosted:${p.model ?? p.name}` : isLocal(p) ? "local" : "byok";
-    this.rt.usage?.run({ result: run.result, message: run.endMessage, apps: [...run.appsUsed], planner, at: run.stats.started });
+    this.rt.usage?.run({ result: run.result, message: run.endMessage, apps: [...run.appsUsed], planner, at: run.stats.started, flags: runFlags(run, isLocal(p)) });
   }
 
   // A run decided by the attached MCP agent, on a thread picked like start() does. The built-in
