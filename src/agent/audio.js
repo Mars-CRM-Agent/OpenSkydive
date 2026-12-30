@@ -2,6 +2,7 @@
 // no speech recognizer and no /agent/intent call in between. The app streams binary frames of PCM16 LE, 16 kHz
 // mono, 20 to 40 ms each, and may send text frames: {"type":"context","context":{...}} (what was under the
 // pointer, as for POST /agent) and "Done" (the take ended). ?ptt=1 marks push-to-talk: all of it is for the agent.
+// ?wait=1 (voice mode the app started by itself) opens the listener's Live session only on speech (listen-wait.js).
 // Where the audio goes is picked when speech starts (a loud chunk after a pause), never in mid-utterance:
 //   - into the running realtime planner's own Live session (RealtimeBrain.sendAudio), which hears the user and
 //     changes course in its next generation; what it heard joins the run's words and its thread (kind "voice");
@@ -14,6 +15,7 @@
 import { acceptWebSocket } from "../voice/ws.js";
 import { RealtimeBrain } from "./realtime.js";
 import { Listener } from "./listener.js";
+import { SpeechWait } from "./listen-wait.js";
 import { Gain } from "../voice/gain.js";
 import { SPEECH } from "../voice/speech-log.js";
 import { tidy } from "../voice/live.js";
@@ -27,7 +29,8 @@ export function audioUpgrade(req, socket, url, runs, log = () => {}, { open } = 
   if (req.headers.origin) { socket.end("HTTP/1.1 403 Forbidden\r\n\r\n"); return true; }
   const ws = acceptWebSocket(req, socket);
   if (!ws) return true;
-  const s = new AudioSession({ runs, ws, log, ptt: url.searchParams.get("ptt") === "1", open });
+  const ptt = url.searchParams.get("ptt") === "1";
+  const s = new AudioSession({ runs, ws, log, ptt, wait: !ptt && url.searchParams.get("wait") === "1", open });
   ws.on("message", (m) => s.message(m));
   ws.on("close", () => s.close());
   s.start();
@@ -35,7 +38,7 @@ export function audioUpgrade(req, socket, url, runs, log = () => {}, { open } = 
 }
 
 export class AudioSession {
-  constructor({ runs, ws, log = () => {}, ptt = false, open }) {
+  constructor({ runs, ws, log = () => {}, ptt = false, wait = false, open }) {
     Object.assign(this, { runs, ws, log });
     this.closed = false;
     this.route = "listener";
@@ -51,12 +54,13 @@ export class AudioSession {
       // about 100 ms after their transcript).
       onAnswer: () => { if (this.ending) this.finish(); },
     });
+    this.wait = wait ? new SpeechWait(this.listener, { log }) : null;
   }
 
   send(v) { if (!this.closed) this.ws.send(JSON.stringify(v)); }
 
   start() {
-    this.listener.start().then(() => {
+    (this.wait ? this.listener.prepare() : this.listener.start()).then(() => {
       this.log("voice: realtime audio ready");
       this.send({ type: "ready", route: this.route });
     }, (e) => this.fail(e));
@@ -94,7 +98,8 @@ export class AudioSession {
     }
     if (this.route === "brain" && this.brain?.sendAudio(Buffer.from(pcm).toString("base64"))) return;
     if (this.route === "brain") this.pick(); // the run ended or its session closed: the listener hears the rest
-    this.listener.audio(pcm);
+    if (this.wait) this.wait.audio(raw, pcm);
+    else this.listener.audio(pcm);
   }
 
   // The executing agent hears the user itself while it is a realtime planner with an open session.

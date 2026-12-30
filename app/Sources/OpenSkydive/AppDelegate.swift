@@ -85,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // Once per release, after onboarding: what changed since the last one this user saw.
             showWhatsNew(activate: false)
         }
+        if !scripted { startVoiceOnLaunch() } // Settings > Voice (VoiceOnLaunch); starts once the service is up
         // Links that launched the app waited for the command bar (LinkInbox); they come last, in order.
         handleLinks(links.open())
     }

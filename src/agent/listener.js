@@ -50,13 +50,36 @@ export class Listener {
   }
 
   async start() {
+    await this.prepare();
+    await this.connect();
+  }
+
+  // Picks the provider and its key (a missing key is refused at once) without opening a session.
+  async prepare() {
     const settings = agentSettings(this.runs.rt);
     const { provider, apiKey } = liveProvider(this.runs.rt.cfg.providers, settings.provider);
     if (!apiKey) throw new Error(NO_LIVE_KEY);
     this.provider = provider;
     this.apiKey = apiKey;
-    await this.connect();
     this.off = this.runs.subscribe((ev) => this.event(ev), this.runs.seq);
+  }
+
+  // Waiting for speech (listen-wait.js): the session opens on speech, closes after a quiet spell, and one that
+  // Live ends is opened again only by the next speech.
+  get awake() { return Boolean(this.session || this.opening); }
+
+  wake() {
+    if (this.awake || this.closed) return;
+    this.lazy = true;
+    this.opening = this.connect().catch((e) => this.onFail(e)).finally(() => { this.opening = null; });
+  }
+
+  sleep() {
+    const s = this.session;
+    this.session = null;
+    this.pending = [];
+    this.pendingBytes = 0;
+    s?.close();
   }
 
   async connect() {
@@ -75,7 +98,7 @@ export class Listener {
 
   reopen() {
     this.session = null;
-    if (this.closed) return;
+    if (this.closed || this.lazy) return;
     if (++this.failures > 3) { this.onFail(new Error("Gemini Live keeps closing the voice session")); return; }
     setTimeout(() => { if (!this.closed) this.connect().catch(() => this.reopen()); }, 300 * this.failures);
   }
@@ -93,6 +116,7 @@ export class Listener {
 
   audio(pcm) {
     if (this.session) return this.session.audio(pcm);
+    if (this.lazy && !this.opening) return; // asleep: nothing is kept for a session that is not opening
     if (this.pendingBytes + pcm.length > MAX_PENDING) return;
     this.pending.push(pcm);
     this.pendingBytes += pcm.length;

@@ -18,7 +18,7 @@ enum SpeechEngine {
     /// Mars Voice (MarsVoice): streamed to the service like a local model, which relays it to the account server.
     case mars(port: Int, locale: Locale)
     /// Realtime audio (LiveAudio): raw audio to the executing agent; `onEvent` says what the service did with it.
-    case live(port: Int, pushToTalk: Bool, context: [String: Any]?, onEvent: (LiveAudioEvent) -> Void)
+    case live(port: Int, pushToTalk: Bool, waitsForSpeech: Bool, context: [String: Any]?, onEvent: (LiveAudioEvent) -> Void)
 }
 
 @MainActor
@@ -133,8 +133,8 @@ final class SpeechInput {
                 (recognizer as? LocalASR)?.onEndpoint = onMain { $0.serverEnded = Date().addingTimeInterval(-VoicePause.serverHang) }
                 joinsSegments = continuous
                 endpointed = true
-            case .live(let port, let pushToTalk, let context, let onEvent):
-                recognizer = LiveAudioInput(port: port, pushToTalk: pushToTalk, context: context, onPartial: partial,
+            case .live(let port, let pushToTalk, let waitsForSpeech, let context, let onEvent):
+                recognizer = LiveAudioInput(port: port, pushToTalk: pushToTalk, waitsForSpeech: waitsForSpeech, context: context, onPartial: partial,
                                             onEvent: { e in onMain { _ in onEvent(e) }() }, onFinished: finished, onError: failed)
                 streamingUtterances = true
                 keepsOpen = true
