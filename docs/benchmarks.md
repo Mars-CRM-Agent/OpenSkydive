@@ -22,33 +22,34 @@ Machine-readable: [`bench/results/scoreboard.json`](../bench/results/scoreboard.
 | Runs where software moved the pointer | 0 | 0 | 0 |
 | Runs where the task's app came to the front | 0 | 0 | 0 |
 | Most extra system event taps while working | 0 | 6 | 0 |
-| Runs that left a process behind | 0 | 1 | 0 |
-| Tool version | 0.1.68 | 26.1218.102019 | agent-desktop 1.4.1 |
-| Measured | 2026-12-29, 5 reps, repo eeaf40b9d20c | 2026-12-29, 5 reps, repo eeaf40b9d20c | 2026-12-29, 5 reps, repo eeaf40b9d20c |
+| Runs that left a process behind | 0 | 0 | 0 |
+| Tool version | 0.1.71 | 26.1218.102019 | agent-desktop 1.4.1 |
+| Measured | 2026-12-30, 5 reps, repo 40a7a6142e3c | 2026-12-30, 5 reps, repo 40a7a6142e3c | 2026-12-30, 5 reps, repo 40a7a6142e3c |
 
 | Task (median ms, passed/runs) | OpenSkydive | ChatGPT app runtime | agent-desktop |
 |---|---|---|---|
-| calculator-keys | **335 (5/5)** | 1145 (5/5) | 2390 (5/5) |
-| calculator-ax-clicks | **145 (5/5)** | 715 (5/5) | 1830 (5/5) |
-| textedit-unicode | **87 (5/5)** | 6771 (5/5) | 159 (5/5) |
-| settings-read-pane | **335 (5/5)** | 1034 (5/5) | 372 (5/5) |
-| preview-zoom | **334 (5/5)** | 898 (5/5) | 1007 (5/5) |
-| stocks-catalyst-click | **553 (5/5)** | 754 (4/5) | 1165 (5/5) |
-| finder-scroll-list | 699 (5/5) | 4642 (5/5) | **468 (5/5)** |
+| calculator-keys | **330 (5/5)** | 370 (5/5) | 993 (5/5) |
+| calculator-ax-clicks | **160 (5/5)** | 492 (5/5) | 1814 (5/5) |
+| textedit-unicode | **93 (5/5)** | 6403 (5/5) | 146 (5/5) |
+| settings-read-pane | **178 (5/5)** | 543 (5/5) | 263 (5/5) |
+| preview-zoom | **238 (5/5)** | 620 (5/5) | 961 (5/5) |
+| stocks-catalyst-click | **458 (5/5)** | 510 (4/5) | 800 (5/5) |
+| finder-scroll-list | 486 (5/5) | 3078 (5/5) | **292 (5/5)** |
 
 Machine: Mac17,15, Apple M5 Ultra, 30 cores, 96 GB, macOS 27.2.1, Node v25.9.0.
 <!-- scoreboard:end -->
 
-Notes on the 2026-12-29 (UTC) run: one run failed and none was skipped. The ChatGPT app runtime failed its fourth
-`stocks-catalyst-click` run (`"Apple Inc." not selected`; the row value remained unchanged) and left one process
-behind on reset. OpenSkydive (35/35) and `agent-desktop` (35/35) passed every run; `agent-desktop` was faster on
-`finder-scroll-list` (468 ms vs 699 ms). Average host CPU use was 75–83% during each tool's part of the run
-(spread 7.9 percentage points across the three tools).
+Notes on the 2026-12-30 (UTC) run: one run failed and none was skipped. The ChatGPT app runtime failed its first
+`stocks-catalyst-click` run (`"Apple Inc." not selected`). OpenSkydive (35/35) and `agent-desktop` (35/35) passed
+every run; `agent-desktop` was faster on `finder-scroll-list` (292 ms vs 486 ms). Average host CPU use was 23–27%
+during each tool's part of the run (spread 4 percentage points across the three tools).
 
-This run was measured on the primary Mac Studio (Apple M5 Ultra, 30 cores, 96 GB), replacing the 2026-12-28
-Apple M4 Max run.
+This run was measured on the same Mac Studio as the 2026-12-29 run, with OpenSkydive 0.1.71 instead of 0.1.68.
+The host was much less loaded (23–27% CPU against 75–83%), and the medians of the other two tools, whose versions
+did not change, fell too. Do not read the difference from the 2026-12-29 numbers as a speed change between
+versions.
 
-Before this run we fixed a bug in the harness. With a second Finder window open, the `agent-desktop` adapter
+Before the 2026-12-29 run we fixed a bug in the harness. With a second Finder window open, the `agent-desktop` adapter
 could act on that window instead of the task's window, and `agent-desktop` then failed `finder-scroll-list`.
 The fix is in `bench/compare/agent-desktop.js` (87cb6ad5).
 
