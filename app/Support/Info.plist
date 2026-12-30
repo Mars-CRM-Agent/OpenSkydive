@@ -23,7 +23,7 @@
   </array>
   <key>NSHumanReadableCopyright</key><string>MIT License. Not affiliated with OpenAI.</string>
   <key>NSMicrophoneUsageDescription</key>
-  <string>OpenSkydive listens only while you speak a task to it.</string>
+  <string>OpenSkydive uses the microphone only while it listens for you: in voice mode, which you start or set to start by itself in Settings, and to hear your answer to a question it asks aloud.</string>
   <key>NSSpeechRecognitionUsageDescription</key>
   <string>OpenSkydive turns your spoken task into text, on this Mac when macOS supports it.</string>
 </dict>
