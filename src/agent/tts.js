@@ -29,6 +29,7 @@ export class SpokenLines {
     this.queues = new Map(); // run id -> promise of the line being spoken
     this.told = new Set(); // runs whose apps were told the voice is unavailable
     this.offUntil = 0;
+    this.offReason = null; // the refusal that started the pause: later runs are told the same reason
     this.spent = []; // [{run, credits, seconds}], the last lines' cost (tests, the e2e report)
     this.answers = new Map(); // run id -> {turn: text of the turn so far, last: the last answer turn, kept: answers a steer overtook}
     this.cancelled = new Set(); // runs a newer run replaced: their lines stop and are never requested (supersede)
@@ -116,7 +117,7 @@ export class SpokenLines {
     const byok = this.geminiKey(run);
     if (this.now() < this.offUntil) {
       if (byok) return this.speakGemini(run, text, { gen, apiKey: byok });
-      return this.unavailable(run, "unavailable");
+      return this.unavailable(run, this.offReason ?? "unavailable");
     }
     if (!account?.token || !api) {
       if (byok) return this.speakGemini(run, text, { gen, apiKey: byok });
@@ -137,10 +138,10 @@ export class SpokenLines {
       return this.unavailable(run, "network");
     }
     if (!res.ok) {
-      const code = await res.json().then((b) => b?.error, () => null);
-      if ([401, 402, 403, 404].includes(res.status)) this.offUntil = this.now() + COOLDOWN_MS;
+      const reason = speechError(res.status, await res.json().then((b) => b?.error, () => null));
+      if ([401, 402, 403, 404].includes(res.status)) Object.assign(this, { offUntil: this.now() + COOLDOWN_MS, offReason: reason });
       if (byok) return this.speakGemini(run, text, { gen, apiKey: byok });
-      return this.unavailable(run, speechError(res.status, code));
+      return this.unavailable(run, reason);
     }
     const voiceOut = this.runs.voice;
     const fill = gen != null;

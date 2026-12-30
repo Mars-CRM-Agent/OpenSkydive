@@ -2,10 +2,12 @@ using OpenSkydive.Win.Shell;
 namespace OpenSkydive.CommandBar;
 
 /// <summary>
-/// Spoken feedback in the command bar (founder 2026-12-22), as HUDModel+Speech.swift on macOS: only a live-video planner
-/// speaks, with its own voice (Gemini Live, Mars-Live, Doubao Seed-Realtime; <see cref="SpeechOutput"/> plays it). In
-/// screenshot mode the bar is silent. Talking over the voice interrupts it (<see cref="SpeechOutput.BargeIn"/>); the
-/// speaker button, Settings &gt; Voice or "别说话了" turn it off, and "打开语音反馈" on again.
+/// Spoken feedback in the command bar (founder 2026-12-22), as HUDModel+Speech.swift on macOS, always in a Gemini or
+/// Doubao voice, never a system voice: a live-video planner speaks itself (Gemini Live, Mars-Live, Doubao
+/// Seed-Realtime); otherwise the service speaks short lines through the account's speech route (src/agent/tts.js).
+/// <see cref="SpeechOutput"/> plays both. When a line cannot be spoken (signed out, no plan, offline) the bar and the
+/// result card say why. Talking over the voice interrupts it (<see cref="SpeechOutput.BargeIn"/>); the speaker button,
+/// Settings &gt; Voice or "别说话了" turn it off, and "打开语音反馈" on again.
 /// </summary>
 public sealed partial class HudModel
 {
@@ -14,14 +16,23 @@ public sealed partial class HudModel
 
     public bool VoiceFeedbackOn => AppPrefs.Shared.SpeakReplies;
 
+    /// <summary>Voice feedback is on but this run's lines cannot be spoken: the result card says why (OutputCard).</summary>
+    public string? VoiceNote { get; private set; }
+
     /// <summary>A <c>voice</c> event of the run in this bar: play its audio, note its words, or drop an interrupted generation.</summary>
     void OnVoice(AgentEvent.Voice v)
     {
         if (v.Flush is { } why) { SpeechOutput.Shared.Flush(v.Key, why); return; }
         if (!AppPrefs.Shared.SpeakReplies || Consent is not null || !OwnsVoice(v.RunId)) return; // a payment question is not talked over
-        if (v.Error is { } error) // silent, never a system voice: the bar says why (src/agent/tts.js)
+        if (v.Error is { } error) // silent, never a system voice: the bar and the result card say why (src/agent/tts.js)
         {
             ListeningStatus = Loc.T(error is "signed_out" or "unauthorized" or "plan_required" or "credits_exhausted" ? "Voice_NeedsPlan" : "Voice_Unavailable");
+            if (Phase != HudPhase.Idle) // no card on screen (closed, or never shown)
+            {
+                VoiceNote = ListeningStatus;
+                Note(VoiceNote);
+                if (error is "signed_out" or "unauthorized") OffersSignIn = true; // the card's Sign in opens Settings > Account
+            }
             Notify();
             return;
         }
@@ -57,7 +68,7 @@ public sealed partial class HudModel
     {
         AppPrefs.Shared.SpeakReplies = on;
         AppPrefs.Shared.Save();
-        if (!on) SpeechOutput.Shared.Stop("voice feedback off");
+        if (!on) { SpeechOutput.Shared.Stop("voice feedback off"); VoiceNote = null; } // the reason is for voice feedback only
         ListeningStatus = Loc.T(on ? "Voice_FeedbackOn" : "Voice_FeedbackOff");
         VoiceFeedbackChanged?.Invoke();
         Notify();
