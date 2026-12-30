@@ -42,7 +42,7 @@ export function forgetAsks() { asked.clear(); }
 // misspelling of the name (shoppie -> Shopee, h -> Edge) is corrected without asking, and a take the rewrite left
 // alone, or a Chinese take, never asks.
 const REAL = new Set(["term", "terminal", "cmd", "shell", "powershell", "bash", "console", "turn", "team", "teams", "time",
-  "tim", "qq", "wps", "word", "excel", "edge", "mail", "notes", "photos", "music", "maps", "safari", "chrome", "finder",
+  "tim", "qq", "wps", "word", "excel", "edge", "mail", "note", "notes", "code", "photos", "music", "maps", "safari", "chrome", "finder",
   "notepad", "paint", "calculator", "calendar", "settings", "store", "teams", "zoom", "line", "telegram", "wechat"]);
 
 /** The question to ask when the rewrite swapped a real word for a vocabulary name, else null. */
@@ -52,5 +52,13 @@ export function swapAsk(heard, rewritten, vocabulary = []) {
   const gone = (was.match(/[a-z][a-z0-9+.-]*/g) ?? []).filter((w) => !new RegExp(`(^|[^a-z])${w.replace(/[.+]/g, "\\$&")}([^a-z]|$)`).test(low));
   const real = gone.find((w) => REAL.has(w));
   const name = vocabulary.find((v) => typeof v === "string" && v.trim() && low.includes(v.toLowerCase()) && !was.includes(v.toLowerCase()));
-  return real && name ? `whether they mean ${name} or "${real}" (the word as heard)` : null;
+  if (!real || !name) return null;
+  // Skip asking only when the heard words with spaces removed already contain the app name
+  // (or the compound token of the app name that holds `real`, e.g. "quick time" -> "quicktime" in "QuickTime Player").
+  // Misheard words like "team" -> "Microsoft Teams", "code" -> "Xcode", "note" -> "Notes" do NOT match and still ask.
+  const compactHeard = was.replace(/[^a-z0-9]+/g, "");
+  const compactName = name.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const holdingToken = (name.toLowerCase().match(/[a-z0-9]+/g) ?? []).find((tok) => tok.includes(real));
+  if (compactHeard.includes(compactName) || (holdingToken && holdingToken.length > real.length && compactHeard.includes(holdingToken))) return null;
+  return `whether they mean ${name} or "${real}" (the word as heard)`;
 }

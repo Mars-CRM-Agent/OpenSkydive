@@ -47,6 +47,11 @@ test("asks when a real word was swapped for a name; corrects a misspelling witho
   assert.equal(swapAsk("帮我在 h 里 search 一下 shoppie seller center", "帮我在 Edge 里 search 一下 Shopee seller center", V), null);
   assert.equal(swapAsk("打开 turn 后台", "打开 turn 后台", V), null, "nothing swapped");
   assert.equal(swapAsk("用 Edge 搜索今天的新闻", "用 Edge 搜索今天的新闻。", V), null, "an ordinary take");
+  assert.equal(swapAsk("In quick time, go to the frame where the screen turns red.", "In QuickTime Player, go to the frame where the screen turns red.", [...V, "QuickTime Player"]), null, "compound app name containing heard word does not ask");
+  // Negative cases: misheard real words that are substrings of an app name must STILL ask.
+  assert.match(swapAsk("open team", "open Microsoft Teams", [...V, "Microsoft Teams"]), /Microsoft Teams or "team"/, "team -> Microsoft Teams still asks");
+  assert.match(swapAsk("open code", "open Xcode", [...V, "Xcode"]), /Xcode or "code"/, "code -> Xcode still asks");
+  assert.match(swapAsk("open note", "open Notes", [...V, "Notes"]), /Notes or "note"/, "note -> Notes still asks");
 });
 
 test("a run with a pending question gets no tool on its first turn, and tools after the answer", async () => {
