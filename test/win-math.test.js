@@ -157,6 +157,10 @@ test("settleCalcAnswer fills truncated Calculator answers and reports display mi
   assert.equal(readCalculatorDisplay(macState), "23");
   assert.equal(readCalculatorDisplay(winState), "23");
   assert.equal(readCalculatorDisplay(winWrong), "35");
+  const winComma = "Window: \"计算器\", App: CalculatorApp.exe.\n\t11 text Description: 显示为 5,888, ID: CalculatorResults";
+  assert.equal(readCalculatorDisplay(winComma), "5888", "keeps thousands-separated numbers intact");
+  const runComma = { instruction: "打开计算器算一下，128×46。", said: ["打开计算器算一下，128×46。"], latest: new Map([["Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", winComma]]) };
+  assert.equal(settleCalcAnswer(runComma, "结果是 5,888。"), null, "thousands-separated display matches expected value");
 
   const runMac = { instruction: "用计算器算，3+4乘以5等于多少？", said: ["用计算器算，3+4乘以5等于多少？"], latest: new Map([["com.apple.calculator", macState]]) };
   assert.deepEqual(settleCalcAnswer(runMac, "结果是"), { ok: true, text: "结果是 23。", fixed: true, speak: true });

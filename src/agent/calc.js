@@ -74,7 +74,7 @@ export function readCalculatorDisplay(state) {
   if (typeof state !== "string" || !state) return null;
   const winLine = /[^\n]*,\s*ID:\s*CalculatorResults\b/.exec(state)?.[0];
   if (winLine) {
-    const m = /(?:Display is|显示为|顯示為)\s*([^\n,]+)/i.exec(winLine);
+    const m = /(?:Display is|显示为|顯示為)\s*([-−–]?\d[\d,\s\u200e\u200f\u00a0]*(?:\.\d+)?)/i.exec(winLine);
     return cleanNum(m?.[1]);
   }
   const macEdit = /Edit field,\s*Value:\s*([^\n]+)/.exec(state)?.[1];
