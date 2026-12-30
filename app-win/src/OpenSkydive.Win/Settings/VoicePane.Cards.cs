@@ -15,7 +15,7 @@ internal sealed partial class VoicePane
         var card = new VoiceModelCard(VoiceParts.BrandTile(null, VoiceParts.WindowsMark()), Loc.T("Voice_EngineWindows"),
             Loc.T("Voice_WindowsBadge"), Loc.T("Voice_WindowsDetail")) { Engine = "windows" };
         card.SetChips([VoiceParts.Chip("scope", Loc.T("Voice_Accuracy"), 4), VoiceParts.Chip("\uE945", Loc.T("Voice_Speed"), 5),
-            VoiceParts.Chip("\uE823", Loc.T("Voice_RealTime")), VoiceParts.Chip("\uEDA2", Loc.T("Voice_Local"))]);
+            VoiceParts.Chip("\uE823", Loc.T("Voice_RealTime"))]);
         card.Body.Children.Add(LanguageRow());
         return card;
     }
