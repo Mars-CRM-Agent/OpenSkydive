@@ -27,7 +27,7 @@ import { Shots, quotesPixels } from "./shots.js";
 import { Verifier, highRiskStop, judgeOf, notDoneClaim, unfinished, withBrowserNotice } from "./verify.js";
 import { withConsentScope } from "../consent/gate.js";
 import { record } from "./record.js";
-import { Budget, pauseRun } from "./budget.js"; import { settleAnswer, steeredOut } from "./settle.js";
+import { Budget, pauseRun } from "./budget.js"; import { settleAnswer, steeredOut } from "./settle.js"; import { doubted } from "./doubt.js";
 import { observeApp } from "../screentext.js";
 import { laneOf, Runtime } from "../tools.js"; import { DESKTOP, holdFor } from "./claims.js";
 import { inlineMath } from "../point/mathtext.js";
@@ -206,7 +206,7 @@ export class AgentRun {
       if (this.askFirst && !results.length && r.text) return this.finish(true, r.text); /* the question is the answer: no review, no tool (clarify.js) */ this.reviewing = !results.length && !!r.text;
       const back = this.reviewing ? await this.verifier.review(this.tools(), judgeOf(this, signal), r.text, this.video?.seenAt).catch((e) => { if (signal.aborted) return { steered: true }; throw e; }) : null;
       this.reviewing = false; const own = !results.length ? notDoneClaim(r.text, [this.instruction]) ?? unfinished(r.text, [this.instruction], this.verifier.acted) : null;
-      if (back?.steered || settleAnswer(this, back, r.text, !!own)) continue; // new words: never an end branch below
+      const doubt = own && !back ? doubted(this) : null; if (doubt) { t.push({ role: "user", content: doubt }, { kind: "verify", run: this.id }); this.status("planning", "verifying"); continue; } if (back?.steered || settleAnswer(this, back, r.text, !!own)) continue; // new words: never an end branch below
       if (back?.push) { t.push({ role: "user", content: back.push }, { kind: "verify", run: this.id }); this.status("planning", "verifying"); continue; }
       if (back?.end) return this.finish(false, back.end, "error", "not verified");
       if (!results.length) {

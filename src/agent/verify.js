@@ -140,7 +140,7 @@ export class Verifier {
   // null to let the answer stand. judge: judgeOf(run), or null.
   // seenAt: VideoPump.seenAt of a live planner's run, or undefined.
   async review(tools, judge, answer = "", seenAt) {
-    this.sawLive(seenAt);
+    this.sawLive(seenAt); this.doneText = null; // the DONE verdict of this answer only (doubt.js)
     // The planner's own NOT DONE over a named file the computer reported missing stands (missing.js): sent back, it made the file.
     if (this.enabled && CLAIM.test(answer) && this.missing.active(judge?.said ?? this.said() ?? [])) return null;
     // An answer that says a thing was done that no tool did ("已经重新标好了" after only an observe) goes back once.
@@ -186,7 +186,7 @@ export class Verifier {
       .catch((e) => { if (judge.signal?.aborted) throw e; judge.emit?.({ type: "verdict", error: e.message }); return null; });
     const v = r ? parseVerdict(r.text) : null;
     if (r) judge.emit?.({ type: "verdict", n: this.verdicts, apps: apps.map((s) => s.app), done: v?.done ?? null, text: (r.text ?? "").slice(0, 2000) });
-    if (!v || v.done) { this.rejected = null; return null; } // DONE, or no verdict to be had: the answer stands
+    if (!v || v.done) { this.rejected = null; this.doneText = v?.done ? r.text : null; return null; } // DONE, or no verdict to be had: the answer stands
     this.rejected = v.why;
     if (this.verdicts >= MAX_VERDICTS) return { end: notDone(v.why, judge.said) };
     return { push: `A check of the screen says the task is not done: ${v.why}. Fix that part in the app itself, ` +
