@@ -43,8 +43,9 @@ final class VoiceSession {
     /// The next voice mode was started by the app itself (VoiceOnLaunch): realtime audio then opens Gemini Live only
     /// on speech. Read and cleared when voice mode starts, so a later voice-key take does not wait.
     var startsUnasked = false
-    /// This voice mode was started by the app itself.
+    /// This voice mode was started by the app itself; it stops after a quiet spell (HUDModel+IdleStop).
     var waitsForSpeech = false
+    var idleWatch: Task<Void, Never>?
 }
 
 extension HUDModel {
@@ -68,6 +69,7 @@ extension HUDModel {
         voice.checksIntent = continuous
         voice.waitsForSpeech = voice.startsUnasked && continuous
         voice.startsUnasked = false
+        if voice.waitsForSpeech { watchUnaskedVoice() }
         voice.quickEmptyTakes = 0
         voice.fallbackLocal = nil
         offersVoiceSettings = false

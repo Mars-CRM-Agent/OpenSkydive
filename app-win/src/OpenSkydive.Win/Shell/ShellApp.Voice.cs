@@ -22,7 +22,8 @@ public sealed partial class ShellApp
     {
         var model = host.Window.Model;
         if (model.IsListening || model.Phase == HudPhase.Running || model.Consent is not null) return;
-        CrashLog.Note("voice mode on launch");
+        CrashLog.Write("voice mode on launch", null);
+        model.StartsUnasked = true; // stops after a quiet spell (HudModel.IdleStop.cs)
         host.Window.TapVoiceKey();
     });
 

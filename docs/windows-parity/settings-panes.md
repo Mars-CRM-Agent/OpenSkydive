@@ -162,7 +162,7 @@ Section header: "Voice" (`VoiceSettings.swift:12`). On appear and when the App I
 | Row | Engine | Control and value | Copy (verbatim) | Source |
 |---|---|---|---|---|
 | Listen on open | all | Toggle | "Start listening when the command bar opens" | `VoiceSettings.swift:13` |
-| Voice mode on launch | all | Toggle, off by default: when the app opens (at login too) voice mode starts as a voice-key tap starts it | "Start voice mode when OpenSkydive opens" | `VoiceSettings.swift`, `VoiceOnLaunch.swift` |
+| Voice mode on launch | all | Toggle, off by default: when the app opens (at login too) voice mode starts as a voice-key tap starts it, and stops after 5 minutes without an accepted command (`VoiceIdleClock`) | "Start voice mode when OpenSkydive opens" | `VoiceSettings.swift`, `VoiceOnLaunch.swift` |
 | Engine | all | system default Picker | "Engine"; options "Apple (on this Mac, streaming)" (tag `apple`) and "Doubao (Volcengine, cloud)" (tag `doubao`) | `VoiceSettings.swift:14-17` |
 | App ID | Doubao | TextField | "App ID" | `VoiceSettings.swift:19` |
 | Access token | Doubao | SecureField + Button in HStack | SecureField "Access Token"; Button "Save" (disabled when token or App ID is empty); on save: stores in Keychain, clears the field, re-reads | `VoiceSettings.swift:20-27` |

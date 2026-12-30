@@ -4,6 +4,7 @@
 // or before onboarding and the required permissions are done. What a tap meets (signed out, no microphone access,
 // no credits, offline) is handled the way a tap handles it. Mars Voice bills nothing until its gate hears speech
 // (src/voice/gate.js); realtime audio started this way opens Gemini Live only on speech (src/agent/listen-wait.js).
+// It stops after 5 minutes without an accepted command (VoiceIdleClock).
 import Foundation
 
 extension AppDelegate {
