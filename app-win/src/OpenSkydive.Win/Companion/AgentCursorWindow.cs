@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using OpenSkydive.CommandBar;
 using OpenSkydive.Design;
-using Windows.UI;
+using OpenSkydive.Win.Shell;
 
 namespace OpenSkydive.Companion;
 
@@ -10,7 +10,7 @@ namespace OpenSkydive.Companion;
 /// A single click-through, non-activating, per-monitor DPI aware layered Win32 window for one agent cursor.
 /// Glides smoothly in virtual-screen physical pixels without moving the real cursor.
 /// </summary>
-internal sealed class AgentCursorWindow : IDisposable
+internal sealed partial class AgentCursorWindow : IDisposable
 {
     const string ClassName = "OpenSkydiveAgentCursorWnd";
     const uint WS_POPUP = 0x80000000;
@@ -22,7 +22,6 @@ internal sealed class AgentCursorWindow : IDisposable
     const uint ULW_ALPHA = 0x00000002;
     const byte AC_SRC_OVER = 0x00;
     const byte AC_SRC_ALPHA = 0x01;
-    const double GlideDurationSec = 0.28;
 
     static bool classRegistered;
     static readonly WndProcDelegate SharedWndProc = DefWindowProc;
@@ -73,117 +72,103 @@ internal sealed class AgentCursorWindow : IDisposable
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern nint GetModuleHandle(string? lpModuleName);
 
     readonly DispatcherQueue dispatcher;
-    readonly CursorTint tint;
     readonly int slot;
-    readonly Action onDismiss;
     nint hwnd;
-    string currentAgent = "";
-    string? currentCaption;
-    uint currentDpi;
-    int widthPx, heightPx;
-    double curX, curY, startX, startY, targetX, targetY;
-    DateTime glideStart;
+    uint bitmapDpi;
     bool visible;
     DispatcherQueueTimer? glideTimer, hideTimer;
+    CursorKey? requested;
+    readonly record struct CursorKey(string Agent, CursorTint Tint, bool Dark, uint Dpi);
 
-    public CursorTint Tint => tint;
+    public CursorTint Tint { get; }
+    public Action? Dismissed { get; set; }
 
-    public AgentCursorWindow(DispatcherQueue dispatcher, string agent, CursorTint tint, int slot, Action onDismiss)
+    public AgentCursorWindow(DispatcherQueue dispatcher, CursorTint tint, int slot)
     {
         this.dispatcher = dispatcher;
-        this.tint = tint;
+        Tint = tint;
         this.slot = slot;
-        this.onDismiss = onDismiss;
         EnsureClass();
         hwnd = CreateWindowEx(
             WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             ClassName, "OpenSkydive Cursor", WS_POPUP, 0, 0, 1, 1, 0, 0, GetModuleHandle(null), 0);
     }
 
-    public void Follow(string agent, ScreenPoint? pointPx, string? caption, double idleTimeoutSec)
+    public void Follow(string agent, ScreenPoint? pointPx)
     {
         if (hwnd == 0) return;
-        double px, py;
-        if (pointPx is { } p) { px = p.X; py = p.Y; }
-        else if (!visible)
+        if (pointPx is null && target is null)
         {
             HudWin32.GetCursorPos(out var m);
             var step = slot % 4;
-            px = m.X + 36 + step * 24;
-            py = m.Y + 36 + step * 28;
+            pointPx = new ScreenPoint(m.X + 36 + step * 24, m.Y + 36 + step * 28);
         }
-        else { px = targetX + TipPxX(); py = targetY + TipPxY(); }
-
-        var dpi = HudWin32.MonitorDpiAt((int)Math.Round(px), (int)Math.Round(py));
-        var scale = Math.Max(1.0, dpi / 96.0);
-        var destX = px - AgentCursorRenderer.TipDipX * scale;
-        var destY = py - AgentCursorRenderer.TipDipY * scale;
-        if (!visible)
+        var next = pointPx ?? target!.Value;
+        if (departing) followUp = next;
+        var moved = !departing && target != next;
+        if (moved)
         {
-            curX = targetX = destX;
-            curY = targetY = destY;
+            target = next;
+            position ??= next;
+            if (visible) StartGlide(false);
         }
-        if (agent != currentAgent || caption != currentCaption || dpi != currentDpi)
-        {
-            currentAgent = agent;
-            currentCaption = caption;
-            currentDpi = dpi;
-            RenderBitmap(dpi);
-        }
-
-        if (!visible)
-        {
-            visible = true;
-            HudWin32.ShowWindow(hwnd, HudWin32.SW_SHOWNOACTIVATE);
-            HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, (int)Math.Round(curX), (int)Math.Round(curY), widthPx, heightPx,
-                HudWin32.SWP_NOACTIVATE | HudWin32.SWP_SHOWWINDOW);
-        }
-        else
-        {
-            startX = curX; startY = curY;
-            targetX = destX; targetY = destY;
-            glideStart = DateTime.UtcNow;
-            StartGlide();
-        }
-        DismissAfter(idleTimeoutSec);
+        // Captions belong to the status pill. The pointer pixels depend only on these four values.
+        var dpi = !departing && !moved && requested is { } prior ? prior.Dpi :
+            HudWin32.MonitorDpiAt((int)Math.Round(next.X), (int)Math.Round(next.Y));
+        var key = new CursorKey(agent, Tint, DesignTheme.IsDark, dpi);
+        if (requested == key) return;
+        landing = null;
+        requested = key;
+        RenderAsync(key);
     }
 
     public void DismissAfter(double seconds)
     {
-        hideTimer?.Stop();
-        hideTimer = dispatcher.CreateTimer();
+        if (hideTimer is null)
+        {
+            hideTimer = dispatcher.CreateTimer();
+            hideTimer.IsRepeating = false;
+            hideTimer.Tick += (_, _) => { if (hwnd != 0) { Dispose(); Dismissed?.Invoke(); } };
+        }
+        hideTimer.Stop();
         hideTimer.Interval = TimeSpan.FromSeconds(Math.Max(0.1, seconds));
-        hideTimer.IsRepeating = false;
-        hideTimer.Tick += (_, _) => { Dispose(); onDismiss(); };
         hideTimer.Start();
     }
 
-    double TipPxX() => AgentCursorRenderer.TipDipX * Math.Max(1.0, currentDpi / 96.0);
-    double TipPxY() => AgentCursorRenderer.TipDipY * Math.Max(1.0, currentDpi / 96.0);
+    internal sealed record Bitmap(uint Dpi, byte[] Pixels, int Width, int Height);
+    static (CursorKey Key, Bitmap Image)? lastAgent;
 
-    void StartGlide()
+    async void RenderAsync(CursorKey key)
     {
-        if (glideTimer is not null) return;
-        glideTimer = dispatcher.CreateTimer();
-        glideTimer.Interval = TimeSpan.FromMilliseconds(16);
-        glideTimer.Tick += (_, _) =>
+        if (lastAgent is { } cached && cached.Key == key) { Ready(cached.Image); return; }
+        try
         {
-            var t = Math.Min(1.0, (DateTime.UtcNow - glideStart).TotalSeconds / GlideDurationSec);
-            var e = t < 0.5 ? 4 * t * t * t : 1 - Math.Pow(-2 * t + 2, 3) / 2;
-            curX = startX + (targetX - startX) * e;
-            curY = startY + (targetY - startY) * e;
-            if (hwnd != 0)
-                HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, (int)Math.Round(curX), (int)Math.Round(curY), 0, 0,
-                    HudWin32.SWP_NOSIZE | HudWin32.SWP_NOACTIVATE);
-            if (t >= 1.0) { glideTimer?.Stop(); glideTimer = null; }
-        };
-        glideTimer.Start();
+            var (pixels, w, h) = await Task.Run(() =>
+                AgentCursorRenderer.Render(key.Agent, key.Tint, key.Dark, key.Dpi)).ConfigureAwait(false);
+            dispatcher.TryEnqueue(() =>
+            {
+                if (hwnd == 0 || key != requested) return;
+                var bitmap = new Bitmap(key.Dpi, pixels, w, h);
+                lastAgent = (key, bitmap);
+                Ready(bitmap);
+            });
+        }
+        catch (Exception ex)
+        {
+            dispatcher.TryEnqueue(() => { if (requested == key) requested = null; });
+            CrashLog.Write("cursor render", ex);
+        }
     }
 
-    void RenderBitmap(uint dpi)
+    void Ready(Bitmap image)
     {
-        var (pixels, w, h) = AgentCursorRenderer.Render(currentAgent, currentCaption, tint, DesignTheme.IsDark, dpi);
-        widthPx = w; heightPx = h;
+        if (departing) landing = image;
+        else { flightImage = false; Present(image); }
+    }
+
+    void Present(Bitmap image)
+    {
+        var (dpi, pixels, w, h) = image;
         var screenDc = GetDC(0);
         var memDc = CreateCompatibleDC(screenDc);
         var bmi = new BITMAPINFOHEADER
@@ -195,20 +180,27 @@ internal sealed class AgentCursorWindow : IDisposable
             biBitCount = 32,
         };
         var hBmp = CreateDIBSection(memDc, ref bmi, 0, out var bits, 0, 0);
+        var drawn = false;
         if (hBmp != 0 && bits != 0)
         {
             Marshal.Copy(pixels, 0, bits, Math.Min(pixels.Length, w * h * 4));
             var old = SelectObject(memDc, hBmp);
-            var dst = new HudWin32.POINT { X = (int)Math.Round(curX), Y = (int)Math.Round(curY) };
+            var dst = WindowPosition(position!.Value, dpi);
             var src = new HudWin32.POINT { X = 0, Y = 0 };
             var size = new SIZE { cx = w, cy = h };
             var blend = new BLENDFUNCTION { BlendOp = AC_SRC_OVER, SourceConstantAlpha = 255, AlphaFormat = AC_SRC_ALPHA };
-            UpdateLayeredWindow(hwnd, screenDc, ref dst, ref size, memDc, ref src, 0, ref blend, ULW_ALPHA);
+            drawn = UpdateLayeredWindow(hwnd, screenDc, ref dst, ref size, memDc, ref src, 0, ref blend, ULW_ALPHA);
             SelectObject(memDc, old);
-            DeleteObject(hBmp);
         }
+        if (hBmp != 0) DeleteObject(hBmp);
         DeleteDC(memDc);
         ReleaseDC(0, screenDc);
+        if (!drawn) { requested = null; return; }
+        bitmapDpi = dpi;
+        if (visible) return;
+        visible = true;
+        HudWin32.ShowWindow(hwnd, HudWin32.SW_SHOWNOACTIVATE);
+        if (position != target || departing) StartGlide(departing);
     }
 
     static void EnsureClass()
@@ -230,6 +222,7 @@ internal sealed class AgentCursorWindow : IDisposable
         glideTimer?.Stop(); glideTimer = null;
         hideTimer?.Stop(); hideTimer = null;
         if (hwnd != 0) { DestroyWindow(hwnd); hwnd = 0; }
+        requested = null;
         visible = false;
     }
 }

@@ -34,6 +34,8 @@ public sealed record CursorTint(string Id, Color Color, Color[]? Gradient = null
         new("slate", Rgb(0.42, 0.48, 0.58)),
     ];
 
+    internal static readonly CursorTint[] SolidTints = [.. Fallbacks, Claude, DeepSeek, Gpt, WorkBuddy];
+
     public static CursorTint? ThemeFor(string agent)
     {
         var name = agent.Trim().ToLowerInvariant();
@@ -59,7 +61,7 @@ public sealed record CursorTint(string Id, Color Color, Color[]? Gradient = null
         var used = new HashSet<string>(taken.Select(t => t.Id), StringComparer.Ordinal);
         var first = PreferredFor(agent);
         if (!used.Contains(first.Id)) return first;
-        foreach (var candidate in Fallbacks.Concat([Claude, DeepSeek, Gpt, WorkBuddy]))
+        foreach (var candidate in SolidTints)
             if (!used.Contains(candidate.Id)) return candidate;
         return first;
     }

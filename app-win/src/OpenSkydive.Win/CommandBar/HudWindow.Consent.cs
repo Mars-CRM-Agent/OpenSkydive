@@ -17,7 +17,7 @@ public sealed partial class HudWindow
         var running = Model.Phase == HudPhase.Running;
         if (shownForConsent && (yes || !running))
         {
-            if (running) { HideForRun(); runBadge.Sync(running: true); } else Hide();
+            if (running) HideForRun(); else Hide();
         }
         shownForConsent = false;
     }

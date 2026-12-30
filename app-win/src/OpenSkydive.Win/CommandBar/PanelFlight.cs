@@ -33,6 +33,7 @@ public sealed class PanelFlight
     /// <summary>The tray icon's centre (screen pixels) the bar came from; null when it was opened another way.</summary>
     public (int X, int Y)? Anchor { get; private set; }
     public bool IsLanding { get; private set; }
+    public bool IsFolding { get; private set; }
     public bool IsFlying => tick is not null;
     public DateTime LandedAt { get; private set; } = DateTime.MinValue;
 
@@ -43,7 +44,7 @@ public sealed class PanelFlight
     public void Prepare((int X, int Y)? anchor, int width, int height)
     {
         Stop();
-        IsLanding = false;
+        IsLanding = IsFolding = false;
         Anchor = anchor;
         if (anchor is not { } a) { look(1, 1, 1); return; }
         if (SkydiveMotion.Enabled)
@@ -101,11 +102,28 @@ public sealed class PanelFlight
     /// <summary>Where the next landing goes: the icon that was just clicked, or nowhere (close at once).</summary>
     public void Retarget((int X, int Y)? anchor) { if (!IsLanding) Anchor = anchor; }
 
+    /// <summary>Keep the bar under the badge for its first frame, then draw its ends into the mark.</summary>
+    public void Fold(Action done)
+    {
+        IsLanding = IsFolding = true;
+        Run(.18, t =>
+        {
+            if (t == 0) return;
+            var e = t * t * (3 - 2 * t);
+            look(1 - .84 * e, 1 - .82 * e, 1);
+        }, () =>
+        {
+            IsLanding = IsFolding = false;
+            done();
+            look(1, 1, 1);
+        });
+    }
+
     /// <summary>Ends any flight at once without its completion and puts the content back at rest.</summary>
     public void Cancel()
     {
         Stop();
-        IsLanding = false;
+        IsLanding = IsFolding = false;
         look(1, 1, 1);
     }
 

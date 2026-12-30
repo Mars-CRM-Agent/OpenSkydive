@@ -24,20 +24,19 @@ internal static class AgentCursorRenderer
     public const float TipDipX = 9f + Pad;
     public const float TipDipY = 9f + Pad;
 
-    public static (byte[] Pixels, int WidthPx, int HeightPx) Render(string agent, string? caption, CursorTint tint, bool dark, uint dpi)
+    public static (byte[] Pixels, int WidthPx, int HeightPx) Render(string agent, CursorTint tint, bool dark, uint dpi)
     {
-        var scale = Math.Max(1f, dpi / 96f);
-        var wPx = (int)Math.Ceiling(DipWidth * scale);
-        var hPx = (int)Math.Ceiling(DipHeight * scale);
+        // A pointer leaving the badge has no name plate yet.
+        var width = string.IsNullOrEmpty(agent) ? 48 + 2 * Pad : DipWidth;
 
         var device = CanvasDevice.GetSharedDevice();
-        using var target = new CanvasRenderTarget(device, DipWidth, DipHeight, dpi);
+        using var target = new CanvasRenderTarget(device, width, DipHeight, dpi);
         using (var ds = target.CreateDrawingSession())
         {
             ds.Clear(Color.FromArgb(0, 0, 0, 0));
             Draw(ds, agent, tint, dark);
         }
-        return (target.GetPixelBytes(), wPx, hPx);
+        return (target.GetPixelBytes(), (int)target.SizeInPixels.Width, (int)target.SizeInPixels.Height);
     }
 
     /// <summary>Draws the glyph over a <see cref="DipWidth"/> x <see cref="DipHeight"/> DIP area, tip at
@@ -80,7 +79,7 @@ internal static class AgentCursorRenderer
         DrawBlurred(ds, 8f, s => s.FillEllipse(4f + 13f, 13f + 10f, 13f, 10f, core));
     }
 
-    static ICanvasBrush CreateFillBrush(ICanvasResourceCreator rc, CursorTint tint, float x, float y, float w, float h)
+    internal static ICanvasBrush CreateFillBrush(ICanvasResourceCreator rc, CursorTint tint, float x, float y, float w, float h)
     {
         if (tint.Gradient is not { Length: >= 2 } g) return new CanvasSolidColorBrush(rc, tint.Color);
         var stops = new CanvasGradientStop[g.Length];

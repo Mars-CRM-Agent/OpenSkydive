@@ -98,21 +98,7 @@ public sealed partial class HudWindow : IDisposable
         WatchVoiceKey();
         WatchEscape();
 
-        Model.StepReceived += (id, agent, pt, line) =>
-        {
-            companion.Follow(id, agent, pt, line);
-            // Any agent's step, the bar's own or another client's: the result card must not cover where it acts.
-            if (pt is { } at) outputFloat.Dodge(at);
-            if (Model.Phase == HudPhase.Running && !id.StartsWith("mcp:", StringComparison.Ordinal) && !SideTasks.IsSide(id))
-            {
-                board.Remove(id);
-                if (pt is { } p) outputFloat.Follow(p);
-            }
-            else board.Step(id, agent, line);
-        };
-        Model.RunStarted += () => { if (!Model.IsListening && Model.Consent is null) { HideForRun(); runBadge.Sync(running: true); } };
-        Model.SideEnded += (id, ok, text) => board.End(id, ok, text);
-        Model.RunEnded += id => { if (id is not null) companion.Dismiss(id, 1.8); };
+        WatchRun();
         window.Activated += (_, e) => OnActivated(e);
     }
 
@@ -160,6 +146,7 @@ public sealed partial class HudWindow : IDisposable
             view.SetVoiceMenuOpen(true);
         SummonTiming.Mark("show-end");
         window.DispatcherQueue.TryEnqueue(() => { view.Refresh(); ResizeForContent(); });
+        runBadge.Prepare();
     }
 
     public void Hide()
@@ -182,10 +169,17 @@ public sealed partial class HudWindow : IDisposable
 
     void HideForRun()
     {
+        var fold = visible && !flight.IsFlying && Design.Motion.SkydiveMotion.Enabled;
+        if (flight.IsFlying) flight.Cancel();
         visible = false;
         focusPending = false;
-        HudWin32.ShowWindow(hwnd, HudWin32.SW_HIDE);
-        backdrop.OnHidden();
+        runBadge.Sync(running: true);
+        void PutAway()
+        {
+            HudWin32.ShowWindow(hwnd, HudWin32.SW_HIDE);
+            backdrop.OnHidden();
+        }
+        if (fold) flight.Fold(PutAway); else PutAway();
         RestorePreviousForeground();
     }
 
