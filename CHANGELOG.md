@@ -12,6 +12,69 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 - Signing in from the website no longer fails when you turn a VPN or proxy off (or on) after OpenSkydive started: the app now follows the change on its next try instead of reporting that it could not reach the server. (macOS and Windows)
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
 
+## [v0.1.69](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.69) - 2026-12-30
+
+### Fixed
+
+- Windows: release the mouse when a drawing is interrupted (#399)
+- native: prefer instances with an accessible window in AppResolver (#395)
+- Voice models: a second source on the download CDN when GitHub is slow or unreachable (#396)
+- Windows command bar: handle Esc via KeyboardAccelerator and Win32 WM_KEYDOWN (#358)
+- Command bar: Esc ends voice mode after clicking the bar on macOS and Windows (#358)
+
+### Changes
+
+- Windows: switch Word's document without taking the front
+- native-win: fix the expected line in the value test
+- Word's other document, line breaks in values, and the run's own windows in front
+- Voice: another document of the step's own app in front is not the user switching away
+- Voice: raise the document a run picked, read in the run's own binding scope
+- agent: an answer that says its own work is unfinished ends as not done
+- agent/sched: words that put tasks in order keep them one task
+- Windows: the look shows a nested document text once; test follows the new note
+- Windows: the look at a document behind reads its text
+- Windows: a refused document input names the way to the document asked for
+- agent/sched: split one sentence into its independent tasks, in one app too
+- Windows: keep Return and Tab in order with the text typed around them
+- macOS: listening for a spoken payment answer keeps its old default
+- macOS: a slow Ctrl+Space opens the bar for typing
+- Command bar opens ready for typing on macOS; the voice key starts listening
+- Require signed Windows releases and sign application DLLs (#163)
+- Marks the program can tell are wrong are fixed or named instead of reported done (#391)
+- voice: tune offline VAD pre-roll from 0.8 s to 0.5 s
+- voice: keep barge-in correction clauses in stripEcho unless exact echo
+- voice: keep pre-roll and lower Silero VAD threshold for offline local models
+- Marks read words at full size on large screens and are not called done when another window hides them (#369)
+- voice early: refresh only a window text that was read at open
+- voice early: the window text an untouched app shows is read once it has settled
+- app-win: liquid glass never disposes its capture while a frame recreates the pool
+- voice intent: on the hosted chat planner, the account's Ember judges takes
+- voice intent: an early-opened lead no longer forces the take through; the judge reads action-as-topic talk
+- app-win: voice trace logs each recognition result and a UI hang while it lasts
+- voice: log the characters the server settled when a Mars Voice burst closes
+- desk: no start-time look for this process's own tickets; cache others
+- app-win: count the voice pause in audio heard; send audio from one thread
+- service: event-loop stall probe behind OPENSKYDIVE_VOICE_TRACE=1
+- app-win: voice timing trace behind OPENSKYDIVE_VOICE_TRACE=1
+- Windows: judge the working document through dialogs, panels and the focus
+- Windows: refuse input to a document its app is not working in; a voice task brings that one up
+- Other windows of an app: list them, switch to one, and check every window a run changed
+- open_app: a document the app already shows is not a missing file
+- agent: a missing named file stays NOT DONE, and a run out of turns gets a verdict
+- agent/sched: the verdict call has room past the model's thinking
+- agent: a side task's task event names its cursor
+- agent: a task beside another gets its own numbered cursor
+- agent: schedule new words as the same task or a task beside it (agent.concurrent, off)
+- voice (Windows): hand over when the echo canceller only returns zeros
+- voice (Windows): keep the echo reference flowing, hand over if the canceller stays silent
+- voice (Windows): native output buffer for the echo canceller, plain capture if it stops
+- voice (Windows): make the echo canceller's output buffer visible from COM
+- voice (macOS): echo cancellation without the system's gain control for recognizers
+- voice: send voice_quiet_ms with every take, not only while the app still keeps the line
+- voice (macOS): keep echo cancellation on once on; bench stops when the app or its microphone dies
+- win: EchoCapture compiles without nullable warnings
+- voice: cancel the computer's own voice at the microphone and keep spoken confirmations
+
 ## [v0.1.68](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.68) - 2026-12-29
 
 ### Highlights
