@@ -67,6 +67,10 @@ final class BackdropTone: ObservableObject {
         let cfg = SCStreamConfiguration()
         cfg.sourceRect = rect
         cfg.width = 32; cfg.height = 8
+        // Stretched, not fitted: fitted, a rect of another shape than 4:1 came back with black bars beside it, which
+        // read the run capsule's 400 x 160 over a white desktop as 0.66 and over a light colourful one as 0.40 (0.60
+        // measured whole), so its words stayed white on a light glass (test Mac, 2026-12-30).
+        cfg.preservesAspectRatio = false
         cfg.showsCursor = false
         let filter = SCContentFilter(display: d, excludingApplications: own, exceptingWindows: [])
         guard let img = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg) else { return nil }
