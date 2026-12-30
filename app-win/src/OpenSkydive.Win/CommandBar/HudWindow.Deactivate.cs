@@ -30,6 +30,20 @@ public sealed partial class HudWindow
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(nint hWnd, StringBuilder name, int max);
     [DllImport("user32.dll")] static extern nint GetAncestor(nint hWnd, uint flags);
 
+    [DllImport("user32.dll")] static extern bool IsIconic(nint hwnd);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(nint hwnd);
+
+    // Give back only the foreground that this bar still owns. A user who switched apps
+    // or minimized the old window while a run started has already chosen a new target.
+    void RestorePreviousForeground()
+    {
+        var prior = previousForeground;
+        previousForeground = 0;
+        if (prior != 0 && prior != hwnd && IsWindowVisible(prior) && !IsIconic(prior)
+            && HudWin32.GetForegroundWindow() == hwnd)
+            HudWin32.SetForegroundWindow(prior);
+    }
+
     void MarkShown() { shownAt = DateTime.UtcNow; shellReclaims = 0; }
 
     void OnActivated(WindowActivatedEventArgs e)
