@@ -10,6 +10,7 @@ import { DirectSession } from "./voice-direct.js";
 import { Listener } from "./listener.js";
 import { liveCredits } from "./live-cost.js";
 import { nameHint } from "../voice/names.js";
+import { unclearName } from "./heard-name.js";
 import { neverOpened, neverOpenedText } from "../executor/highrisk.js";
 
 export const VERDICT_WAIT_MS = 8000; // after the take ended, no verdict: talk
@@ -47,14 +48,18 @@ export class DuplexSession extends DirectSession {
         brain.onUsage = (u, turns) => { const c = liveCredits(u); if (c) { credits += c.credits; n++; } before?.(u, turns); };
         run.closed?.then(() => this.log(`voice duplex: brain ${n} generations, ${+credits.toFixed(3)} credits (run ${run.id})`));
         const prev = this.run.gate;
-        this.run.gate = async (name, args, signal) => ((await this.permit) ? run.refusal ?? (prev ? prev(name, args, signal) : null) : TALK);
+        this.run.gate = async (name, args, signal) => {
+          if (!(await this.permit)) return TALK;
+          if (!run.refusal && run.heardOnce && (run.refusal = unclearName(this.words, name, args))) this.log("voice duplex: the two hearings name different sites; the brain asks");
+          return run.refusal ?? (prev ? prev(name, args, signal) : null);
+        };
       }
     }
     this.listener.audio(pcm);
   }
 
   // A later take into the run is a new request: the refusal was for the one before.
-  bind(run, action) { if (action === "steer") run.refusal = null; return super.bind(run, action); }
+  bind(run, action) { if (action === "steer") Object.assign(run, { refusal: null, heardOnce: false }); return super.bind(run, action); } // the judge heard only the first take
 
   audio(raw) {
     if (this.listener && !this.decided && !this.ending && raw.length >= 2 && this.run) this.listener.audio(raw); // the judge hears it all
@@ -68,7 +73,7 @@ export class DuplexSession extends DirectSession {
     const yes = this.yes;
     this.log(`voice duplex: ${yes ? "instruction" : "not for the computer"} (${v.name}) ${this.t0 ? this.now() - this.t0 : "?"} ms after the take began`);
     this.words = yes ? String(v.text ?? "").trim() : "";
-    if (this.run) this.run.refusal = refusedOpen(this.words);
+    if (this.run) Object.assign(this.run, { refusal: refusedOpen(this.words), heardOnce: true });
     this.allow(yes);
     this.listener?.close();
     if (!yes) { this.run?.stop?.(); this.send({ type: "ignored" }); }

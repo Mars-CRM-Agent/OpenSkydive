@@ -124,3 +124,15 @@ test("the judge heard only \"open a terminal\": whatever the brain heard, its ca
   assert.equal(await h.run.gate("open_app", { app: "notepad" }), null, "the next take is a new request");
   h.s.close();
 });
+
+test("the two hearings name different sites: every call is refused with a question to ask, until the next take", async () => {
+  const h = harness();
+  h.s.start(); h.s.message(loud());
+  const pending = h.run.gate("open_app", { app: "browser", url: "https://seller.temu.com/" });
+  h.verdict({ name: "start_task", text: "打开 Turn 后台" });
+  assert.match(await pending, /Ask the user one short question/);
+  assert.match(await h.run.gate("open_app", { app: "Notepad.exe" }), /not heard clearly/, "nothing else instead");
+  h.s.bind(h.run, "steer");
+  assert.equal(await h.run.gate("open_app", { app: "browser", url: "https://seller.temu.com/" }), null, "the answer to the question goes ahead");
+  h.s.close();
+});
