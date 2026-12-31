@@ -12,6 +12,12 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 - Signing in from the website no longer fails when you turn a VPN or proxy off (or on) after OpenSkydive started: the app now follows the change on its next try instead of reporting that it could not reach the server. (macOS and Windows)
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
 
+## [v0.1.80](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.80) - 2026-12-31
+
+### Changes
+
+- Agent: a page that did open in Safari, Arc or Brave no longer ends as not done
+
 ## [v0.1.79](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.79) - 2026-12-31
 
 ### Fixed
