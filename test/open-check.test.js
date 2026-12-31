@@ -56,8 +56,9 @@ test("a look settles it only when the browser shows a loaded page", async () => 
 test("a failed action counts too; a stop, a refusal and a failed look do not", async () => {
   const c = new OpenCheck(); c.note([res("type_text", { app: "Notepad.exe", text: "a" }, "failed: no text field has the focus")]);
   assert.ok((await c.review("已写好。", said)).push);
+  assert.equal(await c.review("已写好。", said), null, "asked once; it may have been an extra step after the work");
   c.note([res("type_text", { app: "Notepad.exe", text: "a" }, "ok: typed")]);
-  assert.equal(await c.review("已写好。", said), null);
+  assert.equal(c.failed, null);
   for (const t of ["error: heard", "error: open msedge: The operation was aborted", "cancelled: a new instruction came", "error: refused: PowerShell is a terminal"]) {
     const d = new OpenCheck(); d.note([res("open_app", { app: "msedge.exe", url: "https://a.com" }, t)]);
     assert.equal(d.failed, null, t);

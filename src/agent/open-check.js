@@ -2,8 +2,8 @@
 // open_app answered "error: … no page for it appeared … Do not say it is open", and the planner still said
 // "Temu 卖家中心的页面已经打开了" (test PC, 2027-01-01: typed and spoken tasks alike, every one of 12 on the typed
 // route). Most of those pages had in fact come up after the check gave up, so the browser is read once more first,
-// without a model call: a page that is there lets the answer stand. Otherwise the answer goes back once, and a second
-// such answer ends the run as not done, in the apps' own words (repeat.js unfinished).
+// without a model call: a page that is there lets the answer stand. Otherwise the answer goes back once, and after a
+// failed open a second such answer ends the run as not done, in the apps' own words (repeat.js unfinished).
 import { platform } from "../platform/index.js";
 import { appKey } from "./appkey.js";
 import { unfinished } from "./repeat.js";
@@ -55,7 +55,8 @@ export class OpenCheck {
     const f = this.failed;
     if (!f || !saysDone(answer)) return null;
     if (f.target && await this.read(f.app, f.target)) { this.failed = null; return null; }
-    if (this.asked) return { end: unfinished(said) };
+    // A failed click or key may be an extra step after the work was done (1 of 176 replayed runs): asked about, never the end.
+    if (this.asked) return OPENS.has(f.name) ? { end: unfinished(said) } : null;
     this.asked = true;
     return { push: OPEN_PUSH(f) };
   }
