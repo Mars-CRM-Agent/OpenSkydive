@@ -166,7 +166,7 @@ export class RealtimeBrain {
 
   // Send the messages added since the last turn, then collect the model's answer.
   async ask({ messages, tools, signal, onText, onToolCall }) {
-    const t0 = Date.now(); this.late = null;
+    const t0 = Date.now(); this.late = null; this.answerAt = null; // when this turn's answer began (voice-direct.js unheard)
     const reconnect = !this.ws;
     // Session setup takes about a second; stop and steer must not wait for it.
     let off;
@@ -238,7 +238,7 @@ export class RealtimeBrain {
         // OPENSKYDIVE_LIVE_TRACE=1 (benches only): what Live says it heard and what it said, to find where a turn's words came from.
         if (process.env.OPENSKYDIVE_LIVE_TRACE === "1" && (sc?.inputTranscription?.text || sc?.outputTranscription?.text)) this.onTrace?.(sc.inputTranscription?.text ? `heard "${sc.inputTranscription.text}"` : `said "${sc.outputTranscription.text}"`);
         const delta = (sc?.modelTurn?.parts ?? []).map((p) => p.text ?? "").join("") + (sc?.outputTranscription?.text ?? "");
-        if (delta) { firstTokenMs ??= Date.now() - t0; out += delta; onText?.(delta); }
+        if (delta) { firstTokenMs ??= Date.now() - t0; this.answerAt ??= Date.now(); out += delta; onText?.(delta); }
         for (const fc of v.toolCall?.functionCalls ?? []) {
           firstTokenMs ??= Date.now() - t0;
           const call = { id: fc.id ?? `rt_${calls.length}_${Date.now().toString(36)}`, type: "function", function: { name: fc.name, arguments: JSON.stringify(fc.args ?? {}) } };
@@ -249,7 +249,7 @@ export class RealtimeBrain {
         // A generation cut short by our new input reports interrupted, and its turnComplete
         // carries nothing: the answer to the new input follows, so wait for that one.
         // Text it said before the cut belongs to the dropped generation, not to the answer.
-        if (sc?.interrupted || v.toolCallCancellation) { interrupted = true; out = ""; return; }
+        if (sc?.interrupted || v.toolCallCancellation) { interrupted = true; out = ""; this.answerAt = null; return; }
         if (sc?.turnComplete && !out && !calls.length && interrupted) { interrupted = false; return; }
         // Live waits for tool responses after a toolCall, so that ends this turn too.
         if (sc?.turnComplete || v.toolCall) end({ text: out.trim(), toolCalls: calls, finishReason: v.toolCall ? "tool_calls" : "stop", ms: Date.now() - t0, firstTokenMs });

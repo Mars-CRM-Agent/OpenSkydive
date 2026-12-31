@@ -108,7 +108,7 @@ test("Doubao in direct mode: the user's audio unmutes and streams in 20 ms packe
   const b = new DoubaoBrain({ name: "db", apiKey: "k", idleMs: 5000 }, { WebSocket: Sock, cue: async () => { throw new Error("no cue in direct mode"); }, pace: 0 });
   b.direct = true; b.listen = true;
   const turn = b.turn({ messages: [{ role: "system", content: "SYS" }, { role: "user", content: DIRECT_INSTRUCTION }], tools: [] });
-  await new Promise((r) => setTimeout(r, 10));
+  for (let i = 0; i < 500 && b.ws?.readyState !== 1; i++) await new Promise((r) => setTimeout(r, 10)); // until it is open: a fixed 10 ms was too short on a busy CI machine
   assert.ok(sent[0].session.instructions.endsWith(LISTEN_NOTE));
   assert.ok(!/Act on this now/.test(sent[0].session.instructions));
   assert.equal(b.sendAudio(Buffer.alloc(1280).toString("base64")), true);
@@ -262,4 +262,23 @@ test("only a single clause passes without a model; words with a break inside go 
   h.s.start(); h.s.message(loud()); await tick(); h.say("Search me, I have no idea where he went"); h.s.message("Done"); await tick(20);
   assert.deepEqual(h.asked, ["Search me, I have no idea where he went"], "asked the judge, not passed locally");
   assert.equal(h.started.length, 0);
+});
+
+// "改成介绍北京" was still being said when the model began to report the text on Shanghai, and the run ended with that
+// report (test PC, 2027-01-01).
+test("words spoken into a run while it answers keep it going, once per take; earlier words and noise do not", async () => {
+  const at = Date.now();
+  const session = (more) => { const h = harness({ open: true }); h.runs.active = Object.assign(h.run, { direct: true, result: null }); h.s.start(); h.s.bind(h.run, "steer"); Object.assign(h.s, more); return h; };
+  const during = session({ quietSince: at, firstWords: at });
+  h_answer(during, at - 1000);
+  assert.equal(await during.run.unheard(), true, "the answer began before the words ended");
+  assert.equal(await during.run.unheard(), false, "once per take");
+  const before = session({ quietSince: at - 3000, firstWords: at });
+  h_answer(before, at);
+  assert.equal(await before.run.unheard(), false, "the answer is to these words");
+  const noise = session({ quietSince: at });
+  h_answer(noise, at - 1000);
+  assert.equal(await noise.run.unheard(), false, "no words were heard");
+  for (const h of [during, before, noise]) h.s.close();
+  function h_answer(h, t) { h.run.brain.answerAt = t; }
 });
