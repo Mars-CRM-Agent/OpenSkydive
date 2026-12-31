@@ -15,7 +15,7 @@ import { PermissionError } from "./permgate.js";
 import { lookupProductDocs } from "./product-docs.js";
 import { boardFirst, forwardPoints, pointedContext } from "../point/agent-tool.js"; import { drawHeld, guardMarks, noteWindow, runMark } from "../point/mark-run.js";
 import { nativeContext, runNativeTool } from "./native-tools/index.js";
-import { SYSTEM_PROMPT, laneApp, notOpened, toPlan, browserPlan, openApp, openWeb, openSettings, toolsFor, wantsDraw, wantsFront, wantsQuit, wantsSettings } from "./tools.js";
+import { SYSTEM_PROMPT, laneApp, toPlan, browserPlan, openSettings, toolsFor, wantsDraw, wantsFront, wantsQuit, wantsSettings } from "./tools.js";
 import { resolveStep } from "../step.js";
 import { stepNote } from "../action-result.js";
 import { DEFAULT_CONTEXT_TOKENS } from "../config.js";
@@ -33,7 +33,7 @@ import { laneOf, Runtime } from "../tools.js"; import { DESKTOP, holdFor } from 
 import { inlineMath } from "../point/mathtext.js";
 import { canvasNote } from "../canvas.js"; import { answerTail, goOn } from "./cutoff.js"; import { settleCalcAnswer } from "./calc.js";
 import { runBilling, retryStatus } from "./receipts.js"; import { creditCap } from "./credit-cap.js";
-import { showOpened } from "./front.js"; import { asRun, paymentStop, declinedNote } from "../consent/index.js"; import { closeEarly, installSpeedups } from "./closing.js"; import { REPEAT_NOTE } from "./repeat.js"; import { bindScope } from "../executor/native/bind.js"; import { failureLine } from "./faildiag.js";
+import { showOpened } from "./front.js"; import { asRun, paymentStop, declinedNote } from "../consent/index.js"; import { closeEarly, installSpeedups } from "./closing.js"; import { REPEAT_NOTE } from "./repeat.js"; import { runOpen } from "./run-open.js"; import { failureLine } from "./faildiag.js";
 
 // The built-in agent is one owner of the element indices it reads (tools.js Runtime.run).
 const KEEP = { reset: false }, OWNER = "openskydive:agent", STOPPED = "(Stopped by the user before finishing.)";
@@ -251,18 +251,7 @@ export class AgentRun {
     let out;
     try {
       if (p.error || denied) out = { text: `error: ${p.error || denied}` };
-      else if (p.web) out = { app: p.open, text: await this.rt.run(() => openWeb(p.open, p.web, { x: this.rt.engine?.x }), { ...KEEP, exclusive: true, label: `OpenSkydive open_app ${p.open} ${p.web.url} (foreground)` }) }; // weblink.js
-      else if (p.open) {
-        // The front is one for the whole host: bringing an app up waits for any drawing and runs alone.
-        const opened = await this.rt.run(() => (this.aim ? this.aim.open(p.open, { front: p.front, file: p.file, signal }) : openApp(p.open, { front: p.front, file: p.file })), { ...KEEP, ...(p.front ? { exclusive: true } : { app: p.open }), label: `OpenSkydive ${name} ${p.open}` });
-        // Opened by name after its bundle id was unknown (darwin.js openApp): say which name to use.
-        const as = typeof opened === "string" && opened !== p.open ? `${opened} (no installed app has the id ${p.open}; call it "${opened}" from now on)` : p.open;
-        const appName = typeof opened === "string" ? opened : p.open;
-        if (p.file || p.front) this.rt.engine?.x?.unbind?.(appName, `agent:${this.id}`); // the window it opened or raised is the one to bind (win32.js openApp)
-        if (p.file) await new Promise((r) => setTimeout(r, 300));
-        const read = await bindScope.run(`agent:${this.id}`, async () => this.rt.engine?.x?.ax?.(appName)).catch((e) => ({ missing: notOpened(appName, e) })), state = typeof read === "string" ? read : null; // #21
-        out = read?.missing ? { text: read.missing } : { ...(state && { app: appName, state }), text: p.file ? `ok: opened ${p.file} in ${as} (in the background)` : (p.front ? `ok: ${as} is now the front app` : `ok: ${as} is running in the background`) };
-      }
+      else if (p.open) out = await runOpen(this, p, signal);
       else if (p.settings) { await this.rt.run(() => openSettings(), { ...KEEP, exclusive: true, label: "OpenSkydive open_settings" }); out = { text: "ok: OpenSkydive Settings is open in front of the user" }; }
       else if (p.bar || p.place) out = { text: p.bar ? await resizeBar(p.bar) : await placeBar(p.place) };
       else if (p.appSettings) out = { text: await changeSettings(p.appSettings, undefined, { said: this.said }) };

@@ -112,3 +112,17 @@ test("losing the new target after creation reports failure without a native retr
   assert.equal(result.title, null);
   assert.equal(ws.closed, true);
 });
+
+test("stop closes a pending background lookup without retrying the address in front", async () => {
+  const ctl = new AbortController();
+  const ws = fakeWs({ "Target.createTarget": { targetId: "stop" }, "Target.attachToTarget": { sessionId: "tab" },
+    "Target.getTargetInfo": { targetInfo: { title: "", url: "about:blank" } } });
+  const wait = openBackground("chrome", "https://example.com/", {
+    ports: new Map([["chrome", 9222]]), json: async () => ({ webSocketDebuggerUrl: "ws://localhost" }),
+    connect: () => ws, signal: ctl.signal, timeoutMs: 1000,
+  });
+  setImmediate(() => ctl.abort(new Error("stopped")));
+  await assert.rejects(wait, /stopped/);
+  assert.ok(ws.closed);
+  assert.equal(ws.sent.filter((s) => s.method === "Target.getTargetInfo").length, 1);
+});

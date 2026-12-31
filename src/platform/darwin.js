@@ -106,15 +106,18 @@ async function openTitle(app, name) {
   return titleFor((await appWindows(app)).map((w) => w.title), name);
 }
 
-async function openApp(app, { front = false, file = null, url = null, exists, title } = {}, run = execFile) {
+async function openApp(app, { front = false, file = null, url = null, exists, title, signal } = {}, run = execFile) {
   const tail = url ? [url] : file ? [expandPath(file)] : [];
   if (file) await awaitFile(tail[0], { ...(exists && { exists }), openTitle: title ?? ((name) => openTitle(app, name)) }).catch((e) => { throw new Error(`open ${app}: ${e.message}`); });
-  const once = (target) => new Promise((ok, fail) => run("open", [...(front ? target : ["-g", ...target]), ...tail], { timeout: 15000 },
+  const once = (target) => new Promise((ok, fail) => run("open", [...(front ? target : ["-g", ...target]), ...tail], { timeout: 15000, signal },
     (e, _out, stderr) => (e ? fail(new Error((stderr || e.message).toString().trim())) : ok())));
   const failed = (e) => { throw new Error(`open ${app}: ${e.message}`); };
   if (!/^[\w-]+(\.[\w-]+)+$/.test(app) || app.endsWith(".app")) return once(["-a", app]).then(() => app, failed);
   const name = app.split(".").pop();
-  return once(["-b", app]).then(() => app, (e) => once(["-a", name]).then(() => name, () => failed(e)));
+  return once(["-b", app]).then(() => app, (e) => {
+    signal?.throwIfAborted();
+    return once(["-a", name]).then(() => name, () => failed(e));
+  });
 }
 
 // OpenSkydive's own Settings window: the app handles openskydive://settings (app/, AppDelegate).
