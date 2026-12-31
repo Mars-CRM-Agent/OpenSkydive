@@ -70,6 +70,9 @@ public sealed class VoiceKeyMonitor : IDisposable
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern nint GetModuleHandle(string? lpModuleName);
 
     readonly DispatcherQueue dispatcher;
+    // Keep input dispatch independent of the HUD, including the hold timer's state transitions.
+    readonly DispatcherQueueController inputThread = DispatcherQueueController.CreateOnDedicatedThread();
+    bool disposed;
     readonly LowLevelHookProc keyHookProc;
     readonly LowLevelHookProc mouseHookProc;
     readonly VoiceKeyState state = new();
@@ -93,7 +96,12 @@ public sealed class VoiceKeyMonitor : IDisposable
 
     public void Watch(VoiceKeyChoice choice)
     {
-        Stop();
+        if (!disposed) inputThread.DispatcherQueue.TryEnqueue(() => WatchOnInputThread(choice));
+    }
+
+    void WatchOnInputThread(VoiceKeyChoice choice)
+    {
+        StopOnInputThread();
         uint targetVk = choice switch
         {
             VoiceKeyChoice.LeftControl => VoiceKeyState.VK_LCONTROL,
@@ -109,7 +117,9 @@ public sealed class VoiceKeyMonitor : IDisposable
         mouseHook = SetWindowsHookEx(WH_MOUSE_LL, mouseHookProc, mod, 0);
     }
 
-    public void Stop()
+    public void Stop() => Watch(VoiceKeyChoice.Off);
+
+    void StopOnInputThread()
     {
         if (keyHook != 0) { UnhookWindowsHookEx(keyHook); keyHook = 0; }
         if (mouseHook != 0) { UnhookWindowsHookEx(mouseHook); mouseHook = 0; }
@@ -178,12 +188,12 @@ public sealed class VoiceKeyMonitor : IDisposable
     void StartTimer()
     {
         StopTimer();
-        holdTimer = dispatcher.CreateTimer();
+        holdTimer = inputThread.DispatcherQueue.CreateTimer();
         holdTimer.Interval = HoldThreshold;
         holdTimer.IsRepeating = false;
         holdTimer.Tick += (_, _) =>
         {
-            if (state.OnHoldTimerFired()) HoldStarted?.Invoke();
+            if (state.OnHoldTimerFired()) dispatcher.TryEnqueue(() => HoldStarted?.Invoke());
         };
         holdTimer.Start();
     }
@@ -213,5 +223,11 @@ public sealed class VoiceKeyMonitor : IDisposable
         SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
     }
 
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        inputThread.DispatcherQueue.TryEnqueue(StopOnInputThread);
+        _ = inputThread.ShutdownQueueAsync();
+    }
 }
