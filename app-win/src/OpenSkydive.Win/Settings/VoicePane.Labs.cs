@@ -26,9 +26,14 @@ internal sealed partial class VoicePane
         catch { return null; } // unreadable: never overwrite it
     }
 
-    /// <summary>Mainland China by the system time zone, as the service's region "auto" decides.</summary>
-    internal static bool InMainland() =>
-        TimeZoneInfo.Local.Id is "China Standard Time" or "Asia/Shanghai" or "Asia/Urumqi";
+    /// <summary>Mainland China by the system time zone, as the service's region "auto" decides;
+    /// OPENSKYDIVE_VOICE_DIRECT_REGION (cn or global) overrides it there and here.</summary>
+    internal static bool InMainland() => Environment.GetEnvironmentVariable("OPENSKYDIVE_VOICE_DIRECT_REGION") switch
+    {
+        "global" => false,
+        "cn" => true,
+        _ => TimeZoneInfo.Local.Id is "China Standard Time" or "Asia/Shanghai" or "Asia/Urumqi",
+    };
 
     internal static bool LabsOn(JsonObject? cfg) => cfg?["labs"] is JsonValue v && v.TryGetValue<bool>(out var on) && on;
 
