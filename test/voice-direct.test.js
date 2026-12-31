@@ -105,7 +105,7 @@ test("a session that failed after a tool ran is never replayed", async () => {
 test("Doubao in direct mode: the user's audio unmutes and streams in 20 ms packets; no cue starts a turn", async () => {
   const sent = [];
   class Sock { constructor() { this.readyState = 1; Sock.last = this; setImmediate(() => this.onopen?.()); } send(m) { const v = JSON.parse(m); sent.push(v); if (v.type === "session.create") setImmediate(() => this.onmessage?.({ data: JSON.stringify({ type: "session.created" }) })); } close() { this.readyState = 3; } }
-  const b = new DoubaoBrain({ name: "db", apiKey: "k", idleMs: 60 }, { WebSocket: Sock, cue: async () => { throw new Error("no cue in direct mode"); }, pace: 0 });
+  const b = new DoubaoBrain({ name: "db", apiKey: "k", idleMs: 5000 }, { WebSocket: Sock, cue: async () => { throw new Error("no cue in direct mode"); }, pace: 0 });
   b.direct = true; b.listen = true;
   const turn = b.turn({ messages: [{ role: "system", content: "SYS" }, { role: "user", content: DIRECT_INSTRUCTION }], tools: [] });
   await new Promise((r) => setTimeout(r, 10));
