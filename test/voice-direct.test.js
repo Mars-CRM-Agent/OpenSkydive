@@ -178,3 +178,12 @@ test("a take into a run whose session is open is not judged; no recognizer in ma
   assert.equal(errs.at(-1).error, NO_GATE_CN);
   h.s.close(); s2.close();
 });
+
+test("a bare verb heard while the user pauses opens nothing ahead; the whole take is judged at its end", async () => {
+  const h = harness({ verdict: () => false });
+  h.s.start(); h.s.message(loud()); await tick(); h.say("打开", false); await tick(STEADY_MS + 50);
+  assert.equal(h.started.length, 0, "no session on the partial \"打开\"");
+  h.say("我昨天打开了那个盒子"); h.s.message("Done"); await tick(20);
+  assert.equal(h.started.length, 0);
+  assert.deepEqual(h.asked.at(-1), "我昨天打开了那个盒子");
+});

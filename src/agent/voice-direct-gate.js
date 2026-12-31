@@ -7,7 +7,8 @@
 //     session billed per generation, and the check costs about 1/200 of one Mars-Live answer (PR #267 bench).
 //     A take spoken into a run whose session is already open is not judged (audio.js does the same for a realtime
 //     planner): it bills no new session, and a "stop" must not wait.
-//   - Clear short commands ("打开计算器", "停") pass without a model (intent-local.js quickVerdict).
+//   - Clear short commands ("打开计算器", "停") pass without a model (intent-local.js quickVerdict); before the take
+//     ends only with at least MIN_AHEAD_CHARS characters, so a pause after "打开" opens nothing.
 //   - The take is judged ahead, as on the text route (gate-ahead.js): a partial that held still STEADY_MS is asked
 //     while the user may still speak; the final words reuse that verdict when they are the same words.
 //   - Recognizer: Mars Voice elsewhere; in mainland China only a voice model on this computer (never a Google
@@ -19,6 +20,7 @@ import { quickVerdict } from "./intent-local.js";
 import { openHearer } from "./voice-direct-fallback.js";
 
 export const STEADY_MS = 500;
+export const MIN_AHEAD_CHARS = 4;
 const MAX_ASKS = 3;
 const FINAL_WAIT_MS = 4000; // the recognizer's last words after the take ended
 const norm = (s) => String(s ?? "").toLowerCase().replace(/[\p{P}\p{S}\s]+/gu, "");
@@ -77,7 +79,9 @@ export class DirectGate {
     const had = this.asks.find((a) => norm(a.words) === norm(words));
     if (had) return had.promise;
     if (this.asks.length >= MAX_ASKS) return null;
-    const quick = quickVerdict(words);
+    // Ahead of the take's end a bare verb ("打开", heard while the user paused) is no request yet: a clear command passes
+    // without a model only once it has an object (ROG 2026-12-31: sessions opened on the partial "打开").
+    const quick = (this.ended || norm(words).length >= MIN_AHEAD_CHARS) && quickVerdict(words);
     const models = quick ? [] : this.models();
     const promise = quick ? Promise.resolve(quick)
       : !models.length ? Promise.resolve({ instruction: true, reason: "no model to judge with", by: "none" })
