@@ -18,6 +18,7 @@ Native WinUI 3 desktop app for OpenSkydive on Windows 10 (19041+) and Windows 11
 | `tests/OnboardingFitTests/` | Lays out the first-run pages and the notice window at every display scale and fails when something is cut |
 | `tests/DoubaoHandshakeTests/` | A fake server on 127.0.0.1 refuses the Doubao handshake with 401, 403 and 500; checks the localized command-bar message in each language (`dotnet run --project tests/DoubaoHandshakeTests`) |
 | `tests/SignInGateTests/` | A sign-in reads the service status first: signed in, it adopts the status and opens no browser; signed out or no answer, the browser sign-in goes ahead (`dotnet run --project tests/SignInGateTests`) |
+| `tests/SlowShowTests/` | Bar windows that come up together count as one slow show; two slow shows in a row still turn liquid glass off (`dotnet run --project tests/SlowShowTests`) |
 | `tests/CredentialWriteTests/` | A refused Credential Manager write reports false and logs the error code without the key; the Doubao card's Save stays off on an empty key field (`dotnet run --project tests/CredentialWriteTests`) |
 
 ## Build
