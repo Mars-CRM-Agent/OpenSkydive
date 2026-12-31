@@ -146,7 +146,7 @@ impl Walk {
             self.lines.push(axfmt::format_line(depth, self.elements.len(), &node));
             self.elements.push(el.clone());
         }
-        if depth >= MAX_DEPTH {
+        if depth >= MAX_DEPTH || (!self.bodies && unsafe { el.CachedControlType() }.ok() == Some(UIA_DocumentControlTypeId)) {
             return;
         }
         // A hidden element's children may still be on screen (zero-size containers): keep
@@ -193,6 +193,20 @@ impl Uia {
     /// the ones clicks use (src/agent/otherwins.js). Text areas show their whole text (body).
     pub fn look(&self, hwnd: windows::Win32::Foundation::HWND, image: &str) -> Result<String, OpError> {
         Ok(self.walk(hwnd, image, true)?.0)
+    }
+
+    /// A read-only browser snapshot. Chromium may expose only the first few tabs
+    /// when the strip overflows. SizeOfSet on a visible tab still covers the set.
+    /// Skip document descendants so controls inside the page cannot supply this count.
+    pub fn browser(&self, app: &ResolvedApp) -> Result<(String, Option<i32>), OpError> {
+        let hwnd = app.hwnd.ok_or_else(|| OpError::NotFound(format!("no window for {}", app.image)))?;
+        let (text, elements) = self.walk(hwnd, &app.image, false)?;
+        let count = elements.iter()
+            .find(|el| unsafe { el.CachedControlType() }.ok() == Some(UIA_TabItemControlTypeId))
+            .and_then(|el| unsafe { el.GetCurrentPropertyValueEx(UIA_SizeOfSetPropertyId, true) }.ok())
+            .and_then(|v| i32::try_from(&v).ok())
+            .filter(|n| *n > 0);
+        Ok((text, count))
     }
 
     fn walk(&self, hwnd: windows::Win32::Foundation::HWND, image: &str, bodies: bool) -> Result<(String, Vec<IUIAutomationElement>), OpError> {

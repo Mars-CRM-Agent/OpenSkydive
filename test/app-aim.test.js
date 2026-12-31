@@ -6,7 +6,7 @@ import { fakeLLM, text, call, finish, FakeExecutor } from "./fake-llm.js";
 import { ChatBrain } from "../src/agent/chat.js";
 import { AgentRun } from "../src/agent/loop.js";
 import { Engine } from "../src/engine.js";
-import { aimRun } from "../src/agent/aim.js";
+import { Aim, aimRun } from "../src/agent/aim.js";
 import { AppMemory } from "../src/apps/memory.js";
 import { DESK_DROPPED, meta } from "../src/agent/projection.js";
 import { transcript } from "../src/agent/observer.js";
@@ -200,4 +200,15 @@ test("a window's own full screen button is never clicked in an app the user did 
   const live = await go([click(CR, { element: 3 }, "c1"), click(CR, { element: 3 }, "c2"), say("好了。")], "把直播间全屏", seen);
   assert.equal(at(live, 2).match(/no app here is called/g).length, 1); assert.match(at(live, 1), /click again/);
   for (const s of ["把视频全屏", "点一下 Chrome 的全屏按钮", "放大一点"]) assert.doesNotMatch(at(await go([click(CR, { element: 2 }, "c1"), say("好了。")], s, seen), 1), /no app here is called|asked for the window/, s);
+});
+
+test("Windows checks the Edge web alias against the real browser without bypassing the app gate", async () => {
+  const app = { id: "msedge.exe", name: "Microsoft Edge", running: true };
+  const aim = new Aim({}, { os: "win32", apps: { list: async () => aim.list }, memory: new AppMemory(), has: async () => false });
+  aim.list = [app];
+  const link = { app: "Edge", url: "https://example.com" };
+  assert.equal(await aim.check("open_app", link), null);
+  assert.match(await aim.check("open_app", { ...link, app: "FakeEdge" }), /no app here/);
+  aim.list = [];
+  assert.match(await aim.check("open_app", link), /no app here/);
 });

@@ -205,3 +205,28 @@ test("open_app with a file not there yet waits for it, then says to observe the 
   const w = win32Platform({ home: "C:\\Users\\alex", run: (_c, _a, _o, cb) => cb(null) });
   await assert.rejects(w.openApp("notepad.exe", { file: "~/x.txt", exists: () => false }), /does not exist yet/);
 });
+
+test("Windows opens a web address as a single argument to the installed browser without waiting for it to exit", async () => {
+  const url = "https://example.com/?q=one%20two&next='three'";
+  for (const [name, path] of [["chrome", "Google\\Chrome"], ["msedge", "Microsoft\\Edge"]]) {
+    const exe = "C:\\Program Files (x86)\\" + path + "\\Application\\" + name + ".exe";
+    let released = false;
+    const w = win({ env: { "ProgramFiles(x86)": "C:\\Program Files (x86)" }, installed: (p) => p === exe,
+      run: () => assert.fail("unexpected PowerShell"), spawn: (file, args, opts) => {
+        assert.equal(file, exe);
+        assert.deepEqual(args, [url]);
+        assert.ok(opts.detached && !opts.shell);
+        const child = new EventEmitter();
+        child.unref = () => { released = true; };
+        queueMicrotask(() => child.emit("spawn"));
+        return child;
+      } });
+    await w.openApp(name, { url });
+    assert.ok(released);
+    await assert.rejects(w.openApp(name, { url, signal: AbortSignal.abort() }), { name: "AbortError" });
+  }
+  const fallback = [];
+  const w = win({ installed: () => false, run: (cmd, args, opts, cb) => { fallback.push(cmd); cb(null); } });
+  await w.openApp("msedge", { url });
+  assert.deepEqual(fallback, ["powershell.exe"]);
+});

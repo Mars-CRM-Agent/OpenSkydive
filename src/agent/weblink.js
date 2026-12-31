@@ -4,7 +4,7 @@
 // taken as a reload), so a run answered "searched" over a bar that only held "Pinterest" (founder
 // 2026-12-21). Safari's bar does submit in the background; Windows browsers are never driven at all
 // (high risk). So open_app takes url or search and hands the address to the browser as a link click
-// would (`open -g -a` on macOS, Start-Process on Windows). Chrome and Edge come to the front when
+// would (`open -g -a` on macOS, the browser executable on Windows). Chrome and Edge come to the front when
 // they open a link from outside, so the loop runs this as a foreground action, like activate_app.
 // A real navigation must be visible even if this title or address was already on screen.
 import { setTimeout as delay } from "node:timers/promises";
@@ -81,6 +81,13 @@ const squash = (s) => s.toLowerCase().replace(/[\s\p{P}]+/gu, "");
 // Edge appends a changing tab count before the profile name. Neither belongs to the page.
 const bare = (title) => title.replace(/\s+[-–—]\s+[^–—-]+(?=\s+[-–—]\s+microsoft.? edge$)/i, "").replace(SUFFIX, "")
   .replace(/\s+(?:和另外\s*\d+\s*个页面|和其他\s*\d+\s*個頁面|and \d+ (?:more |other )?(?:pages?|tabs?))$/i, "").trim();
+// UI Automation may expose only the tabs that fit. Edge's window caption still
+// counts the whole strip. Only parse a counter next to the browser suffix.
+function edgePages(title) {
+  const m = /\s+(?:和另外\s*(\d+)\s*个页面|和其他\s*(\d+)\s*個頁面|and (\d+) (?:more |other )?(?:pages?|tabs?))\s+[-–—]\s+(?:.+?\s+[-–—]\s+)?microsoft.? edge$/i.exec(title);
+  return m ? Number(m[1] ?? m[2] ?? m[3]) + 1 : null;
+}
+
 const loading = (t) => /^(https?:\/\/)?(?:localhost|[\w-]+(?:\.[\w-]+)+)(:\d+)?([/?#]\S*)?$/i.test(t);
 const failure = /^(?:privacy error|this site can.t be reached|problem loading page|server not found|safari can.t open the page|无法访问此网站|无法访问该网页|隐私设置错误|無法連上這個網站|無法開啟網頁)/i;
 
@@ -169,11 +176,10 @@ export async function awaitPage(app, before, { query, host, url, read, prior, ti
     signal?.throwIfAborted();
     const current = await read?.();
     signal?.throwIfAborted();
-    const after = current?.bar ? [current.title] : await titles(app);
+    const after = current?.bar ? [current.title] : current?.windows?.length ? current.windows.map((w) => w.title) : await titles(app);
     signal?.throwIfAborted();
     let title;
     if (current?.bar) {
-      if (/^chrome-error:/.test(current.bar) && prior?.bar !== current.bar) return { title: null, titles: after };
       const here = matches(current.bar, target);
       // A title already visible in another window must neither mask a fresh tab
       // nor count as one just because the user switched to that window.
@@ -181,12 +187,19 @@ export async function awaitPage(app, before, { query, host, url, read, prior, ti
       const previous = known ? prior.windows.filter((w) => w.window === current.id).map((w) => w.title)
         : prior ? [...before, prior.title] : before;
       const sameWindow = prior && current.id === prior.id;
+      const count = current.id != null && previous.length === 1 ? edgePages(previous[0]) : null;
+      const tabs = sameWindow ? prior.tabCount : prior?.windows?.find((w) => w.window === current.id && w.pid === current.pid)?.tabCount;
+      const grew = (count != null && edgePages(current.title) > count) || (tabs > 0 && current.tabCount > tabs);
+      // With a counter-only baseline, the first read can still show the previous error page.
+      if (/^chrome-error:/.test(current.bar) && (grew || (count == null && prior?.bar !== current.bar))) return { title: null, titles: after };
       const alreadyHere = sameWindow && matches(prior.bar, target);
-      if (here && sameWindow && !prior.busy && current.busy) reloading = true;
+      if (here && sameWindow && prior.bar && !prior.busy && current.busy) reloading = true;
+      if (here && alreadyHere && movedTitles([prior.title], after, target)) reloading = true;
       const added = sameWindow && current.total > prior.total && current.tabs > 0 &&
         (bare(prior.title) !== bare(current.title) || current.tabs > prior.tabs);
       // An existing tab can finish loading or retitle itself even if the open did nothing.
-      const fresh = added || (sameWindow && reloading && !current.busy) || (sameWindow && prior.bar && !alreadyHere && bare(prior.title) === bare(current.title));
+      const fresh = added || (grew && here) || (sameWindow && reloading && !current.busy) ||
+        (sameWindow && prior.bar && !alreadyHere && bare(prior.title) === bare(current.title));
       if (!alreadyHere || fresh) title = landedTitle(previous, after, { ...target, bar: current.bar, moved: fresh });
     } else {
       moved ||= movedTitles(before, after, target);
@@ -196,6 +209,34 @@ export async function awaitPage(app, before, { query, host, url, read, prior, ti
     if (now() >= end) return { title: null, titles: after };
     await sleep(every);
   }
+}
+
+// A link may open in a second window while the first stays put. Read likely repeat
+// targets before launch, then inspect those and changed windows by handle and process.
+async function readWindows(x, image, prior, target, signal) {
+  const result = await x.op("ax", { app: image, full: true, web: true });
+  const windows = (result.windows ?? []).map((w) => ({ ...w }));
+  const page = (r) => {
+    const state = snapshot(r.text);
+    return state && { ...state, id: r.bound?.window, pid: r.bound?.pid, tabCount: r.tabCount, windows };
+  };
+  const main = page(result);
+  if (!main || (prior && (main.id !== prior.id || main.title !== prior.title))) return main;
+  for (const w of windows) {
+    if (signal?.aborted || w.window === main.id || !w.title || !w.pid) continue;
+    const old = prior?.windows?.find((p) => p.window === w.window && p.pid === w.pid);
+    if (!prior && (image !== "chrome.exe" || !landedTitle([], [w.title], target))) continue;
+    if (old?.title === w.title && !old.tabCount) continue;
+    x.unbind?.(image);
+    const bind = { window: w.window, pid: w.pid };
+    const r = await x.op("ax", { app: image, web: true, bind }).catch(() => null);
+    if (r?.bound?.window !== w.window || r.bound.pid !== w.pid) continue;
+    const other = page(r);
+    if (!matches(other?.bar, target)) continue;
+    if (!prior) w.tabCount = other.tabCount;
+    else if (old?.title !== w.title || other.tabCount > old.tabCount) return other;
+  }
+  return main;
 }
 
 // Opens target ({url, query, host} from webTarget) in the browser app and waits for its page.
@@ -208,10 +249,12 @@ export async function openWeb(app, target, { open = platform.openApp, os = platf
   if (bg && !bg.title) return "error: the background tab did not load the requested page.";
   if (bg) return `ok: ${app} opened ${target.query ? `the search for "${target.query}"` : target.url} (${target.url}) in a background tab (no focus taken); the page is "${bg.title}"`;
   const image = os === "win32" ? winImage(app) + ".exe" : app;
+  let prior = null;
   const read = async () => {
     if (!x?.ax) return null;
     try {
       if (os === "win32") x.unbind?.(image);
+      if (os === "win32" && x.op && x.winRows) return await readWindows(x, image, prior, target, signal);
       const page = snapshot(await x.ax(image));
       if (page && os === "win32") {
         page.id = x.bindings?.bound(image)?.window;
@@ -227,7 +270,16 @@ export async function openWeb(app, target, { open = platform.openApp, os = platf
   signal?.throwIfAborted();
   const windows = running ? null : await list(app);
   signal?.throwIfAborted();
-  const prior = (running ? running.pid : windows.length) ? await read() : null;
+  // The native window reply already includes every window title. With a tab
+  // counter we only need a full accessibility read after launching the URL.
+  if (running?.pid && image === "msedge.exe" && x.winRows) {
+    x.unbind?.(image);
+    const r = await x.op("window", { app: image }).catch(() => null);
+    const id = r?.bound?.window, title = r?.windows?.find((w) => w.window === id)?.title;
+    if (id != null && edgePages(title) != null) prior = { id, title, windows: r.windows };
+    signal?.throwIfAborted();
+  }
+  if (!prior && (running ? running.pid : windows.length)) prior = await read();
   signal?.throwIfAborted();
   const before = windows ?? prior?.windows?.map((w) => w.title) ?? (prior ? [prior.title] : running.pid ? await list(app) : []);
   signal?.throwIfAborted();
