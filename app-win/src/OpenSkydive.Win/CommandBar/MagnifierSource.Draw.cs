@@ -67,6 +67,8 @@ sealed partial class MagnifierSource
     {
         using var frame = sender.TryGetNextFrame();
         if (frame is null || FeedHeartbeat.Dropping) return;
+        // A parked session (hidden window) keeps delivering what it had; nothing from before this show is drawn.
+        if (Stale(frame)) return;
         if (target.Frames == 0) SummonTiming.Mark("frame-arrived");
         using var bitmap = CanvasBitmap.CreateFromDirect3D11Surface(device, frame.Surface);
         var (w, h) = (frame.ContentSize.Width, frame.ContentSize.Height);
