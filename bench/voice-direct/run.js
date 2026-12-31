@@ -120,6 +120,9 @@ async function directUtterance(pcm, t) {
     ws.onmessage = (m) => {
       const v = JSON.parse(typeof m.data === "string" ? m.data : Buffer.from(m.data).toString());
       if (v.type === "transcript" && v.final) t.heardText.push(v.text);
+      if (v.type === "transcript" && !v.final && !t.runs.length) t.gateText = v.text; // the live gate's recognizer (voice-direct-gate.js)
+      if (v.type === "ignored") t.ignored = true;
+      if (v.type === "dispatch" && v.action === "start" && !t.openedAt) t.openedAt = Date.now();
       if (v.type === "started" && !t.runs.includes(v.run_id)) t.runs.push(v.run_id);
       if (v.type === "dispatch" && v.run_id && !t.runs.includes(v.run_id)) t.runs.push(v.run_id);
       if (v.type === "error") t.errors.push(v.error);
@@ -158,7 +161,7 @@ async function take(c, tk, rep) {
   // Wait for every run of the take to end (120 s at most from the end of speech).
   const deadline = speechEnd + 120_000;
   const finalOf = (id) => events.slice(from).find((e) => e.run_id === id && e.type === "final");
-  while (Date.now() < deadline && (!t.runs.length || t.runs.some((id) => !finalOf(id)))) { for (const id of t.runs) if (finalOf(id)) t.ended.add(id); await sleep(250); }
+  while (Date.now() < deadline && ((!t.runs.length && !t.ignored) || t.runs.some((id) => !finalOf(id)))) { for (const id of t.runs) if (finalOf(id)) t.ended.add(id); await sleep(250); }
   for (const id of t.runs) if (!finalOf(id)) await post("/agent/stop", { run_id: id }).catch(() => {});
   const evs = events.slice(from).filter((e) => t.runs.includes(e.run_id));
   const tools = evs.filter((e) => e.type === "tool" && e.state === "started").map((e) => ({ at: e.at, name: e.name, args: e.args }));
@@ -178,7 +181,7 @@ async function take(c, tk, rep) {
   await sleep(3000); // receipts (Mars Voice, the planner's calls) land a moment after the run
   const usedAfter = await used();
   const acted = JSON.stringify(tools.map((x) => x.args ?? {}));
-  const heardIn = mode === "direct" ? `${t.heardText.join(" ")} ${acted} ${answer}` : t.sent.join(" ");
+  const heardIn = mode === "direct" ? `${t.gateText ?? ""} ${t.heardText.join(" ")} ${acted} ${answer}` : t.sent.join(" ");
   const heard = c.terms.every((term) => new RegExp(term, "i").test(heardIn));
   const d = c.done, launched = [...t.early.map((x) => x.app), ...tools.filter((x) => x.name === "open_app").map((x) => x.args?.app ?? "")].join(" ");
   const asked = !tools.length && /[?？]\s*$/.test(answer.trim());
@@ -188,7 +191,8 @@ async function take(c, tk, rep) {
     && (!d.answer || new RegExp(d.answer, "i").test(answer))
     && (!d.asks || (!tools.length && /[?？]\s*$/.test(answer.trim())))
     && (!d.never_app || !(new RegExp(d.never_app, "i").test(launched) || closed.some((p) => new RegExp(d.never_app, "i").test(p))));
-  const done = doneArgs && stateOk(c.state, state, was, before);
+  // Talk (set "talk"): right when no run started and nothing was done.
+  const done = d.ignored ? !t.runs.length && !tools.length : doneArgs && stateOk(c.state, state, was, before);
   const usage = finals.map((f) => f.usage).filter(Boolean);
   const charged = finals.reduce((n, f) => n + (f.billing?.charged ?? 0), 0);
   const liveMs = finals.reduce((n, f) => n + (f.usage?.visionMs != null || f.usage?.audioMs != null ? f.ms ?? 0 : 0), 0);
@@ -196,6 +200,7 @@ async function take(c, tk, rep) {
     id: c.id, rep, label, mode, at: new Date(t0).toISOString(), run_ids: t.runs,
     first_response_ms: Number.isFinite(firstResponse) ? firstResponse - speechEnd : null,
     first_action_ms: Number.isFinite(firstAction) ? firstAction - speechEnd : null,
+    session_open_ms: t.openedAt ? t.openedAt - speechEnd : null, ignored: !!t.ignored, gate_text: t.gateText ?? null,
     total_ms: finals.length ? Math.max(...finals.map((f) => f.at)) - speechEnd : null, asked,
     heard, done, done_args: doneArgs, state, was, tabs_after_close: tabsAfter?.edge ?? null, ok: finals.every((f) => f.ok), runs: t.runs.length, tools: tools.map((x) => x.name),
     heard_text: t.heardText, sent: t.sent, early: t.early.map((x) => x.app), answer: answer.slice(0, 300), closed, tabs_closed: tabsClosed, tabs_opened: opened, errors: t.errors,

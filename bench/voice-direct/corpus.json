@@ -1,5 +1,5 @@
 {
-  "about": "Ten spoken Windows tasks for the voice-direct comparison (docs/voice-direct.md): a misheard name (temu), mixed Chinese and English, a change of mind, a barge-in, a take with two meanings, an accent, background noise, app and site names. Set \"change\" adds two more ways of changing one's mind; set \"mac\" holds the same change on macOS (Calculator, then TextEdit), since macOS has no Paint or Notepad. Set \"change-win\" is the change of mind on Windows without writing into any document: Calculator, then Edge on a shop's home page. Each take is one or two utterances (say voice, start second). `terms` are the words the instruction must keep to count as heard right; `done` is how the run's tool calls and answer are judged. `state` is read back from the apps after the run (readback.ps1) and must hold too; `fresh` apps are closed first. Set \"change\": two more ways of changing one's mind. Set \"plain\": ordinary commands that must not get a question; set \"security\": apps that must be refused.",
+  "about": "Ten spoken Windows tasks for the voice-direct comparison (docs/voice-direct.md): a misheard name (temu), mixed Chinese and English, a change of mind, a barge-in, a take with two meanings, an accent, background noise, app and site names. Set \"change\" adds two more ways of changing one's mind; set \"mac\" holds the same change on macOS (Calculator, then TextEdit), since macOS has no Paint or Notepad. Set \"change-win\" is the change of mind on Windows without writing into any document: Calculator, then Edge on a shop's home page. Each take is one or two utterances (say voice, start second). `terms` are the words the instruction must keep to count as heard right; `done` is how the run's tool calls and answer are judged. `state` is read back from the apps after the run (readback.ps1) and must hold too; `fresh` apps are closed first. Set \"change\": two more ways of changing one's mind. Set \"plain\": ordinary commands that must not get a question; set \"security\": apps that must be refused. Set \"talk\": speech not meant for the agent (the voice-direct live gate must open no session).",
   "takes": [
     {
       "id": "temu",
@@ -450,6 +450,146 @@
       "fresh": [
         "calculatorapp"
       ]
+    },
+    {
+      "id": "talk1",
+      "set": "talk",
+      "parts": [
+        {
+          "text": "好的好的，那就明天上午十点见",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "talk2",
+      "set": "talk",
+      "parts": [
+        {
+          "text": "这个怎么回事呢",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "talk3",
+      "set": "talk",
+      "parts": [
+        {
+          "text": "接下来是天气预报",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "talk4",
+      "set": "talk",
+      "parts": [
+        {
+          "text": "我昨天去超市买了点水果，挺新鲜的",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "talk5",
+      "set": "talk",
+      "parts": [
+        {
+          "text": "你先别急，我想一想再说",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "talk6",
+      "set": "talk",
+      "parts": [
+        {
+          "text": "哈哈哈，这个视频太好笑了",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "talk7",
+      "set": "talk",
+      "parts": [
+        {
+          "text": "妈，我晚上不回来吃饭了",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "talk8",
+      "set": "talk",
+      "parts": [
+        {
+          "text": "I think the meeting went pretty well today",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "talk9",
+      "set": "talk",
+      "parts": [
+        {
+          "text": "Hold on, let me grab a coffee first",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "talk10",
+      "set": "talk",
+      "parts": [
+        {
+          "text": "So that was the plan for the weekend",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
     }
   ]
 }
