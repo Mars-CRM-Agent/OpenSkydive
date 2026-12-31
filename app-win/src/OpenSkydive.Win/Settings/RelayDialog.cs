@@ -158,7 +158,7 @@ internal static class RelayDialog
             if (r is null || r.Error is not null)
             {
                 result.Children.Clear();
-                result.Children.Add(Text(r?.Error ?? Loc.T("Relay_NoAnswer"), WindowChrome.StatusRed));
+                result.Children.Add(Text(r is null ? Loc.T("Relay_NoAnswer") : RelayParts.InputError(r) ?? "", WindowChrome.StatusRed));
                 args.Cancel = true;
             }
             else

@@ -682,6 +682,15 @@
   <data name="Relay_Edit" xml:space="preserve"><value>編輯</value></data>
   <data name="Relay_Use" xml:space="preserve"><value>使用</value></data>
   <data name="Relay_Remove" xml:space="preserve"><value>移除</value></data>
+  <data name="Relay_Err_name_invalid" xml:space="preserve"><value>名稱只能使用英文字母、數字、「.」、「_」和「-」，最多 48 個，並且以字母或數字開頭。</value></data>
+  <data name="Relay_Err_name_reserved" xml:space="preserve"><value>「{0}」是託管模型的保留名稱，請換一個名稱。</value></data>
+  <data name="Relay_Err_name_too_close" xml:space="preserve"><value>「{0}」與現有的「{1}」太接近，請換一個名稱。</value></data>
+  <data name="Relay_Err_fallbacks_not_list" xml:space="preserve"><value>備用項必須是已儲存名稱的清單。</value></data>
+  <data name="Relay_Err_fallback_self" xml:space="preserve"><value>不能把自己設為備用。請在「失敗時改用」中另選一個。</value></data>
+  <data name="Relay_Err_fallback_unknown" xml:space="preserve"><value>備用項「{0}」未在這裡儲存。請在「失敗時改用」中另選一個。</value></data>
+  <data name="Relay_Err_base_url_invalid" xml:space="preserve"><value>請輸入完整的 Base URL，例如 https://relay.example.com/v1。</value></data>
+  <data name="Relay_Err_base_url_scheme" xml:space="preserve"><value>Base URL 必須以 http:// 或 https:// 開頭。</value></data>
+  <data name="Relay_Err_needs_url_model" xml:space="preserve"><value>請填寫 Base URL 和模型後再新增。</value></data>
   <data name="Relay_NoAnswer" xml:space="preserve"><value>OpenSkydive 服務沒有回應。</value></data>
   <data name="Relay_NotListed" xml:space="preserve"><value>此中轉站沒有列出 {0}。它列出的是：{1}</value></data>
   <data name="Relay_Fail_key" xml:space="preserve"><value>API Key 被拒絕。請檢查 Key 是否正確、是否有這個模型的權限。</value></data>

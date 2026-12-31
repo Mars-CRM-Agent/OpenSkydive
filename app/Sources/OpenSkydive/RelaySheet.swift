@@ -152,7 +152,7 @@ struct RelaySheet: View {
         let r = await RelayClient.set(base, b)
         busy = false
         guard let r else { error = String(ui: "The OpenSkydive service did not answer."); return }
-        if let e = r.error { error = e; return }
+        if let e = r.error { error = RelayInputError.text(r.code, r.params) ?? e; return }
         // A key typed here replaces one pasted under Provider earlier, as the service now uses this one.
         if !trimmedKey.isEmpty { ModelKeys.delete(edit.name) }
         if use, r.switched == nil {
