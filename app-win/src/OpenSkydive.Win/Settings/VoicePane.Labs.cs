@@ -57,6 +57,18 @@ internal sealed partial class VoicePane
         });
         section.Children.Add(WindowChrome.MakeGroupedCard([WindowChrome.MakeLabeledRow(Loc.T("Labs_VoiceDirect"), direct)]));
         section.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("Labs_VoiceDirectDetail")));
+        // `--settings-section labs` brings this section into view once the pane has laid out (scripted screenshots).
+        var args = Environment.GetCommandLineArgs();
+        var at = Array.FindIndex(args, a => a.Equals("--settings-section", StringComparison.OrdinalIgnoreCase));
+        if (at >= 0 && at + 1 < args.Length && args[at + 1] == "labs")
+            section.Loaded += (_, _) =>
+            {
+                var timer = section.DispatcherQueue.CreateTimer();
+                timer.Interval = TimeSpan.FromSeconds(3);
+                timer.IsRepeating = false;
+                timer.Tick += (_, _) => section.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 1, AnimationDesired = false });
+                timer.Start();
+            };
         return section;
     }
 }
