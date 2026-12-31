@@ -8,6 +8,7 @@
 // A take into a run whose session is open goes to it as before (a barge-in, unjudged).
 import { DirectSession } from "./voice-direct.js";
 import { Listener } from "./listener.js";
+import { liveCredits } from "./live-cost.js";
 
 export const VERDICT_WAIT_MS = 8000; // after the take ended, no verdict: talk
 export const TALK = "the user was not talking to the computer: do nothing and say nothing";
@@ -27,6 +28,11 @@ export class DuplexSession extends DirectSession {
       this.listener.start().catch((e) => { this.log(`voice duplex: judge did not open (${e.message})`); this.verdict({ name: "failed" }); });
       this.open();
       if (this.run) {
+        // What the brain's generations cost, talk or task, for the log (live-cost.js prices them as the relay does).
+        const brain = this.run.brain, before = brain.onUsage, run = this.run;
+        let credits = 0, n = 0;
+        brain.onUsage = (u, turns) => { const c = liveCredits(u); if (c) { credits += c.credits; n++; } before?.(u, turns); };
+        run.closed?.then(() => this.log(`voice duplex: brain ${n} generations, ${+credits.toFixed(3)} credits (run ${run.id})`));
         const prev = this.run.gate;
         this.run.gate = async (name, args, signal) => ((await this.permit) ? (prev ? prev(name, args, signal) : null) : TALK);
       }
@@ -48,6 +54,7 @@ export class DuplexSession extends DirectSession {
     this.allow(yes);
     this.listener?.close();
     if (!yes) { this.run?.stop?.(); this.send({ type: "ignored" }); }
+    if (this.finishAfter) super.finish();
   }
 
   end() {
@@ -58,6 +65,10 @@ export class DuplexSession extends DirectSession {
     }
     super.end();
   }
+
+  // The take's socket ends only after the verdict: a short take ("打开画图") had its last subtitle before the judge
+  // answered, the socket closed, and the closed take counted as talk (2026-12-31).
+  finish() { if (this.listener && !this.decided) { this.finishAfter = true; return; } super.finish(); }
 
   close() { clearTimeout(this.verdictTimer); if (!this.decided) this.verdict({ name: "closed" }); super.close(); }
 }

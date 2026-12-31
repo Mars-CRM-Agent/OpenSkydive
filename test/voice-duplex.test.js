@@ -43,3 +43,13 @@ test("talk stops the brain before any tool ran, and the app hears it was ignored
   assert.equal(h.out.at(-1).type, "ignored");
   h.s.close();
 });
+
+test("the take's socket waits for the verdict before it ends", async () => {
+  const h = harness();
+  h.s.start(); h.s.message(loud());
+  h.s.finish();
+  assert.equal(h.out.some((v) => v.type === "end"), false, "no end before the verdict");
+  h.verdict({ name: "start_task", text: "打开画图" });
+  assert.equal(h.out.at(-1).type, "end");
+  h.s.close();
+});
