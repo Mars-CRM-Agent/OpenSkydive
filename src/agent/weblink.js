@@ -156,6 +156,10 @@ export function landedTitle(before, after, { query, host, url, bar, moved = fals
   }) ?? null;
 }
 
+/** Does this browser window (AX text) show a loaded page, and is it the target's? */
+export function pageLoaded(state) { const s = snapshot(String(state ?? "")); return !!s && !/^chrome-error:/.test(s.bar ?? "") && !!landedTitle([], [s.title]); }
+export function pageShown(state, target) { const s = snapshot(String(state ?? "")); return !!s?.bar && matches(s.bar, target) && !!landedTitle([], [s.title], { ...target, bar: s.bar }); }
+
 // Without accessibility, only a transition through the requested address in a single
 // window can establish that an unchanged title belongs to a new navigation.
 export function movedTitles(before, after, target = {}) {
@@ -289,5 +293,5 @@ export async function openWeb(app, target, { open = platform.openApp, os = platf
   if (page.title) return `ok: ${app} opened ${what} (${target.url}); its window now shows the page "${page.title}"`;
   const shown = page.titles?.length ? page.titles.map((t) => `"${t}"`).join(", ") : "no titled window";
   return `error: ${app} was asked to open ${target.url}, but no page for it appeared (its windows show ${shown}). ` +
-    "Do not say it is open: check the app name and the address, then try once more or say what went wrong.";
+    "Do not say it is open, and do not guess another address: check the app name, use search with the user's words, or say what went wrong.";
 }

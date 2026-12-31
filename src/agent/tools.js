@@ -34,7 +34,7 @@ export const appParam = (os = platform.name) => ({ type: "string", description: 
 // press_key repeat: one call presses the key this many times, in order (step frames, pages, list rows).
 export const MAX_REPEAT = 100;
 export const WEB = {
-  url: { type: "string", description: "Optional, browsers only: a web address to open (pinterest.com or https://…)" },
+  url: { type: "string", description: "Optional, browsers only: a web address to open (pinterest.com or https://…): one the user gave, one you read on a page, or a well-known site's main address. Never make up a subdomain or path; when you are not sure of the address, use search" },
   search: { type: "string", description: "Optional, browsers only: words to search the web for (the browser's search page opens with them)" },
 };
 const REPEAT = { type: "integer", description: `Press it this many times in a row (1-${MAX_REPEAT}, default 1)` };
