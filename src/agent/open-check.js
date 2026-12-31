@@ -11,6 +11,9 @@ import { saysDone } from "./speechtext.js";
 import { isBrowser, pageLoaded, pageShown, webTarget, winImage } from "./weblink.js";
 
 const OPENS = new Set(["open_app", "activate_app"]);
+// A step that was tried and did not work: an open (weblink.js, win32.js, darwin.js, tools.js notOpened) or an action. A call
+// refused before it ran (aim-rules.js) and an app that did not come to the front (aim.js arrive) have their own endings.
+const TRIED_OPEN = /^error: (?:.{0,200}? was asked to open |open .{1,200}?: |.{0,200}? did not open \(|the background tab did not load)/s, TRIED_ACT = /^failed: /;
 const CHANGES = new Set(["click", "type_text", "press_key", "scroll", "draw"]);
 const CHECKS = new Set(["observe", "wait_for"]);
 // Not the step's own failure: stopped, talked over, refused by a rule or waiting for the user. Those end or go on elsewhere.
@@ -40,7 +43,7 @@ export class OpenCheck {
       if (!app || !(OPENS.has(name) || CHANGES.has(name) || CHECKS.has(name)) || NOT_IT.test(text)) continue;
       const f = this.failed, same = f && keyOf(app) === keyOf(f.app);
       if (/^(?:error|failed)/.test(text)) {
-        if (!CHECKS.has(name)) { const t = name === "open_app" ? webTarget(app, args) : null; this.failed = { name, app, text, target: t?.url ? t : null }; }
+        if (name === "open_app" ? TRIED_OPEN.test(text) : CHANGES.has(name) && TRIED_ACT.test(text)) { const t = name === "open_app" ? webTarget(app, args) : null; this.failed = { name, app, text, target: t?.url ? t : null }; }
       } else if (f && CHECKS.has(name)) { // a look settles it, but a browser must show a loaded page, not an address or an error
         if (f.target ? same && pageLoaded(r.state) : same || OPENS.has(f.name)) this.failed = null;
       } else if (f && (OPENS.has(name) ? OPENS.has(f.name) || same : same)) this.failed = null;
