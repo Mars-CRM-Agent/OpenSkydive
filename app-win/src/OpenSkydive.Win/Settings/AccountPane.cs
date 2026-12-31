@@ -56,6 +56,14 @@ internal sealed partial class AccountPane
 
     async Task SignIn()
     {
+        // Signed out may only mean the first read came while the service was starting (SignInGate).
+        if (await SignInGate.SignedIn(AccountClient.Status, s => s.SignedIn) is { } already)
+        {
+            Apply(already);
+            try { status = await AccountClient.Refresh(); } catch { }
+            Render();
+            return;
+        }
         try
         {
             Open(await AccountClient.LoginUrl());
