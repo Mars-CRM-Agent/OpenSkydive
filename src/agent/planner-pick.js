@@ -11,9 +11,13 @@
 //      OPENSKYDIVE_PROVIDER), or the preset itself while its server answers (they installed and run it);
 //   5. signed out: the hosted default on the free credits, else the hosted default as a name only, so the run
 //      asks for sign-in (code no_model, delegate.js noAgent); signed in without a hosted model: the configured provider.
+// A model pick (steps 1 and 4) that is no longer set up (ready.js: its key gone, its local server not answering) is passed
+// over, so the next step decides; the pick stays saved and wins again once it is back (founder 2026-12-31). Passing
+// over never turns "Use the hosted model" back on: a user who chose their own model is not moved onto paid credits.
 import { CLOUD_PROVIDER, isCloud } from "../account/index.js";
 import { DEFAULT_PROVIDER } from "../config.js";
 import { livePlanner } from "./settings.js";
+import { ready } from "./ready.js";
 
 // The hosted default's product name, shown before sign-in; signed in, the server's gateway names it.
 export const HOSTED_DEFAULT_MODEL = "Mars-2.0 Flare";
@@ -24,7 +28,7 @@ export const isPreset = (p) => !!p && p.name === DEFAULT_PROVIDER.name && p.base
 
 // The planner the user set up themselves (step 3), or undefined.
 export function ownPlanner(cfg, settings = {}, reach) {
-  const known = (n) => n && !isCloud(n) && cfg.providers?.some((x) => x.name === n && !x.realtime) ? n : undefined;
+  const known = (n) => n && !isCloud(n) && cfg.providers?.some((x) => x.name === n && !x.realtime && ready(x, reach)) ? n : undefined;
   const picked = known(settings.provider) ?? known(cfg.agent?.provider);
   if (picked) return picked;
   const p = cfg.provider;
@@ -42,7 +46,7 @@ export function plannerName(rt, settings = {}, reach) {
   const live = livePlanner(settings, cfg.providers);
   if (live) return live;
   // A model picked in the command bar wins over the hosted default and the free credits (decider.js plannerPinned).
-  if (settings.plannerPinned && cfg.providers?.some((x) => x.name === settings.provider && !x.realtime)) return settings.provider;
+  if (settings.plannerPinned && cfg.providers?.some((x) => x.name === settings.provider && !x.realtime && ready(x, reach))) return settings.provider;
   if (account?.token) return account.hostedProvider?.(settings.provider) ?? ownPlanner(cfg, settings, reach) ?? cfg.provider.name;
   const pick = settings.provider ?? cfg.agent?.provider;
   const hostedPick = isCloud(pick) ? account?.hostedProvider?.(pick) : null;

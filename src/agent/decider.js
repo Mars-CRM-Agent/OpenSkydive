@@ -8,19 +8,19 @@
 // same keys Settings > Model > Live video writes) remembers the model it replaced in agent.beforeLive; off
 // returns to it.
 //
-// The live video services are always offered (founder 2026-12-20: Doubao belongs in the menu): Mars-Live while a plan
-// includes it, Gemini Live and Doubao Seed-Realtime 1.0 always. One with no provider entry yet is added to
-// config.json when picked, as Settings > Model > Live video adds it (app LiveVideo.swift / LiveVideoPane.cs); its key
-// comes from there or from the environment. One with no key is marked needs_key (its "realtime" kind), and the apps
-// open Settings > Model on that service instead of switching (issue #246): a missing key is a named failure, so the run would end on it every time,
-// with no hosted fallback (fallback.js).
+// The menu lists only models that are set up (ready.js, founder 2026-12-31): no key, no local server running, no
+// option; Settings > Model is where they are set up. Live video: Mars-Live while a plan includes it, Gemini Live and
+// Doubao Seed-Realtime 1.0 once their key is set (founder 2026-12-20: Doubao belongs in the menu). One with no
+// provider entry yet is added to config.json when picked, as Settings > Model > Live video adds it (app
+// LiveVideo.swift / LiveVideoPane.cs); its key comes from there or from the environment.
 import { agentSettings, livePlanner, saveAgentSettings } from "./settings.js";
-import { keySource, providersOf, readRoot } from "../providers.js";
+import { providersOf, readRoot } from "../providers.js";
 import { writeAtomic } from "../provider-keys.js";
 import { DOUBAO_MODEL } from "./doubao.js";
 import { reasoningLevels, reasoningLevel, CLAUDE_MODELS, CLAUDE_EFFORTS, DEFAULT_CLAUDE_EFFORT } from "./reasoning.js";
 import { isLocal } from "../status.js";
 import { isCloud, LIVE_PROVIDER } from "../account/index.js";
+import { ready } from "./ready.js";
 
 // Where a model runs, for the menu: cloud (the plan's hosted models), local (a server on this computer), key (an
 // API key the user gave: an official API or a relay), live (a live video service).
@@ -33,20 +33,16 @@ const liveLabel = (p) => p.name === LIVE_PROVIDER ? p.model : LIVE_SERVICES.find
 
 export const sourceOf = (p) => p.realtime ? "live" : isCloud(p.name) ? "cloud" : isLocal(p) ? "local" : "key";
 
-// A live video service the user runs on their own key, with no key anywhere (config, environment, saved, the app's).
-// Its "realtime" kind (gemini-live, doubao) when it needs one, so the apps open Settings on that service.
-const needsKey = (p) => !!p.realtime && !isCloud(p.name) && keySource(p) === "none";
-
 export function deciderInfo(runs) {
   const s = agentSettings(runs.rt);
   const all = runs.rt.cfg.providers ?? [];
-  const providers = all.map((x) => ({
+  const providers = all.filter((x) => ready(x, runs.reach, { menu: true })).map((x) => ({
     name: x.name, model: x.model, kind: x.realtime ? "streaming" : isLocal(x) ? "local" : "hosted", source: sourceOf(x),
-    ...(x.realtime && { label: liveLabel(x) ?? x.model }), ...(needsKey(x) && { needs_key: x.realtime }), levels: reasoningLevels(x), level: reasoningLevel(x, s) ?? "",
+    ...(x.realtime && { label: liveLabel(x) ?? x.model }), levels: reasoningLevels(x), level: reasoningLevel(x, s) ?? "",
   }));
-  // A live service with no entry yet: offered all the same (added when picked).
+  // A live service with no entry yet but a key (environment, saved, the app's): offered all the same (added when picked).
   for (const v of LIVE_SERVICES) {
-    if (!all.some((p) => p.realtime === v.realtime)) providers.push({ name: v.name, model: v.model, kind: "streaming", source: "live", label: v.label, setup: false, ...(needsKey(v) && { needs_key: v.realtime }), levels: [], level: "" });
+    if (!all.some((p) => p.realtime === v.realtime) && ready(v)) providers.push({ name: v.name, model: v.model, kind: "streaming", source: "live", label: v.label, setup: false, levels: [], level: "" });
   }
   const live = livePlanner(s, all);
   return {

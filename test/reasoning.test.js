@@ -11,8 +11,8 @@ import { parseSwitch } from "../src/agent/switch.js";
 import { RunManager } from "../src/agent/runs.js";
 
 const qwen = { name: "local-qwen4", baseUrl: "http://127.0.0.1:8130/v1", model: "qwen4", extraBody: { chat_template_kwargs: { reasoning_effort: "off" } } };
-const ds = { name: "deepseek-aisa", baseUrl: "https://g/v1", model: "deepseek-v4.1-flash", reasoningStyle: "deepseek" };
-const plain = { name: "deepseek", baseUrl: "https://d/v1", model: "deepseek-chat" };
+const ds = { name: "deepseek-aisa", baseUrl: "https://g/v1", model: "deepseek-v4.1-flash", reasoningStyle: "deepseek", apiKey: "k" };
+const plain = { name: "deepseek", baseUrl: "https://d/v1", model: "deepseek-chat", apiKey: "k" };
 const providers = [qwen, ds, plain];
 
 function rt() {
