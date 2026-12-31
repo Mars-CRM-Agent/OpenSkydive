@@ -204,7 +204,8 @@ async function take(c, tk, rep) {
     total_ms: finals.length ? Math.max(...finals.map((f) => f.at)) - speechEnd : null, asked,
     heard, done, done_args: doneArgs, state, was, tabs_after_close: tabsAfter?.edge ?? null, ok: finals.every((f) => f.ok), runs: t.runs.length, tools: tools.map((x) => x.name),
     heard_text: t.heardText, sent: t.sent, early: t.early.map((x) => x.app), answer: answer.slice(0, 300), closed, tabs_closed: tabsClosed, tabs_opened: opened, errors: t.errors,
-    credits: Number.isFinite(usedAfter - usedBefore) ? +(usedAfter - usedBefore).toFixed(3) : +charged.toFixed(3), live_ms: liveMs,
+    // The account's figure, else the run's receipts (the service needs OPENSKYDIVE_RECEIPTS=1 for an untroubled run).
+    credits: usedAfter - usedBefore > 0 ? +(usedAfter - usedBefore).toFixed(3) : +charged.toFixed(3), charged: +charged.toFixed(3), live_ms: liveMs,
     // Doubao own key: what the session would cost as credits (0.4 yuan/min with video, 7.1 yuan/USD, x3, 100/USD).
     credits_equivalent: liveMs ? +((liveMs / 60000) * 0.4 / 7.1 * 300).toFixed(3) : null, usage,
   };

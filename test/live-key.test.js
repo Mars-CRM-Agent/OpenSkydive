@@ -92,3 +92,11 @@ test("voice-direct's listener uses the account's Mars-Live with the token in a h
   assert.equal(seen.url, "wss://relay.example/live", "no key in the URL");
   assert.equal(seen.opts.headers.authorization, "Bearer tok");
 });
+
+test("a Mars-Live generation is priced as the relay prices it, times the billing markup", async () => {
+  const { liveCredits } = await import("../src/agent/live-cost.js");
+  // 1M audio tokens in ($3) and 1M text tokens out ($4.5): $7.5 x 3 x 100 credits per dollar.
+  const c = liveCredits({ promptTokenCount: 1e6, promptTokensDetails: [{ modality: "AUDIO", tokenCount: 1e6 }], responseTokenCount: 1e6, responseTokensDetails: [{ modality: "TEXT", tokenCount: 1e6 }] });
+  assert.equal(c.credits, 2250);
+  assert.equal(liveCredits({}), null);
+});

@@ -10,6 +10,7 @@ import { agentSettings } from "./settings.js";
 import { assertCanRun } from "./permgate.js";
 import { liveProvider, openLive, tidy, NO_LIVE_KEY } from "../voice/live.js";
 import { exitCommand } from "./exitcmd.js";
+import { liveCredits } from "./live-cost.js";
 
 const HAN = /\p{Script=Han}/u;
 
@@ -134,6 +135,10 @@ export class Listener {
 
   // Tool calls are dispatched first, so one that ends the take is in flight before its transcript is final.
   message(v) {
+    if (this.hosted && v.usageMetadata) { // what each Mars-Live generation of the listener costs (live-cost.js), for the log
+      const c = liveCredits(v.usageMetadata);
+      if (c) { this.spent = +((this.spent ?? 0) + c.credits).toFixed(3); this.runs.rt?.log?.(`voice listener: generation in ${c.input} out ${c.output} tokens, ${c.credits} credits (session ${this.spent})`); }
+    }
     this.heard = (this.heard ?? "") + (v.serverContent?.inputTranscription?.text ?? "");
     const calls = v.toolCall?.functionCalls ?? [];
     if (calls.length) {
