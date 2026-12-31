@@ -12,6 +12,16 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 - Signing in from the website no longer fails when you turn a VPN or proxy off (or on) after OpenSkydive started: the app now follows the change on its next try instead of reporting that it could not reach the server. (macOS and Windows)
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
 
+## [v0.1.77](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.77) - 2026-12-31
+
+### Changes
+
+- Verify the active Edge document and cancel interrupted web opens
+- voice-direct duplex: "open a terminal" is refused by the judge's words too
+- voice-direct duplex: the names to listen for include the terminals it refuses
+- voice-direct duplex: the brain and the judge know which app and site names to listen for
+- voice-direct: names for the brain and the judge to listen for
+
 ## [v0.1.76](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.76) - 2026-12-31
 
 ### Fixed
