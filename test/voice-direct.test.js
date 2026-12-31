@@ -187,3 +187,13 @@ test("a bare verb heard while the user pauses opens nothing ahead; the whole tak
   assert.equal(h.started.length, 0);
   assert.deepEqual(h.asked.at(-1), "我昨天打开了那个盒子");
 });
+
+test("a session opened ahead that fails runs the whole take's transcription, never the partial the gate had", async () => {
+  const h = harness();
+  await opened(h);
+  assert.equal(h.s.wholeWords, undefined, "opened ahead: no final words yet");
+  const g = harness();
+  g.s.start(); g.s.message(loud()); await tick(); g.say("把这页翻译成英文"); g.s.message("Done"); await tick(20);
+  assert.equal(g.s.wholeWords, "把这页翻译成英文", "judged at the end: its words are whole");
+  h.s.close(); g.s.close();
+});

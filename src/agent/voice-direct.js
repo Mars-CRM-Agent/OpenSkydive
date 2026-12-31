@@ -196,6 +196,7 @@ export class DirectSession {
   async endJudged() {
     let v;
     try { v = await this.gate.end(); } catch (e) { return this.refuse(this.mainland ? NO_GATE_CN : e.message); }
+    this.wholeWords = v.words; // the take's final words: the only gate text the fallback may run as the task
     if (!this.run) {
       if (!v.instruction) { this.log(`voice direct: not an instruction (${v.by}); no live session opened`); this.send({ type: "ignored" }); return this.finish(); }
       this.open();
@@ -229,7 +230,8 @@ export class DirectSession {
     this.fellBack = true;
     if (!run.result) run.stop();
     try {
-      const text = this.gateWords || await transcribe({ voice: this.voice, mainland: this.mainland, pcm: this.take, account: this.runs.rt?.account, log: this.log });
+      // A session opened ahead has only a partial of the gate's words ("打开"): the take's audio is transcribed instead.
+      const text = this.wholeWords || await transcribe({ voice: this.voice, mainland: this.mainland, pcm: this.take, account: this.runs.rt?.account, log: this.log });
       if (!text) return this.send({ type: "ignored" });
       const verdict = await this.runs.intent(text, { rewrite: true });
       if (verdict.instruction === false) return this.send({ type: "ignored" });
