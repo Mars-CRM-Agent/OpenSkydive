@@ -43,6 +43,7 @@ public sealed partial class VoiceInput
         silenceTimer?.Stop();
         mic.Stop();
         doubaoAsr?.Finish();
+        liveAudio?.Finish();
         localAsr?.Finish();
         if (winAsr is not null) _ = winAsr.FinishAsync();
         sapiAsr?.Finish();
@@ -68,6 +69,7 @@ public sealed partial class VoiceInput
         finalTimer?.Stop(); finalTimer = null;
         mic.Stop();
         doubaoAsr?.Dispose(); doubaoAsr = null;
+        liveAudio?.Dispose(); liveAudio = null;
         localAsr?.Dispose(); localAsr = null;
         winAsr?.Dispose(); winAsr = null;
         sapiAsr?.Dispose(); sapiAsr = null;

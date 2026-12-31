@@ -18,6 +18,7 @@
 //     drawing (Paint on Windows changes its text for a second after launch), and the user is still speaking.
 import { openApp } from "./tools.js";
 import { darwinApps } from "./early-apps.js";
+import { neverOpened } from "../executor/highrisk.js";
 
 const POLITE = String.raw`(?:请你?|帮我|帮忙|麻烦你?|给我|你)*`;
 const VERB = new RegExp(String.raw`^${POLITE}\s*(?:打开|开启|启动|打開|開啟|啟動|(?:please\s+)?(?:open|launch|start)(?:\s+up)?)\s*(?:一下)?\s*(?:the\s+)?`, "i");
@@ -76,7 +77,7 @@ export function leadApp(text, os = process.platform, installed = () => null) {
 
 /** A command line or terminal app: never opened from a partial. */
 export function isConsole(app) {
-  return CONSOLE.test(String(app ?? "").trim().replace(/\.app$/i, ""));
+  return CONSOLE.test(String(app ?? "").trim().replace(/\.app$/i, "")) || !!neverOpened(app);
 }
 
 // Only after a tool succeeded can an exact app name outside the alias table confirm an open-only request.

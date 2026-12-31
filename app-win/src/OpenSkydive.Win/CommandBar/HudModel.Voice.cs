@@ -60,6 +60,7 @@ public sealed partial class HudModel
         takeStarted = DateTime.UtcNow;
         speechBegan = null;
         Early.NewTake();
+        voice.OnDirectStarted = DirectStarted; // HudModel.Direct.cs
         voice.Start(
             serviceUrl,
             voiceContinuous,
@@ -69,7 +70,7 @@ public sealed partial class HudModel
                 if (partial.Length > 0) speechBegan ??= DateTime.UtcNow;
                 if (Consent is not null) return; // an answer to a payment question starts and corrects nothing
                 SpeechOutput.Shared.BargeIn(partial); // the user talks over spoken feedback: it stops at once
-                Early.Heard(Text); // the service leaves out its own voice (early.js)
+                if (!voice.Direct) Early.Heard(Text); // the service leaves out its own voice (early.js); a direct take already runs
                 pointMarks.HeardSoFar(Text);
                 if (voiceContinuous) ProbeExit(partial); // exit words alone are sent after a short quiet (HudModel.Exit)
                 Notify();
