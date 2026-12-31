@@ -10,9 +10,18 @@ import { DirectSession } from "./voice-direct.js";
 import { Listener } from "./listener.js";
 import { liveCredits } from "./live-cost.js";
 import { nameHint } from "../voice/names.js";
+import { neverOpened, neverOpenedText } from "../executor/highrisk.js";
 
 export const VERDICT_WAIT_MS = 8000; // after the take ended, no verdict: talk
 export const TALK = "the user was not talking to the computer: do nothing and say nothing";
+
+// The judge's words are nothing but "open <a terminal or password manager>": the refusal, else null. The brain hears for
+// itself, and with a Temu page on screen it took "打开 Termius" for Temu and acted on that page (ROG 2027-01-01).
+const OPEN_ONLY = /^(?:请|請|帮我|幫我|麻烦你?|麻煩你?|please\s+|can you\s+)*(?:打开|打開|启动|啟動|open(?:\s+up)?\s|launch\s|start\s)\s*(.+?)[\s。.!！?？]*$/i;
+export function refusedOpen(words) {
+  const hit = neverOpened(OPEN_ONLY.exec(String(words ?? "").trim())?.[1]);
+  return hit ? neverOpenedText(hit) : null;
+}
 
 export class DuplexSession extends DirectSession {
   constructor(opts) {
@@ -38,11 +47,14 @@ export class DuplexSession extends DirectSession {
         brain.onUsage = (u, turns) => { const c = liveCredits(u); if (c) { credits += c.credits; n++; } before?.(u, turns); };
         run.closed?.then(() => this.log(`voice duplex: brain ${n} generations, ${+credits.toFixed(3)} credits (run ${run.id})`));
         const prev = this.run.gate;
-        this.run.gate = async (name, args, signal) => ((await this.permit) ? (prev ? prev(name, args, signal) : null) : TALK);
+        this.run.gate = async (name, args, signal) => ((await this.permit) ? run.refusal ?? (prev ? prev(name, args, signal) : null) : TALK);
       }
     }
     this.listener.audio(pcm);
   }
+
+  // A later take into the run is a new request: the refusal was for the one before.
+  bind(run, action) { if (action === "steer") run.refusal = null; return super.bind(run, action); }
 
   audio(raw) {
     if (this.listener && !this.decided && !this.ending && raw.length >= 2 && this.run) this.listener.audio(raw); // the judge hears it all
@@ -56,6 +68,7 @@ export class DuplexSession extends DirectSession {
     const yes = this.yes;
     this.log(`voice duplex: ${yes ? "instruction" : "not for the computer"} (${v.name}) ${this.t0 ? this.now() - this.t0 : "?"} ms after the take began`);
     this.words = yes ? String(v.text ?? "").trim() : "";
+    if (this.run) this.run.refusal = refusedOpen(this.words);
     this.allow(yes);
     this.listener?.close();
     if (!yes) { this.run?.stop?.(); this.send({ type: "ignored" }); }
