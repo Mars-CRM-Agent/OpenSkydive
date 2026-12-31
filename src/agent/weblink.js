@@ -7,6 +7,7 @@
 // would (`open -g -a` on macOS, Start-Process on Windows). Chrome and Edge come to the front when
 // they open a link from outside, so the loop runs this as a foreground action, like activate_app.
 // A real navigation must be visible even if this title or address was already on screen.
+import { setTimeout as delay } from "node:timers/promises";
 import { execFile } from "node:child_process";
 import { platform } from "../platform/index.js";
 import { appWindows } from "../wintitles.js";
@@ -16,9 +17,9 @@ import { openBackground } from "../web-core/web-cdp.js";
 import { barValue, windowTitle } from "./webcheck.js";
 
 // A Chromium browser that is on and has its DevTools port open (web-cdp.js): the page opens in a background tab.
-const backgroundTab = async (app, url) => {
+const backgroundTab = async (app, url, signal) => {
   const hit = knownHighRisk(app), b = browserOf(hit);
-  return b && b.id !== "safari" && b.id !== "firefox" && browserAllowed(hit) ? openBackground(b.id, url) : null;
+  return b && b.id !== "safari" && b.id !== "firefox" && browserAllowed(hit) ? openBackground(b.id, url, { signal }) : null;
 };
 
 const BROWSER = /chrome|chromium|safari|edge|msedge|firefox|brave|opera|vivaldi|arc\b|zen|browser|浏览器|瀏覽器/i;
@@ -61,16 +62,16 @@ export const winImage = (app) => {
   if (/firefox|火狐/.test(a)) return "firefox";
   return a.split(/[\\/]/).pop().replace(/\s+/g, "");
 };
-export function winTitles(app, run = execFile) {
+export function winTitles(app, run = execFile, signal) {
   // A Chinese system writes PowerShell output in its OEM code page (936): ask for UTF-8, or Chinese titles arrive garbled.
   const ps = `[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-Process -Name '${winImage(app).replaceAll("'", "''")}' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle } | ForEach-Object { $_.MainWindowTitle }`;
-  return new Promise((ok) => run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], { timeout: 8000, windowsHide: true },
+  return new Promise((ok) => run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], { timeout: 8000, windowsHide: true, signal },
     (e, out) => ok(e ? [] : String(out).split(/\r?\n/).map((t) => t.trim()).filter(Boolean))));
 }
 
 // The titles of the browser's windows (macOS: every titled window; Windows: each process's main window).
-export async function browserTitles(app, os = platform.name) {
-  if (os === "win32") return winTitles(app);
+export async function browserTitles(app, os = platform.name, signal) {
+  if (os === "win32") return winTitles(app, execFile, signal);
   return (await appWindows(app)).map((w) => w.title);
 }
 
@@ -107,20 +108,30 @@ function matches(bar, { host, query, url }) {
 function snapshot(state) {
   const title = windowTitle(state);
   if (title == null) return null;
-  // Only the first document is the main frame. It can be an error page.
-  const root = /^\t*\d+ document\b.*/m.exec(state)?.[0];
-  const document = /, ID: RootWebArea, Value: (\S+?)(?:, Secondary Actions:|$)/.exec(root)?.[1];
+  // Edge can expose old tabs as documents before the browser toolbar. The first
+  // document after the address bar is the active page, including browser errors.
+  let bar, first, active;
   let documentDepth = Infinity;
-  const chrome = state.split("\n").filter((line) => {
+  const rows = [];
+  let busy = false;
+  for (const line of state.split("\n")) {
     const depth = line.search(/\S/);
-    if (depth > documentDepth) return false;
-    documentDepth = /^\t*\d+ (?:document|html content)\b/.test(line) ? depth : Infinity;
-    return documentDepth === Infinity;
-  }).join("\n");
-  const rows = chrome.split("\n").filter((l) => /^\t*\d+ (?:tab item\b|tab .*?\b(?:TabBarTab\?|close tab))/i.test(l));
+    if (depth > documentDepth) continue;
+    if (/^\t*\d+ (?:document|html content)\b/.test(line)) {
+      documentDepth = depth;
+      first ??= line;
+      if (bar) active ??= line;
+      continue;
+    }
+    documentDepth = Infinity;
+    bar ??= barValue(line);
+    if (/^\t*\d+ (?:tab item\b|tab .*?\b(?:TabBarTab\?|close tab))/i.test(line)) rows.push(line);
+    if (/^\t*\d+ button (?:Stop loading|停止载入|停止加载|停止載入)/i.test(line)) busy = true;
+  }
+  // With no toolbar exposed, keep the first main frame. Never search for a matching URL in other tabs.
+  const document = /, ID: RootWebArea, Value: (\S+?)(?:, Secondary Actions:|$)/.exec(bar ? active : first)?.[1];
   const tabs = rows.filter((l) => l.includes(bare(title))).length;
-  const busy = /^\t*\d+ button (?:Stop loading|停止载入|停止加载|停止載入)/mi.test(chrome);
-  return { title, bar: document ?? barValue(chrome), tabs, total: rows.length, busy };
+  return { title, bar: document ?? bar, tabs, total: rows.length, busy };
 }
 
 export function landedTitle(before, after, { query, host, url, bar, moved = false } = {}) {
@@ -131,6 +142,8 @@ export function landedTitle(before, after, { query, host, url, bar, moved = fals
     const page = bare(t);
     if (!page || BLANK.test(page) || loading(page) || failure.test(page)) return false;
     if (!moved && count(after, t) <= count(before, t)) return false;
+    // Google's interstitial can briefly show the search URL before redirecting to a challenge.
+    if (query && /^Google (?:Search|搜索|搜尋)$/i.test(page)) return false;
     if (query) return squash(page).includes(squash(query)) || /google|bing|搜索|搜尋|search/i.test(page);
     return !host || verified || LABELS(host).some((l) => squash(page).includes(l));
   }) ?? null;
@@ -148,13 +161,16 @@ export function movedTitles(before, after, target = {}) {
   return !!prefix && target.query.startsWith(prefix) && matches(page, { host: target.host });
 }
 
-export async function awaitPage(app, before, { query, host, url, read, prior, timeoutMs = 15000, every = 200, titles = browserTitles, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+export async function awaitPage(app, before, { query, host, url, read, prior, timeoutMs = 15000, every = 200, titles = browserTitles, now = Date.now, signal, sleep = (ms) => delay(ms, undefined, { signal }) } = {}) {
   const end = now() + timeoutMs;
   const target = { query, host, url };
   let reloading = false, moved = false;
   for (;;) {
+    signal?.throwIfAborted();
     const current = await read?.();
+    signal?.throwIfAborted();
     const after = current?.bar ? [current.title] : await titles(app);
+    signal?.throwIfAborted();
     let title;
     if (current?.bar) {
       if (/^chrome-error:/.test(current.bar) && prior?.bar !== current.bar) return { title: null, titles: after };
@@ -185,8 +201,10 @@ export async function awaitPage(app, before, { query, host, url, read, prior, ti
 // Opens target ({url, query, host} from webTarget) in the browser app and waits for its page.
 // x: the executor (its ax reads the browser window without input), or null.
 // The tool's answer: "ok: …" only when a window shows the page, else "error: …" saying what the browser shows.
-export async function openWeb(app, target, { open = platform.openApp, os = platform.name, titles = browserTitles, x = null, timeoutMs, background = backgroundTab } = {}) {
-  const bg = await background(app, target.url).catch(() => null);
+export async function openWeb(app, target, { open = platform.openApp, os = platform.name, titles = browserTitles, x = null, timeoutMs, signal, background = backgroundTab } = {}) {
+  signal?.throwIfAborted();
+  const bg = await background(app, target.url, signal).catch(() => null);
+  signal?.throwIfAborted();
   if (bg && !bg.title) return "error: the background tab did not load the requested page.";
   if (bg) return `ok: ${app} opened ${target.query ? `the search for "${target.query}"` : target.url} (${target.url}) in a background tab (no focus taken); the page is "${bg.title}"`;
   const image = os === "win32" ? winImage(app) + ".exe" : app;
@@ -205,11 +223,16 @@ export async function openWeb(app, target, { open = platform.openApp, os = platf
   // The native pid probe never launches a browser. Reuse its window list instead of
   // starting PowerShell just to collect the same titles before every Windows open.
   const running = os === "win32" && x?.op ? await x.op("pid", { app: image }, 2000).catch(() => null) : null;
-  const windows = running ? null : await titles(app, os);
+  const list = (a) => titles(a, os, signal);
+  signal?.throwIfAborted();
+  const windows = running ? null : await list(app);
+  signal?.throwIfAborted();
   const prior = (running ? running.pid : windows.length) ? await read() : null;
-  const before = windows ?? prior?.windows?.map((w) => w.title) ?? (prior ? [prior.title] : running.pid ? await titles(app, os) : []);
-  await open(os === "win32" ? winImage(app) : app, { url: target.url });
-  const page = await awaitPage(app, before, { ...target, prior, read, timeoutMs, titles: (a) => titles(a, os) });
+  signal?.throwIfAborted();
+  const before = windows ?? prior?.windows?.map((w) => w.title) ?? (prior ? [prior.title] : running.pid ? await list(app) : []);
+  signal?.throwIfAborted();
+  await open(os === "win32" ? winImage(app) : app, { url: target.url, signal });
+  const page = await awaitPage(app, before, { ...target, prior, read, timeoutMs, signal, titles: list });
   const what = target.query ? `the search for "${target.query}"` : target.url;
   if (page.title) return `ok: ${app} opened ${what} (${target.url}); its window now shows the page "${page.title}"`;
   const shown = page.titles?.length ? page.titles.map((t) => `"${t}"`).join(", ") : "no titled window";

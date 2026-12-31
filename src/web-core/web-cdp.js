@@ -166,19 +166,23 @@ async function browserSocket(found, connect, json) {
 
 // Opens url in a background tab of browser `id` and waits up to timeoutMs for its title: {title, url} or null
 // when there is no DevTools port. A null title means the tab opened but the page failed.
-export async function openBackground(id, url, { endpoint = null, ports = envPorts(), active = activePort, connect = (u) => new CdpSocket(u), json = httpJson, timeoutMs = 15000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+export async function openBackground(id, url, { endpoint = null, ports = envPorts(), active = activePort, connect = (u) => new CdpSocket(u), json = httpJson, timeoutMs = 15000, signal, sleep = (ms) => delay(ms, undefined, { signal }) } = {}) {
   const found = portOf(id, ports, active, endpoint);
   if (!found) return null;
   const ws = await browserSocket(found, connect, json).catch(() => null);
   if (!ws) return null;
   let created = false;
+  const stop = () => ws.close();
+  signal?.addEventListener("abort", stop, { once: true });
   try {
+    signal?.throwIfAborted();
     const { targetId } = await ws.send("Target.createTarget", { url, background: true }, 5000);
     created = true;
     leases.set(id, targetId);
     const { sessionId } = await ws.send("Target.attachToTarget", { targetId, flatten: true }, 3000);
     const end = Date.now() + timeoutMs;
     for (;;) {
+      signal?.throwIfAborted();
       const { targetInfo: t } = await ws.send("Target.getTargetInfo", { targetId }, 3000);
       // A network error can report the requested URL and a plausible title. Only the
       // committed main frame distinguishes that error page from a real document.
@@ -191,10 +195,14 @@ export async function openBackground(id, url, { endpoint = null, ports = envPort
       await sleep(300);
     }
   } catch (err) {
+    signal?.throwIfAborted();
     // Falling back to the OS after creation would open the same address twice.
     if (!created) throw err;
     return { title: null, url };
-  } finally { ws.close(); }
+  } finally {
+    signal?.removeEventListener("abort", stop);
+    ws.close();
+  }
 }
 
 // The page of browser `id` over CDP (its leased page first, else the front page), or null when the browser has

@@ -80,7 +80,7 @@ export function win32Platform({ env = process.env, home = homedir(), user = safe
     // app without activating it on the first observe or act that names it. With `file`, hands the
     // local path to the app via Start-Process -ArgumentList (~ expands to the user's home folder).
     // With `url` (http or https, checked by agent/weblink.js), app is the browser's image (msedge) and gets the address.
-    async openApp(app, { front = false, file = null, url = null, exists } = {}) {
+    async openApp(app, { front = false, file = null, url = null, exists, signal } = {}) {
       if (!front && !file && !url) return;
       const a = String(app);
       const q = (s) => `'${String(s).replaceAll("'", "''")}'`;
@@ -89,7 +89,7 @@ export function win32Platform({ env = process.env, home = homedir(), user = safe
       const [cmd, args] = a.includes("!") && !resolved ? ["explorer.exe", [`shell:AppsFolder\\${a}`]]
         : ["powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
           `Start-Process -FilePath ${q(a)}${resolved ? ` -ArgumentList ${q(resolved)}` : ""}`]];
-      return new Promise((ok, fail) => run(cmd, args, { timeout: 15000, windowsHide: true }, (e) =>
+      return new Promise((ok, fail) => run(cmd, args, { timeout: 15000, windowsHide: true, signal }, (e) =>
         (e && cmd !== "explorer.exe" ? fail(new Error(`open ${app}: ${e.message}`)) : ok())));
     },
 

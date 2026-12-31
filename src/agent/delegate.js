@@ -189,7 +189,7 @@ export class DelegateRun {
     const signal = ctl.signal;
     let result;
     try {
-      result = await asRun(this, signal, async () => name === "open_app" ? await this.open(args) : name === "open_settings" ? await this.settings()
+      result = await asRun(this, signal, async () => name === "open_app" ? await this.open(args, signal) : name === "open_settings" ? await this.settings()
         : name === "resize_bar" ? await this.resize(args) : name === "place_bar" ? await this.place(args) : name === "change_settings" ? await this.changeSettings(args)
         : name === "product_docs" ? this.productDocs(args)
         : name === "forward_points" ? await this.forwardPoints(args)
@@ -226,12 +226,12 @@ export class DelegateRun {
 
   // Bringing an app to the front is a foreground request: it waits for any drawing and runs alone
   // (lanes.js, desk.js); a background launch waits only for its app.
-  async open({ app, front = false, url, search }) {
+  async open({ app, front = false, url, search }, signal) {
     if (!app) return text("error: app is required", true);
     const web = webTarget(String(app), { url, search });
     if (web?.error) return text(`error: ${web.error}`, true);
     if (web) {
-      const said = await this.queued(() => openWeb(String(app), web, { x: this.rt.engine?.x }), { reset: false, exclusive: true, label: `${CLIENT} open_app ${app} ${web.url} (foreground)` });
+      const said = await this.queued(() => openWeb(String(app), web, { x: this.rt.engine?.x, signal }), { reset: false, exclusive: true, label: `${CLIENT} open_app ${app} ${web.url} (foreground)` });
       return text(said, said.startsWith("error"));
     }
     const x = this.rt.engine?.x;

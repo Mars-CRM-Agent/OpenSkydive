@@ -196,3 +196,61 @@ test("localized loading titles and Edge tab counters cannot confirm navigation",
   assert.equal(landedTitle([edge(cn, 1)], [edge(cn, 2)], { ...site, bar: site.host }), null);
   assert.match(await attempt([chrome("无标题", site.host), chrome(cn, site.host)]), /^error:/);
 });
+
+test("Edge can list old tab documents before the toolbar and the active page after it", async () => {
+  const app = "msedge.exe";
+  const search = webTarget(app, { search: "Shopee Seller Centre" });
+  const doc = (url) => "\t1 document Page, ID: RootWebArea, Value: " + url + ", Secondary Actions: Scroll";
+  const edge = (name, target, stale, active = target, n = 1) => [
+    'Window: "' + name + ' 和另外 ' + n + ' 个页面 - Personal - Microsoft\u200b Edge", App: msedge.exe.',
+    doc(stale), "\t\t2 edit Address bar, Value: https://nested.invalid/", "\t\t" + doc(stale),
+    "\t3 pane " + name, "\t\t4 edit 地址和搜索栏, ID: view_1017, Value: " + target,
+    "\t\t\t" + doc(active), "\t\t\t\t" + doc(stale),
+    ...Array.from({ length: n }, (_, i) => "\t" + (10 + i) + " tab item " + name),
+  ].join("\n");
+  const before = edge("Start", "https://example.com/", search.url);
+  const page = edge(cn, site.url, search.url);
+  const results = edge("Shopee Seller Centre - 搜索", search.url, site.url);
+  assert.match(await attempt([before, page], { app }), /^ok:/);
+  assert.match(await attempt([page, results], { app, target: search }), /^ok:/);
+  assert.match(await attempt([page, page], { app }), /^error:/);
+  const loading = edge(cn, "https://example.com/", site.url).split("\n").slice(0, 6).join("\n");
+  assert.match(await attempt([before, loading], { app }), /^error:/);
+  assert.match(await attempt([page, edge(cn, site.url, search.url, site.url, 2)], { app }), /^ok:/);
+  for (const active of ["https://example.com/", "chrome-error://chromewebdata/"]) {
+    assert.match(await attempt([before, edge(cn, site.url, site.url, active)], { app }), /^error:/);
+  }
+});
+
+test("Google's temporary search title does not confirm a page that redirects to a challenge", () => {
+  const target = webTarget("Chrome", { search: "example" });
+  assert.equal(landedTitle([], ["Google Search - Google Chrome"], { ...target, bar: target.url }), null);
+  assert.equal(landedTitle([], ["Google Search - Google Chrome"], { ...target, bar: "google.com/sorry/index" }), null);
+  assert.ok(landedTitle([], ["Example - Google Search - Google Chrome"], { ...target, bar: target.url }));
+});
+
+test("stopping before launch, during a read, or during a poll cannot open another tab", async () => {
+  for (const phase of ["queued", "background", "before", "read", "sleep"]) {
+    const ctl = new AbortController();
+    const stop = () => ctl.abort(new Error("stopped"));
+    let opened = 0, reads = 0;
+    if (phase === "queued") stop();
+    const result = openWeb("Edge", site, {
+      signal: ctl.signal, os: "win32", timeoutMs: 1000,
+      background: async () => { if (phase === "background") stop(); return null; },
+      titles: async () => { if (phase === "before") stop(); return ["Start"]; },
+      open: async (_, opts) => { assert.equal(opts.signal, ctl.signal); opened++; },
+      x: { ax: async () => {
+        if (opened) {
+          reads++;
+          if (phase === "read") stop();
+          if (phase === "sleep") setImmediate(stop);
+        }
+        return chrome("Start", "example.com");
+      } },
+    });
+    await assert.rejects(result, (e) => e === ctl.signal.reason || e.cause === ctl.signal.reason);
+    assert.equal(opened, Number(phase === "read" || phase === "sleep"), phase);
+    assert.equal(reads, opened);
+  }
+});
