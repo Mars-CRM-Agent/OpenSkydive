@@ -21,6 +21,9 @@ import { SPEECH } from "../voice/speech-log.js";
 import { tidy } from "../voice/live.js";
 import { exitCommand } from "./exitcmd.js";
 import { DirectSession, currentDirectConfig, inMainland } from "./voice-direct.js";
+import { DuplexSession } from "./voice-duplex.js";
+// A voice-direct run whose realtime session is open: a take goes into it (a barge-in), not to a new judge.
+const activeDirect = (runs) => { const a = runs.active; return !!(a && !a.result && a.direct && typeof a.brain?.sendAudio === "function"); };
 
 const ONSET_GAP_MS = 600; // quiet before a loud chunk that makes it the start of a new utterance
 const END_WAIT_MS = 2500; // after "Done": time for the last words' dispatch before the socket closes
@@ -36,7 +39,9 @@ export function audioUpgrade(req, socket, url, runs, log = () => {}, { open, voi
   // account's Mars-Live hears the microphone and starts, steers or stops the task the planner runs (listener.js);
   // the session keeps listening while the task works. Mainland China keeps the Doubao direct session (voice-direct.js).
   const direct = currentDirectConfig(runs.rt);
+  // brain "parallel": the brain run listens from the first word while the listener judges (voice-duplex.js).
   const s = direct.enabled && inMainland(direct.region) ? new DirectSession({ runs, ws, log, voice, ptt })
+    : direct.enabled && direct.brain === "parallel" && !activeDirect(runs) ? new DuplexSession({ runs, ws, log, voice, ptt })
     : new AudioSession({ runs, ws, log, ptt, wait: !ptt && url.searchParams.get("wait") === "1", open, hosted: direct.enabled, brainMode: direct.brain });
   ws.on("message", (m) => s.message(m));
   ws.on("close", () => s.close());

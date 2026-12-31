@@ -41,8 +41,9 @@ export class Listener {
   // send(v): a message to the app. onLive(v): every Live message (transcripts). open (tests): in place of openLive.
   // onAnswer(): a tool call was acted on (each spoken turn ends in exactly one).
   // hosted: listen on the account's Mars-Live (voice-direct, full duplex) rather than the user's own Gemini key.
-  constructor({ runs, send = () => {}, onLive = () => {}, onFail = () => {}, onAnswer = () => {}, ptt = false, context = null, open = openLive, hosted = false, brainMode = "planner" }) {
-    Object.assign(this, { runs, send, onLive, onFail, onAnswer, ptt, context, open, hosted, brainMode });
+  constructor({ runs, send = () => {}, onLive = () => {}, onFail = () => {}, onAnswer = () => {}, ptt = false, context = null, open = openLive, hosted = false, brainMode = "planner", judgeOnly = null }) {
+    // judgeOnly(verdict): only judge the take ({name, text}); the task itself already runs (voice-duplex.js).
+    Object.assign(this, { runs, send, onLive, onFail, onAnswer, ptt, context, open, hosted, brainMode, judgeOnly });
     this.session = null;
     this.pending = [];
     this.pendingBytes = 0;
@@ -111,6 +112,7 @@ export class Listener {
 
   // The task state in words, for the system instruction and for [context] notes.
   state() {
+    if (this.judgeOnly) return "[No task is running.]"; // the judge's own task is not one the user started
     const a = this.runs.active;
     if (a && !a.result) return `[A task is running: ${(a.said ?? [a.instruction]).join(" / ")}]`;
     if (a?.result) return `[No task is running. The last task was: ${a.instruction}. It ended: ${String(a.result.text ?? "").slice(0, 300)}]`;
@@ -171,6 +173,7 @@ export class Listener {
   // Runs one tool call against the run manager; returns what the model is told.
   async dispatch(name, args) {
     const runs = this.runs;
+    if (this.judgeOnly) { this.judgeOnly({ name, text: String(args.instruction ?? args.text ?? "") }); return name === "not_for_me" ? "Nothing done." : "Started."; }
     if (runs.rt?.consent?.pending) return "Nothing done: the user is answering a payment question."; // audio.js passes the words on
     try {
       const a = runs.active;
