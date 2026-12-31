@@ -43,6 +43,7 @@ export function deciderInfo(runs) {
   const providers = all.map((x) => ({
     name: x.name, model: x.model, kind: x.realtime ? "streaming" : isLocal(x) ? "local" : "hosted", source: sourceOf(x),
     ...(x.realtime && { label: liveLabel(x) ?? x.model }), ...(needsKey(x) && { needs_key: x.realtime }), levels: reasoningLevels(x), level: reasoningLevel(x, s) ?? "",
+    ...(!x.realtime && isLocal(x) && runs.reach?.usable?.(x) === false && { down: true }), // its model server does not answer (reach.js): the menu says so and opens Settings › Model
   }));
   // A live service with no entry yet: offered all the same (added when picked).
   for (const v of LIVE_SERVICES) {
