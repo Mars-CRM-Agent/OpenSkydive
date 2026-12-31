@@ -208,7 +208,7 @@ test("the switch is read from config.json as it is now (the Windows labs switch 
   const rt = { cfg: { file, agent: {}, providers: [] } };
   assert.equal(currentDirectConfig(rt).enabled, false);
   writeFileSync(file, JSON.stringify({ agent: { voiceDirect: { enabled: true, region: "global" } } }));
-  assert.deepEqual(currentDirectConfig(rt), { enabled: true, region: "global" });
+  assert.deepEqual(currentDirectConfig(rt), { enabled: true, region: "global", brain: "planner" });
 });
 
 test("words steady at a comma while the user goes on speaking open nothing ahead; the whole take is judged at its end", async () => {

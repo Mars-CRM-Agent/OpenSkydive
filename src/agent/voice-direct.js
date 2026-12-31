@@ -42,7 +42,9 @@ const CN_ZONES = /^Asia\/(?:Shanghai|Urumqi|Chongqing|Chungking|Harbin|Kashgar)$
 export function directConfig(cfg) {
   const v = cfg?.agent?.voiceDirect;
   const enabled = v === true || v?.enabled === true || process.env.OPENSKYDIVE_VOICE_DIRECT === "1";
-  return { enabled, region: (typeof v === "object" && v?.region) || process.env.OPENSKYDIVE_VOICE_DIRECT_REGION || "auto" };
+  // brain (full duplex): "planner" (the user's planner executes) or "live" (the account's Mars-Live as a realtime planner).
+  const brain = (typeof v === "object" && v?.brain) || process.env.OPENSKYDIVE_VOICE_DIRECT_BRAIN || "planner";
+  return { enabled, region: (typeof v === "object" && v?.region) || process.env.OPENSKYDIVE_VOICE_DIRECT_REGION || "auto", brain };
 }
 
 /** directConfig from config.json as it is now: the Windows labs switch writes it while the service runs. */

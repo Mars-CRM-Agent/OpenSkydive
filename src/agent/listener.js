@@ -41,8 +41,8 @@ export class Listener {
   // send(v): a message to the app. onLive(v): every Live message (transcripts). open (tests): in place of openLive.
   // onAnswer(): a tool call was acted on (each spoken turn ends in exactly one).
   // hosted: listen on the account's Mars-Live (voice-direct, full duplex) rather than the user's own Gemini key.
-  constructor({ runs, send = () => {}, onLive = () => {}, onFail = () => {}, onAnswer = () => {}, ptt = false, context = null, open = openLive, hosted = false }) {
-    Object.assign(this, { runs, send, onLive, onFail, onAnswer, ptt, context, open, hosted });
+  constructor({ runs, send = () => {}, onLive = () => {}, onFail = () => {}, onAnswer = () => {}, ptt = false, context = null, open = openLive, hosted = false, brainMode = "planner" }) {
+    Object.assign(this, { runs, send, onLive, onFail, onAnswer, ptt, context, open, hosted, brainMode });
     this.session = null;
     this.pending = [];
     this.pendingBytes = 0;
@@ -63,6 +63,7 @@ export class Listener {
     if (!apiKey) throw new Error(NO_LIVE_KEY);
     this.provider = provider;
     this.apiKey = apiKey;
+    if (this.hosted && this.brainMode === "live") this.brain = provider.name;
     this.off = this.runs.subscribe((ev) => this.event(ev), this.runs.seq);
   }
 
@@ -196,10 +197,12 @@ export class Listener {
       }
       if (name !== "start_task" && name !== "steer_task") return `error: unknown tool ${name}`;
       const follow = name === "steer_task" && a?.result;
-      await assertCanRun(runs, follow ? a.provider : undefined);
+      // brain: the provider that executes a task the listener starts (voice-direct's agent.voiceDirect.brain "live":
+    // the same Mars-Live, as a realtime planner that takes the instruction as text); undefined: the user's planner.
+    await assertCanRun(runs, follow ? a.provider : this.brain);
       // The app starts showing the run before the service names it, as for a typed task.
       this.send({ type: "dispatch", action: follow ? "continue" : "start", text });
-      const run = follow ? runs.steer(a.id, text, this.spokenContext()) : runs.start(text, { context: this.spokenContext(), thread: "continue" });
+      const run = follow ? runs.steer(a.id, text, this.spokenContext()) : runs.start(text, { context: this.spokenContext(), thread: "continue", ...(this.brain && { provider: this.brain }) });
       this.known.add(run.id);
       this.send({ type: "started", run_id: run.id });
       return follow ? "Continued the last task." : "Started.";

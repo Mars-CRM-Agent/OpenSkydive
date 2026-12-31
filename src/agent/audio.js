@@ -37,7 +37,7 @@ export function audioUpgrade(req, socket, url, runs, log = () => {}, { open, voi
   // the session keeps listening while the task works. Mainland China keeps the Doubao direct session (voice-direct.js).
   const direct = currentDirectConfig(runs.rt);
   const s = direct.enabled && inMainland(direct.region) ? new DirectSession({ runs, ws, log, voice, ptt })
-    : new AudioSession({ runs, ws, log, ptt, wait: !ptt && url.searchParams.get("wait") === "1", open, hosted: direct.enabled });
+    : new AudioSession({ runs, ws, log, ptt, wait: !ptt && url.searchParams.get("wait") === "1", open, hosted: direct.enabled, brainMode: direct.brain });
   ws.on("message", (m) => s.message(m));
   ws.on("close", () => s.close());
   s.start();
@@ -45,7 +45,7 @@ export function audioUpgrade(req, socket, url, runs, log = () => {}, { open, voi
 }
 
 export class AudioSession {
-  constructor({ runs, ws, log = () => {}, ptt = false, wait = false, open, hosted = false }) {
+  constructor({ runs, ws, log = () => {}, ptt = false, wait = false, open, hosted = false, brainMode }) {
     Object.assign(this, { runs, ws, log });
     this.closed = false;
     this.route = "listener";
@@ -55,11 +55,12 @@ export class AudioSession {
     this.ear = (runs.rt?.consent?.speech ?? SPEECH).stream(); // when the user spoke, for a payment question (consent/alone.js)
     this.gain = new Gain(); // a quiet microphone is brought up to speech level (gain.js)
     this.listener = new Listener({
-      runs, ptt, hosted, send: (v) => this.send(v), onLive: (v) => this.live(v), ...(open && { open }),
+      runs, ptt, hosted, brainMode, send: (v) => this.send(v), onLive: (v) => this.live(v), ...(open && { open }),
       onFail: (e) => this.fail(e),
       // After "Done", the socket closes once the listener has acted on the last words (its tool call comes
       // about 100 ms after their transcript).
-      onAnswer: () => { if (this.ending) this.finish(); },
+      // Hosted: a moment longer, so the relay's usage of that last generation reaches the log (live-cost.js).
+      onAnswer: () => { if (this.ending) hosted ? setTimeout(() => this.finish(), 1200).unref?.() : this.finish(); },
     });
     this.wait = wait ? new SpeechWait(this.listener, { log }) : null;
   }
