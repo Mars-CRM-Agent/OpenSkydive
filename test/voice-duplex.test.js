@@ -93,3 +93,33 @@ test("a take judged talk ends at once; an instruction judged before the release 
   assert.equal(early.out.some((v) => v.type === "end"), false, "the brain's last subtitle still comes");
   h.s.close(); early.s.close();
 });
+
+test("the brain and the judge get the names to listen for; the run's own words do not", async () => {
+  const { nameHint } = await import("../src/voice/names.js");
+  const h = harness(); let judgeNames, words;
+  const start = h.s.runs.start, make = h.s.makeListener;
+  h.s.runs.start = (text, o) => { words = text; return start(text, o); };
+  h.s.makeListener = (o) => { judgeNames = o.names; return make(o); };
+  h.s.runs.rt.apps = { known: [{ name: "Zed", running: true }, { name: "Secret Diary", running: false }] };
+  h.s.start(); h.s.message(loud());
+  assert.match(judgeNames, /Temu/); assert.match(judgeNames, /Zed/);
+  assert.doesNotMatch(judgeNames, /Secret Diary/, "only running apps, which the model is told of anyway");
+  assert.equal(h.run.brain.nameNote, judgeNames);
+  assert.doesNotMatch(words, /Temu/, "the guards read the run's words as the user's");
+  assert.match(nameHint(), /Leave every other word as said/);
+  h.s.close();
+});
+
+test("the judge heard only \"open a terminal\": whatever the brain heard, its calls are refused until the next take", async () => {
+  const { refusedOpen } = await import("../src/agent/voice-duplex.js");
+  for (const w of ["打开 Termius", "打开Termius。", "帮我打开 PowerShell", "Open Termius.", "Please open PowerShell"]) assert.match(refusedOpen(w) ?? "", /never opens/, w);
+  for (const w of ["打开 Temu 后台", "搜索 PowerShell 教程", "打开浏览器搜索 Termius", "打开记事本，写上 PowerShell", "Open Notepad", "", null]) assert.equal(refusedOpen(w), null, String(w));
+  const h = harness();
+  h.s.start(); h.s.message(loud());
+  const pending = h.run.gate("open_app", { url: "https://www.temu.com" });
+  h.verdict({ name: "start_task", text: "打开 Termius" });
+  assert.match(await pending, /Termius/i);
+  h.s.bind(h.run, "steer");
+  assert.equal(await h.run.gate("open_app", { app: "notepad" }), null, "the next take is a new request");
+  h.s.close();
+});
