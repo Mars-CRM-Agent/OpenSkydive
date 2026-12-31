@@ -79,8 +79,12 @@ impl Router {
                 if let Some(t) = str_of(req, "window").filter(|t| !t.is_empty()) {
                     return ok(json!({ "text": self.uia()?.look(apps::titled_window(&app, t)?, &app.image)? }));
                 }
-                let text = self.uia()?.dump(&app)?;
-                ok(json!({ "text": text }))
+                if req.get("web").and_then(Value::as_bool) == Some(true) {
+                    let (text, tabs) = self.uia()?.browser(&app)?;
+                    ok(json!({ "text": text, "tabCount": tabs }))
+                } else {
+                    ok(json!({ "text": self.uia()?.dump(&app)? }))
+                }
             }
             "frame" => self.frame(&mut app, req),
             "hash" => {

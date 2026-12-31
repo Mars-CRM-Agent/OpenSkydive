@@ -183,6 +183,9 @@ export class Aim {
 
   /** The gate before each tool call: a refusal in words for the planner, or null. */
   async check(name, args) {
+    // Check the same Windows image that openWeb will launch, including short planner names.
+    if (this.os === "win32" && name === "open_app" && (args?.url || args?.search) && /^edge$/i.test(args.app?.trim?.()))
+      args = { ...args, app: "msedge.exe" };
     const a = args?.app;
     if (a && !isGenericBrowser(a) && !this.entry(a)) {
       const cold = this.apps.ready === false, t0 = Date.now();

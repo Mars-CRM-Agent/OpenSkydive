@@ -254,3 +254,38 @@ test("stopping before launch, during a read, or during a poll cannot open anothe
     assert.equal(reads, opened);
   }
 });
+
+test("Windows handles a clipped Edge tab strip and repeated Chrome pages and still rejects a no-op", async () => {
+  for (const [app, url, title] of [["msedge", "pinduoduo.com", cn], ["chrome", "termius.com", "Termius - Modern SSH Client"]]) {
+    const target = webTarget(app, { url });
+    const check = async (add) => {
+      let count = 74;
+      const x = { winRows: {}, ax: () => assert.fail("full page read"), op: async (op, args) => {
+        if (op === "pid") return { pid: 12 };
+        assert.ok(op === "window" || op === "ax");
+        assert.equal(args.app, app + ".exe");
+        const name = app === "msedge" ? title + " 和另外 " + (count - 1) + " 个页面 - Personal - Microsoft\u200b Edge" : title + " - Google Chrome";
+        const tabs = Array.from({ length: app === "msedge" ? 67 : count }, (_, i) => "\t" + (4 + i) + " tab item " + (i === count - 1 ? "(selected) " : "") + (i < 67 ? "Start" : title));
+        const text = ['Window: "' + name + '", App: ' + args.app, "\t1 edit Address bar, Value: " + url,
+          "\t2 document " + title + ", ID: RootWebArea, Value: " + target.url, ...tabs].join("\n");
+        return { text, bound: { window: 5 }, windows: [{ window: 5, title: name }] };
+      } };
+      return openWeb(app, target, { x, os: "win32", timeoutMs: 0, background: async () => null,
+        open: async () => { if (add) count++; }, titles: () => assert.fail("shell") });
+    };
+    assert.match(await check(true), /^ok:/);
+    assert.match(await check(false), /^error:/);
+  }
+});
+
+test("Edge requires the requested address and ignores a stale error before a new tab opens", async () => {
+  const edge = (n) => cn + " and " + n + " more pages - Personal - Microsoft Edge";
+  const prior = { id: 11, title: edge(70), windows: [{ window: 11, title: edge(70) }] };
+  const result = (...steps) => awaitPage("msedge", [prior.title], { ...site, prior, sleep: async () => {},
+    now: () => steps.length ? 0 : 1, timeoutMs: 1, read: async () => ({ id: 11, ...steps.shift() }) });
+  const error = { title: edge(70), bar: "chrome-error://chromewebdata/" };
+  assert.equal((await result(error, { title: edge(71), bar: site.host })).title, edge(71));
+  assert.equal((await result({ title: edge(71), bar: "other.test" })).title, null);
+  assert.equal((await result({ ...error, title: edge(71) })).title, null);
+  assert.equal((await result({ title: edge(70), bar: site.host })).title, null);
+});

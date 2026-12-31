@@ -3,6 +3,7 @@
 // \\.\pipe\openskydive-native-<user name>. Built on path.win32 with its host calls injectable, so
 // the unit tests on a Mac exercise the same logic as a Windows run.
 import { execFile, execFileSync, spawn as nodeSpawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { win32 as path } from "node:path";
 import { awaitFile } from "./awaitfile.js";
@@ -10,7 +11,7 @@ import { findStartApp } from "./win32-apps.js";
 
 export const HELPER = "openskydive-native.exe";
 
-export function win32Platform({ env = process.env, home = homedir(), user = safeUser(), pid = process.pid, spawn = nodeSpawn, run = execFile, runSync = execFileSync } = {}) {
+export function win32Platform({ env = process.env, home = homedir(), user = safeUser(), pid = process.pid, spawn = nodeSpawn, run = execFile, runSync = execFileSync, installed = existsSync } = {}) {
   const local = env.LOCALAPPDATA || path.join(home, "AppData", "Local");
   const roaming = env.APPDATA || path.join(home, "AppData", "Roaming");
   const stateDir = () => path.join(local, "OpenSkydive");
@@ -79,10 +80,24 @@ export function win32Platform({ env = process.env, home = homedir(), user = safe
     // front: shell activation, which brings the app forward. Background: the helper launches the
     // app without activating it on the first observe or act that names it. With `file`, hands the
     // local path to the app via Start-Process -ArgumentList (~ expands to the user's home folder).
-    // With `url` (http or https, checked by agent/weblink.js), app is the browser's image (msedge) and gets the address.
+    // For a web link, launch a known browser directly when its executable is installed.
     async openApp(app, { front = false, file = null, url = null, exists, signal } = {}) {
       if (!front && !file && !url) return;
       const a = String(app);
+      if (url && /^https?:\/\//i.test(url) && /^(?:chrome|msedge)$/i.test(a)) {
+        const folder = a.toLowerCase() === "chrome" ? "Google\\Chrome" : "Microsoft\\Edge";
+        const roots = [env.ProgramFiles, env["ProgramFiles(x86)"], env.LOCALAPPDATA];
+        const exe = roots.filter((r) => r && path.isAbsolute(r)).map((r) => path.join(r, folder, "Application", a + ".exe")).find(installed);
+        if (exe) {
+          signal?.throwIfAborted();
+          // The launched process can own the browser. Stop cancels verification, never the browser.
+          return new Promise((ok, fail) => {
+            const child = spawn(exe, [url], { detached: true, stdio: "ignore" });
+            child.once("error", fail);
+            child.once("spawn", () => { child.unref(); ok(); });
+          });
+        }
+      }
       const q = (s) => `'${String(s).replaceAll("'", "''")}'`;
       const resolved = url || (file ? expandWinPath(file, home) : null);
       if (resolved && !url) await awaitFile(resolved, exists && { exists }).catch((e) => { throw new Error(`open ${app}: ${e.message}`); });
