@@ -153,13 +153,16 @@ export class CdpBridge {
 
   // Try to execute a single input op over loopback CDP. Returns { ok: true, via: "cdp" } or null
   // when CDP is unavailable or inapplicable (caller falls through to the native helper).
-  async tryOp(op, args, { scale } = {}) {
+  async tryOp(op, args, { scale, signal } = {}) {
+    signal?.throwIfAborted();
     if (isHighRiskApp(args.app)) return null;
     if ((op === "click" || op === "scroll") && !Array.isArray(args.target)) return null;
     const port = await this.resolvePort(args.app);
     if (!port) return null;
+    signal?.throwIfAborted();
     try {
       const { ws, dpr } = await this.session(port);
+      signal?.throwIfAborted();
       const ratio = scale || dpr || 1;
       const pt = (p) => [Math.round(p[0] / ratio), Math.round(p[1] / ratio)];
       if (op === "click") {
@@ -169,6 +172,7 @@ export class CdpBridge {
         const modifiers = (args.modifiers || []).reduce((a, m) => a | (MOD_BITS[String(m).toLowerCase()] ?? 0), 0);
         await ws.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, modifiers });
         for (let i = 1; i <= count; i++) {
+          signal?.throwIfAborted(); // A press already sent must still be paired with its release.
           await ws.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button, clickCount: i, modifiers });
           await ws.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button, clickCount: i, modifiers });
         }
@@ -202,6 +206,7 @@ export class CdpBridge {
       }
       return { ok: true, via: "cdp" };
     } catch (e) {
+      signal?.throwIfAborted(); // Stop must never fall through to a second, native click.
       this.log(`cdp: ${args.app} ${op} fell back (${e.message})`);
       this.sockets.delete(port);
       return null;

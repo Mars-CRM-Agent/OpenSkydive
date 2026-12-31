@@ -8,6 +8,7 @@
 mod appname;
 mod axfmt;
 mod binding;
+mod cancel;
 mod cover;
 mod elevated;
 mod error;

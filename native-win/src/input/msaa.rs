@@ -86,11 +86,13 @@ pub fn click(hwnd: HWND, x: i32, y: i32) -> Result<String, String> {
             if in_combo_box(&acc) {
                 return Err("combo box".into());
             }
+            crate::cancel::check()?;
             unsafe { acc.accSelect(SELFLAG_TAKESELECTION, &child) }.map_err(|e| format!("select: {e}"))?;
             return Ok(format!("selected \"{}\"", name(&acc, &child)));
         }
         let what = action(&acc, &child);
         if !what.is_empty() {
+            crate::cancel::check()?;
             unsafe { acc.accDoDefaultAction(&child) }.map_err(|e| format!("default action: {e}"))?;
             return Ok(format!("{what} \"{}\"", name(&acc, &child)));
         }
