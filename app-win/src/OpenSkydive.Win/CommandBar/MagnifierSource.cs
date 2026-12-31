@@ -159,7 +159,7 @@ sealed partial class MagnifierSource : IDisposable
                 if (!afterMove) pacing.Shown();
                 heartbeat.Shown();
                 if (afterMove) gate.Arm();
-                var resumed = session is not null;
+                var resumed = session is not null && Preshow();
                 Follow();
                 if (disposed || !this.active) return;
                 if (resumed) Resume();

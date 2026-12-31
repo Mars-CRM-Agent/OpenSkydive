@@ -15,6 +15,48 @@ sealed partial class MagnifierSource
 {
     [DllImport("user32.dll")] static extern bool UpdateWindow(nint h);
 
+    [DllImport("user32.dll")] static extern nint GetDC(nint h);
+    [DllImport("user32.dll")] static extern int ReleaseDC(nint h, nint dc);
+    [DllImport("gdi32.dll")] static extern nint CreateCompatibleDC(nint dc);
+    [DllImport("gdi32.dll")] static extern nint CreateCompatibleBitmap(nint dc, int w, int h);
+    [DllImport("gdi32.dll")] static extern nint SelectObject(nint dc, nint obj);
+    [DllImport("gdi32.dll")] static extern bool DeleteObject(nint obj);
+    [DllImport("gdi32.dll")] static extern bool DeleteDC(nint dc);
+    [DllImport("gdi32.dll")] static extern int SetStretchBltMode(nint dc, int mode);
+    [DllImport("gdi32.dll")] static extern bool StretchBlt(nint dst, int x, int y, int w, int h, nint src, int sx, int sy, int sw, int sh, uint rop);
+    [DllImport("gdi32.dll")] static extern int GetDIBits(nint dc, nint bmp, uint start, uint lines, byte[] bits, ref BITMAPINFOHEADER info, uint usage);
+    [StructLayout(LayoutKind.Sequential)]
+    struct BITMAPINFOHEADER { public int Size, Width, Height; public short Planes, BitCount; public int Compression, SizeImage, XPels, YPels, ClrUsed, ClrImportant; }
+
+    /// <summary>The desktop under the bar window just before this show's magnifier appears (null until a resume).</summary>
+    byte[]? preshow;
+
+    /// <summary>
+    /// Takes a <see cref="ResumeGate.Cols"/> x <see cref="ResumeGate.Rows"/> thumbnail of the screen under the bar window
+    /// while it still shows nothing (its region stays empty until the first frame) and the magnifier is hidden, for
+    /// <see cref="ResumeGate.ArmExpect"/>. Always true, so it reads as part of the resume test it sits in.
+    /// </summary>
+    bool Preshow()
+    {
+        preshow = null;
+        Volatile.Write(ref shownAt, long.MaxValue); // nothing is drawn until Resume says from when
+        var p = new POINT();
+        if (!ClientToScreen(target.Hwnd, ref p) || !GetClientRect(target.Hwnd, out var rc) || rc.R <= 0 || rc.B <= 0) return true;
+        nint screen = GetDC(0), mem = CreateCompatibleDC(screen), bmp = CreateCompatibleBitmap(screen, ResumeGate.Cols, ResumeGate.Rows);
+        try
+        {
+            var old = SelectObject(mem, bmp);
+            SetStretchBltMode(mem, 4); // HALFTONE
+            StretchBlt(mem, 0, 0, ResumeGate.Cols, ResumeGate.Rows, screen, p.X, p.Y, rc.R, rc.B, 0x40CC0020); // SRCCOPY | CAPTUREBLT
+            SelectObject(mem, old);
+            var info = new BITMAPINFOHEADER { Size = 40, Width = ResumeGate.Cols, Height = -ResumeGate.Rows, Planes = 1, BitCount = 32 };
+            var bits = new byte[ResumeGate.Cols * ResumeGate.Rows * 4];
+            if (GetDIBits(mem, bmp, 0, ResumeGate.Rows, bits, ref info, 0) == ResumeGate.Rows) preshow = bits;
+        }
+        finally { DeleteObject(bmp); DeleteDC(mem); ReleaseDC(0, screen); }
+        return true;
+    }
+
     /// <summary>When this show resumed a parked session (system-relative, 100 ns ticks); frames stamped earlier are stale.</summary>
     long shownAt;
 
@@ -34,6 +76,7 @@ sealed partial class MagnifierSource
         // The pool still has the size of the last show (or of the hidden 1 px window when prewarmed).
         if (placed.W > 0) lock (captureGate) pool?.Recreate(device, Windows.Graphics.DirectX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, new Windows.Graphics.SizeInt32 { Width = placed.W, Height = placed.H });
         UpdateWindow(mag);
+        if (preshow is { } desktop) gate.ArmExpect(desktop);
         Volatile.Write(ref shownAt, SystemNow());
         LiquidGlass.Trace("magnifier capture resumed");
     }
