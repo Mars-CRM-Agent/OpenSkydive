@@ -1,7 +1,7 @@
 // Voice-direct: the voice key's audio goes straight into a realtime run (voice-direct.js); the subtitle is only shown.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STEADY_MS } from "../src/agent/voice-direct-gate.js";
+import { STEADY_MS, QUIET_MS } from "../src/agent/voice-direct-gate.js";
 import { onlyAsksScreen } from "../src/apps/words.js";
 import { DirectSession, NO_GATE_CN, DIRECT_INSTRUCTION, directInstruction, directConfig, directProvider, inMainland } from "../src/agent/voice-direct.js";
 import { DoubaoBrain, LISTEN_NOTE } from "../src/agent/doubao.js";
@@ -48,7 +48,7 @@ const loud = () => { const b = Buffer.alloc(1280); for (let i = 0; i < 640; i++)
 
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 // A take judged an instruction: the session opens (STEADY_MS after the recognizer's words held still).
-async function opened(h) { h.s.start(); h.s.message(loud()); await tick(); h.say("帮我在 temu 后台看一下订单"); await tick(STEADY_MS + 50); }
+async function opened(h) { h.s.start(); h.s.message(loud()); await tick(); h.say("帮我在 temu 后台看一下订单"); await tick(QUIET_MS + 100); }
 
 test("a take judged an instruction starts a listening Doubao run; all of its speech goes in once it opens, in order", async () => {
   const h = harness();
@@ -56,7 +56,7 @@ test("a take judged an instruction starts a listening Doubao run; all of its spe
   assert.deepEqual(h.out[0], { type: "ready", route: "brain" });
   h.s.message(loud()); h.s.message(loud());
   assert.equal(h.started.length, 0, "nothing opens before the take is judged");
-  await tick(); h.say("帮我在 temu 后台看一下订单"); await tick(STEADY_MS + 50);
+  await tick(); h.say("帮我在 temu 后台看一下订单"); await tick(QUIET_MS + 100);
   assert.deepEqual(h.asked, ["帮我在 temu 后台看一下订单"]);
   assert.equal(h.started.length, 1);
   assert.deepEqual(h.started[0], [directInstruction("帮我在 temu 后台看一下订单"), { provider: "doubao-live", context: null }]);
@@ -156,7 +156,7 @@ test("a judge that fails twice opens nothing; a clear short command needs no mod
   assert.equal(h.started.length, 0);
   assert.equal(h.out.at(-2).type, "ignored");
   const q = harness({ judgeFails: true });
-  q.s.start(); q.s.message(loud()); await tick(); q.say("打开计算器"); await tick(STEADY_MS + 50);
+  q.s.start(); q.s.message(loud()); await tick(); q.say("打开计算器"); await tick(QUIET_MS + 100);
   assert.deepEqual(q.asked, [], "no model call");
   assert.equal(q.started.length, 1);
   q.s.close();
@@ -181,7 +181,7 @@ test("a take into a run whose session is open is not judged; no recognizer in ma
 
 test("a bare verb heard while the user pauses opens nothing ahead; the whole take is judged at its end", async () => {
   const h = harness({ verdict: () => false });
-  h.s.start(); h.s.message(loud()); await tick(); h.say("打开", false); await tick(STEADY_MS + 50);
+  h.s.start(); h.s.message(loud()); await tick(); h.say("打开", false); await tick(QUIET_MS + 100);
   assert.equal(h.started.length, 0, "no session on the partial \"打开\"");
   h.say("我昨天打开了那个盒子"); h.s.message("Done"); await tick(20);
   assert.equal(h.started.length, 0);
@@ -209,4 +209,15 @@ test("the switch is read from config.json as it is now (the Windows labs switch 
   assert.equal(currentDirectConfig(rt).enabled, false);
   writeFileSync(file, JSON.stringify({ agent: { voiceDirect: { enabled: true, region: "global" } } }));
   assert.deepEqual(currentDirectConfig(rt), { enabled: true, region: "global" });
+});
+
+test("words steady at a comma while the user goes on speaking open nothing ahead; the whole take is judged at its end", async () => {
+  const h = harness({ verdict: (t) => !/透透气吧/.test(t) });
+  h.s.start(); h.s.message(loud()); await tick(); h.say("打开窗户透透气", false);
+  for (let i = 0; i < 8; i++) { await tick(100); h.s.message(loud()); } // still speaking after the steady half sentence
+  assert.equal(h.started.length, 0, "no session on the half sentence");
+  assert.deepEqual(h.asked, []);
+  h.say("打开窗户透透气吧，今天太闷了"); h.s.message("Done"); await tick(20);
+  assert.equal(h.started.length, 0);
+  assert.equal(h.out.at(-2).type, "ignored");
 });

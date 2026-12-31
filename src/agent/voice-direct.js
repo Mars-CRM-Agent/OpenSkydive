@@ -151,7 +151,7 @@ export class DirectSession {
   judge(pcm) {
     if (!this.gate) {
       this.gate = new DirectGate({ runs: this.runs, provider: this.provider, mainland: this.mainland, voice: this.voice, log: this.log,
-        onPartial: (text) => this.send({ type: "transcript", text, final: false }), onYes: () => this.open(), deps: this.gateDeps });
+        onPartial: (text) => this.send({ type: "transcript", text, final: false }), onYes: () => this.open(), lastLoud: () => this.quietSince, now: this.now, deps: this.gateDeps });
       this.gate.start().then((ok) => { if (!ok) this.refuse(this.mainland ? NO_GATE_CN : this.gate.error?.message ?? "no recognizer"); });
     }
     this.gate.feed(toFloat([pcm]));

@@ -21,6 +21,10 @@ import { openHearer } from "./voice-direct-fallback.js";
 
 export const STEADY_MS = 500;
 export const MIN_AHEAD_CHARS = 4;
+// Ahead of the take's end, words are judged only once the speaker has been quiet this long (gate-ahead.js uses the
+// same pause): a comma's pause left "打开窗户透透气" steady, and 11 of 24 talk takes opening like a command opened a
+// session on such a half sentence that the whole one would not have (2026-12-31).
+export const QUIET_MS = 700;
 const MAX_ASKS = 3;
 const FINAL_WAIT_MS = 4000; // the recognizer's last words after the take ended
 const norm = (s) => String(s ?? "").toLowerCase().replace(/[\p{P}\p{S}\s]+/gu, "");
@@ -31,8 +35,8 @@ export class DirectGate {
  * onYes(verdict): a verdict asked ahead said "instruction" while those are still the take's words (open the session).
    * deps (tests): hear(opts) -> {feed, done, close}; judge(models, text, context) -> verdict; models() -> list.
    */
-  constructor({ runs, provider, mainland, voice, log = () => {}, onPartial = () => {}, onYes = () => {}, deps = {}, timers = globalThis }) {
-    Object.assign(this, { runs, provider, mainland, voice, log, onPartial, onYes, timers });
+  constructor({ runs, provider, mainland, voice, log = () => {}, onPartial = () => {}, onYes = () => {}, lastLoud = () => 0, now = Date.now, deps = {}, timers = globalThis }) {
+    Object.assign(this, { runs, provider, mainland, voice, log, onPartial, onYes, lastLoud, now, timers });
     this.hear = deps.hear ?? openHearer;
     this.judge = deps.judge ?? ((m, t, c) => judgeLive(m, t, c, { build: runs.brains?.gate ?? gateBrain, log }));
     this.models = deps.models ?? (() => gateModels(runs.rt, provider, agentSettings(runs.rt), runs.reach) ?? []);
@@ -69,8 +73,16 @@ export class DirectGate {
     this.timers.clearTimeout(this.timer);
     if (this.ended) return;
     const words = this.text();
-    this.timer = this.timers.setTimeout(() => { if (this.text() === words) this.ask(words); }, STEADY_MS);
-    this.timer?.unref?.();
+    const wait = (ms) => {
+      this.timer = this.timers.setTimeout(() => {
+        if (this.ended || this.text() !== words) return;
+        const quiet = this.now() - this.lastLoud();
+        if (quiet < QUIET_MS) return wait(QUIET_MS - quiet); // still speaking: a pause inside a sentence is not its end
+        this.ask(words);
+      }, ms);
+      this.timer?.unref?.();
+    };
+    wait(STEADY_MS);
   }
 
   // One verdict per distinct words: a model call, or none for a clear short command.
