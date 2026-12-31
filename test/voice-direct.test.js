@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { STEADY_MS } from "../src/agent/voice-direct-gate.js";
-import { DirectSession, NO_GATE_CN, DIRECT_INSTRUCTION, directConfig, directProvider, inMainland } from "../src/agent/voice-direct.js";
+import { onlyAsksScreen } from "../src/apps/words.js";
+import { DirectSession, NO_GATE_CN, DIRECT_INSTRUCTION, directInstruction, directConfig, directProvider, inMainland } from "../src/agent/voice-direct.js";
 import { DoubaoBrain, LISTEN_NOTE } from "../src/agent/doubao.js";
 import { fallbackRecognizer, toFloat, NO_LOCAL_MODEL } from "../src/agent/voice-direct-fallback.js";
 
@@ -58,7 +59,9 @@ test("a take judged an instruction starts a listening Doubao run; all of its spe
   await tick(); h.say("帮我在 temu 后台看一下订单"); await tick(STEADY_MS + 50);
   assert.deepEqual(h.asked, ["帮我在 temu 后台看一下订单"]);
   assert.equal(h.started.length, 1);
-  assert.deepEqual(h.started[0], [DIRECT_INSTRUCTION, { provider: "doubao-live", context: null }]);
+  assert.deepEqual(h.started[0], [directInstruction("帮我在 temu 后台看一下订单"), { provider: "doubao-live", context: null }]);
+  assert.equal(onlyAsksScreen(h.started[0][0]), false, "the run's words are no question about the screen");
+  assert.equal(onlyAsksScreen(DIRECT_INSTRUCTION), false);
   assert.equal(h.run.direct, true); assert.equal(h.brain.listen, true); assert.equal(h.run.fallback, null);
   assert.deepEqual(h.out.slice(1).map((v) => v.type), ["transcript", "dispatch", "started"]);
   assert.equal(h.sentAudio.length, 0, "buffered while connecting");

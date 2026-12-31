@@ -26,7 +26,12 @@ const OPEN_MS = 3000; // a session not open by then counts as failed: the take g
 const TAKE_MS = 30_000; // audio kept for that fallback
 
 export const NO_GATE_CN = "Voice-direct in mainland China checks each take with a voice model on this computer before a live session opens, and none is installed. Install one under Settings > Voice, or type the task.";
-export const DIRECT_INSTRUCTION = "(The user is telling you the task by voice right now. Listen and do what they say.)";
+// Worded so no rule on the run's words reads it as a request of its own ("what they say" once read as a question about
+// the screen, apps/words.js onlyAsksScreen, and every action was refused).
+export const DIRECT_INSTRUCTION = "(The user gives you the task by voice right now. Listen, then act on it.)";
+// The gate's words go with it, so the run's guards (aim.js, the app rules) read the request as for a typed task; the
+// session still hears the audio, which wins where the two differ.
+export const directInstruction = (words) => words ? `${DIRECT_INSTRUCTION}\nA recognizer heard (may be wrong; the audio wins): ${words}` : DIRECT_INSTRUCTION;
 const BUFFER_MS = TAKE_MS; // speech kept while the take is judged and the session connects
 const ONSET_GAP_MS = 600;
 const CN_ZONES = /^Asia\/(?:Shanghai|Urumqi|Chongqing|Chungking|Harbin|Kashgar)$|^PRC$/;
@@ -88,7 +93,7 @@ export class DirectSession {
   attach() {
     const a = this.runs.active;
     if (a && !a.result && a.direct && typeof a.brain?.sendAudio === "function") return this.bind(a, "steer");
-    const run = this.runs.start(DIRECT_INSTRUCTION, { provider: this.provider.name, context: this.context });
+    const run = this.runs.start(directInstruction(this.gateWords), { provider: this.provider.name, context: this.context });
     run.direct = true;
     run.fallback = null; // a text planner cannot hear the task: on failure the take is transcribed instead (below)
     run.brain.listen = true; run.brain.direct = true;
@@ -149,8 +154,8 @@ export class DirectSession {
   // The take was judged an instruction: the session opens and hears it all, from the first word.
   open() {
     if (this.run || this.closed) return;
-    try { this.attach(); } catch (e) { return this.refuse(e.message); } // never takes the service down
     this.gateWords = this.gate?.text() ?? "";
+    try { this.attach(); } catch (e) { return this.refuse(e.message); } // never takes the service down
     this.gate?.close();
     this.buffer = [...this.take]; this.buffered = this.takeMs;
     this.flush();
