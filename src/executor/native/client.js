@@ -123,31 +123,40 @@ export class NativeClient {
   }
 
   // One request. Rejects on {ok:false}, on timeout, or when the connection drops first.
-  async call(op, args = {}, { timeoutMs = 30000, launch = true, _screenRetried = false } = {}) {
+  async call(op, args = {}, { timeoutMs = 30000, launch = true, signal, _screenRetried = false } = {}) {
+    signal?.throwIfAborted();
     const sock = await this.open({ launch });
+    signal?.throwIfAborted();
     try {
-      return await this.send(sock, op, args, timeoutMs);
+      return await this.send(sock, op, args, timeoutMs, signal);
     } catch (err) {
       // macOS caches CGPreflightScreenCaptureAccess() per process: if the helper started before the user
       // granted Screen Recording, restart it once so the relaunched helper picks up the new grant.
       if (!_screenRetried && launch && op !== "health" && err?.native === "permission: screen-recording") {
         const restarted = await this.restartForScreenGrant(sock);
-        if (restarted) return this.call(op, args, { timeoutMs, launch, _screenRetried: true });
+        if (restarted) return this.call(op, args, { timeoutMs, launch, signal, _screenRetried: true });
       }
       throw err;
     }
   }
 
-  send(sock, op, args, timeoutMs) {
+  send(sock, op, args, timeoutMs, signal) {
     const id = ++this.nextId;
+    // The pipe reader handles cancellation out of band. Keep the original request
+    // pending until the worker has released any pressed button and left its lane.
+    const cancel = () => {
+      if (signal && !sock.destroyed && this.pending.has(id)) sock.write(JSON.stringify({ op: "cancel", cancel_id: id }) + "\n");
+    };
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
+        cancel();
         this.pending.delete(id);
         reject(Object.assign(new Error(`native ${op} timed out after ${timeoutMs} ms`), { code: "ETIMEDOUT" }));
       }, timeoutMs);
       this.pending.set(id, { op, resolve, reject, timer });
-      sock.write(`${JSON.stringify({ id, op, ...args })}\n`);
-    });
+      signal?.addEventListener("abort", cancel, { once: true });
+      sock.write(`${JSON.stringify({ id, op, ...args, ...(signal && { cancellable: true }) })}\n`);
+    }).finally(() => signal?.removeEventListener("abort", cancel));
   }
 
   async restartForScreenGrant(sock) {

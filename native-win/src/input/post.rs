@@ -65,16 +65,13 @@ pub fn click(h: HWND, x: i32, y: i32, button: &str, count: u32, hold_ms: u32, mo
     let (cx, cy) = client(h, x, y);
     let l = pack(cx, cy);
     let m = mk_mods(mods);
+    crate::cancel::check()?;
     with_mods(h, mods, || {
         post(h, WM_MOUSEMOVE, m, l)?;
-        for i in 0..count.max(1) {
-            post(h, if i == 1 { dbl } else { down }, mk | m, l)?;
-            if hold_ms > 0 && i == 0 {
-                sleep(Duration::from_millis(hold_ms as u64));
-            }
-            post(h, up, m, l)?;
-        }
-        Ok(())
+        crate::cancel::clicks(count, hold_ms, |i, pressed| {
+            if !pressed { return post(h, up, m, l); }
+            post(h, if i == 1 { dbl } else { down }, mk | m, l)
+        })
     })
 }
 
