@@ -103,7 +103,7 @@ public sealed partial class HudView : Grid
             FontSize = 11,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Foreground = new SolidColorBrush(BarInk.Secondary),
-            Margin = new Thickness(0, 0, 0, -1), // the Windows line boxes are 1 DIP taller: 4 DIP between the two lines, as on macOS
+            Margin = new Thickness(0, 1, 0, -1), // 13 DIP over the caption and 4 between the two lines, as on macOS
             Visibility = Visibility.Collapsed,
         };
         inputBox = new TextBox
