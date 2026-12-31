@@ -80,3 +80,15 @@ test("realtime audio in the Voice menu is offered only with a Gemini Live key (d
     finally { delete process.env.OPENSKYDIVE_KEY_GEMINI_LIVE; }
   } finally { if (saved === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = saved; }
 });
+
+test("voice-direct's listener uses the account's Mars-Live with the token in a header", async () => {
+  const { liveProvider, openLive } = await import("../src/voice/live.js");
+  const providers = [{ name: "gemini-live", realtime: "gemini-live", apiKey: "own" }, { name: "openskydive-cloud-live", realtime: "mars-live", baseUrl: "wss://relay.example/live", apiKey: "tok", model: "Mars-Live" }];
+  assert.equal(liveProvider(providers, undefined, { hosted: true }).provider.name, "openskydive-cloud-live");
+  assert.equal(liveProvider(providers).provider.name, "gemini-live");
+  let seen;
+  const connect = async (url, opts) => { seen = { url, opts }; throw new Error("stop here"); };
+  await assert.rejects(openLive({ provider: providers[1], apiKey: "tok", connect }), /stop here/);
+  assert.equal(seen.url, "wss://relay.example/live", "no key in the URL");
+  assert.equal(seen.opts.headers.authorization, "Bearer tok");
+});

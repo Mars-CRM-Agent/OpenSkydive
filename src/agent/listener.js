@@ -39,8 +39,9 @@ const MAX_PENDING = 16000 * 2 * 5; // 5 s of PCM16 while the session opens
 export class Listener {
   // send(v): a message to the app. onLive(v): every Live message (transcripts). open (tests): in place of openLive.
   // onAnswer(): a tool call was acted on (each spoken turn ends in exactly one).
-  constructor({ runs, send = () => {}, onLive = () => {}, onFail = () => {}, onAnswer = () => {}, ptt = false, context = null, open = openLive }) {
-    Object.assign(this, { runs, send, onLive, onFail, onAnswer, ptt, context, open });
+  // hosted: listen on the account's Mars-Live (voice-direct, full duplex) rather than the user's own Gemini key.
+  constructor({ runs, send = () => {}, onLive = () => {}, onFail = () => {}, onAnswer = () => {}, ptt = false, context = null, open = openLive, hosted = false }) {
+    Object.assign(this, { runs, send, onLive, onFail, onAnswer, ptt, context, open, hosted });
     this.session = null;
     this.pending = [];
     this.pendingBytes = 0;
@@ -57,7 +58,7 @@ export class Listener {
   // Picks the provider and its key (a missing key is refused at once) without opening a session.
   async prepare() {
     const settings = agentSettings(this.runs.rt);
-    const { provider, apiKey } = liveProvider(this.runs.rt.cfg.providers, settings.provider);
+    const { provider, apiKey } = liveProvider(this.runs.rt.cfg.providers, settings.provider, { hosted: this.hosted });
     if (!apiKey) throw new Error(NO_LIVE_KEY);
     this.provider = provider;
     this.apiKey = apiKey;

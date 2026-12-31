@@ -13,8 +13,10 @@ export const NO_LIVE_KEY = "Realtime audio needs a Gemini Live key: add it under
 
 // The Live provider for voice: the planner's when it is one, else any "realtime": "gemini-live" provider, else
 // the default model on GEMINI_API_KEY (or a key the app saved for "gemini-live"). Returns { provider, apiKey }.
-export function liveProvider(providers = [], preferred) {
-  const live = providers.filter((p) => p.realtime === "gemini-live");
+// hosted (voice-direct's full-duplex listener, src/agent/audio.js): the account's Mars-Live, which bills each
+// generation against the plan, instead of a Gemini key of the user's own.
+export function liveProvider(providers = [], preferred, { hosted = false } = {}) {
+  const live = providers.filter((p) => p.realtime === (hosted ? "mars-live" : "gemini-live"));
   const p = live.find((x) => x.name === preferred) ?? live[0] ?? { name: "gemini-live", model: LIVE_MODEL, apiKeyEnv: "GEMINI_API_KEY" };
   let apiKey;
   try { apiKey = resolveApiKey(p); } catch { apiKey = undefined; }
@@ -27,7 +29,10 @@ export function liveProvider(providers = [], preferred) {
  */
 export async function openLive({ provider, apiKey, system, tools = [], onMessage = () => {}, onClose = () => {}, connect = connectWebSocket, timeoutMs = 10000 }) {
   const model = provider.model?.startsWith("models/") ? provider.model : `models/${provider.model || LIVE_MODEL}`;
-  const ws = await connect(`${provider.baseUrl || LIVE_URL}?key=${encodeURIComponent(apiKey ?? "")}`, { timeoutMs });
+  // Mars-Live is the account's relay: the token rides in a header and the relay picks the upstream model.
+  const ws = provider.realtime === "mars-live"
+    ? await connect(provider.baseUrl, { timeoutMs, headers: { authorization: `Bearer ${apiKey ?? ""}` } })
+    : await connect(`${provider.baseUrl || LIVE_URL}?key=${encodeURIComponent(apiKey ?? "")}`, { timeoutMs });
   let closed = false, ready = false;
   const setup = {
     model,
