@@ -9,7 +9,9 @@ import { appKey } from "./appkey.js";
 import { isGenericBrowser } from "./browser.js";
 import { unfinished } from "./repeat.js";
 import { saysDone } from "./speechtext.js";
-import { isBrowser, pageLoaded, pageShown, webTarget, winImage } from "./weblink.js";
+import { browserOf } from "../executor/browsers.js";
+import { knownHighRisk } from "../executor/highrisk.js";
+import { isBrowser, pageHost, pageLoaded, pageShown, webTarget, winImage } from "./weblink.js";
 
 const OPENS = new Set(["open_app", "activate_app"]);
 // A step that was tried and did not work: an open (weblink.js, win32.js, darwin.js, tools.js notOpened) or an action. A call
@@ -22,13 +24,19 @@ const NOT_IT = /^(?:cancelled|(?:error|failed): (?:heard|steered|stopped|refused
 const argsOf = (call) => { try { return JSON.parse(call.function.arguments || "{}"); } catch { return {}; } };
 const keyOf = (app) => (isBrowser(app) ? "browser" : appKey(app) || String(app ?? "").toLowerCase());
 
-const oneBrowser = (a, b) => isGenericBrowser(a) || isGenericBrowser(b) || winImage(a) === winImage(b);
+// Another browser only when both are known and differ: "Safari" and "com.apple.Safari" are one. Compared by Windows image
+// names, a page that had opened in Safari, Arc or Brave ended the task as not done (v0.1.79, www. to en.pinduoduo.com).
+const idOf = (app) => browserOf(knownHighRisk(app))?.id ?? null;
+const oneBrowser = (a, b) => { const x = idOf(a), y = idOf(b); return isGenericBrowser(a) || isGenericBrowser(b) || (x && y ? x === y : !y || isBrowser(a)); };
 
-/** Reads the browser's window now: does it show the target? x: the executor, or null. */
+// The site a host belongs to: pinduoduo.com for www. and en.pinduoduo.com, a.com.cn for www.a.com.cn.
+const site = (host) => { const l = String(host ?? "").toLowerCase().split("."); return l.slice(/^(?:com|co|net|org|gov|edu|ac)$/.test(l.at(-2)) && l.at(-1).length === 2 ? -3 : -2).join("."); };
+
+/** Reads the browser's window now: does it show the target, or the page of the same site it was sent on to? x: the executor, or null. */
 export async function readPage(x, app, target, os = platform.name) {
   if (!x?.ax) return false;
   const image = os === "win32" ? `${winImage(app)}.exe` : app;
-  try { if (os === "win32") x.unbind?.(image); return pageShown(await x.ax(image), target); } catch { return false; }
+  try { if (os === "win32") x.unbind?.(image); const state = await x.ax(image); return pageShown(state, target) || (pageLoaded(state) && site(pageHost(state)) === site(target.host)); } catch { return false; }
 }
 
 export const OPEN_PUSH = (f) => `The last ${f.name} on "${f.app}" failed, and nothing since shows that it worked: ${f.text.slice(0, 400)}\n` +
@@ -48,7 +56,7 @@ export class OpenCheck {
       if (/^(?:error|failed)/.test(text)) {
         if (name === "open_app" ? TRIED_OPEN.test(text) : CHANGES.has(name) && TRIED_ACT.test(text)) { const t = name === "open_app" ? webTarget(app, args) : null; this.failed = { name, app, text, target: t?.url ? t : null }; }
       } else if (f && CHECKS.has(name)) { // a look settles it: at the browser that failed, not at an older page in another one, and on a loaded page
-        if (f.target ? same && oneBrowser(app, f.app) && pageLoaded(r.state) : same || OPENS.has(f.name)) this.failed = null;
+        if (f.target ? oneBrowser(app, f.app) && pageLoaded(r.state) : same || OPENS.has(f.name)) this.failed = null;
       } else if (f && (OPENS.has(name) ? OPENS.has(f.name) || same : same)) this.failed = null;
     }
   }

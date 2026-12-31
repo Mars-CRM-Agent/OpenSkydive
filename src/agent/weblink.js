@@ -158,6 +158,7 @@ export function landedTitle(before, after, { query, host, url, bar, moved = fals
 
 /** Does this browser window (AX text) show a loaded page, and is it the target's? */
 export function pageLoaded(state) { const s = snapshot(String(state ?? "")); return !!s && !/^chrome-error:/.test(s.bar ?? "") && !!landedTitle([], [s.title]); }
+export function pageHost(state) { return address(snapshot(String(state ?? ""))?.bar)?.hostname ?? ""; }
 export function pageShown(state, target) { const s = snapshot(String(state ?? "")); return !!s?.bar && matches(s.bar, target) && !!landedTitle([], [s.title], { ...target, bar: s.bar }); }
 
 // Without accessibility, only a transition through the requested address in a single
