@@ -98,7 +98,9 @@ public sealed partial class GlassSurface : Grid
             Apply();
         });
         Loaded += (_, _) => { requestedRadius = Math.Max(requestedRadius, CornerRadius.TopLeft); Apply(force: true); Resize(force: true); };
-        Unloaded += (_, _) => DisposeDynamicResources();
+        // Moved to another parent in one go (the bar stepping down to blur), a surface can get Loaded first and this after
+        // it: disposing then took the fill just made, and light text was left on bare blur.
+        Unloaded += (_, _) => { if (!IsLoaded) DisposeDynamicResources(); };
     }
 
     static Border Layer() => new() { IsHitTestVisible = false };
