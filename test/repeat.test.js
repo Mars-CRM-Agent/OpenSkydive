@@ -11,6 +11,7 @@ import { Thread } from "../src/agent/thread.js";
 import { Engine } from "../src/engine.js";
 import { platform } from "../src/platform/index.js";
 import { REPEAT_NOTE, REPEAT_PUSH, sameRequest, makes } from "../src/agent/repeat.js";
+import { DIRECT_INSTRUCTION, heardByRun } from "../src/agent/audio-words.js";
 
 const rt = () => ({ run: (fn) => fn(), engine: new Engine(new FakeExecutor(), null, { pollMs: 20 }), log() {} });
 const userTexts = (req) => req.messages.filter((m) => m.role === "user" && typeof m.content === "string").map((m) => m.content);
@@ -208,4 +209,31 @@ test("an English repeat that ends not done uses the apps' English words", async 
   const { res } = await runOn(thread, say, [{ text: "42 is typed." }]);
   assert.equal(res.ok, false);
   assert.equal(res.text, "This task could not be finished.");
+});
+
+// A voice-direct run starts with the same placeholder every time; its words are what was heard (audio-words.js).
+async function speakOn(thread, words, replies) {
+  const brain = new ScriptBrain(replies);
+  const run = new AgentRun({ id: `v${thread.log.length}`, instruction: DIRECT_INSTRUCTION, brain, rt: rt(), emit() {}, thread });
+  heardByRun(run, words);
+  return { res: await run.start(), brain };
+}
+const spokenOnce = (thread) => speakOn(thread, DRAW, [{ calls: [tc("t", "type_text", { app: "Calculator", text: "42" })] }, { text: "已输入 42。" }]);
+
+test("a new spoken task after one that typed is no repeat", async () => {
+  const thread = new Thread();
+  await spokenOnce(thread);
+  const { brain, res } = await speakOn(thread, "看看计算器", [{ calls: [tc("o", "observe", { app: "Calculator" })] }, { text: "计算器显示 42。" }]);
+  assert.ok(!userTexts(brain.requests[0]).some((t) => t.includes(REPEAT_NOTE)));
+  assert.ok(!brain.requests.some((r) => userTexts(r).includes(REPEAT_PUSH)));
+  assert.equal(res.ok, true);
+  assert.equal(res.text, "计算器显示 42。");
+});
+
+test("the same task spoken again and not done again is still sent back", async () => {
+  const thread = new Thread();
+  await spokenOnce(thread);
+  const { brain, res } = await speakOn(thread, `${DRAW}。`, [{ calls: [tc("o", "observe", { app: "Calculator" })] }, { text: "已经输入好了 42。" }, { text: "已经输入好了。" }]);
+  assert.ok(brain.requests.some((r) => userTexts(r).includes(REPEAT_PUSH)));
+  assert.equal(res.ok, false);
 });

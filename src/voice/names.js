@@ -33,11 +33,11 @@ export function withBuiltinNames(terms = []) {
  * The same names as a note for a voice model that hears the audio itself (voice-duplex.js: brain and judge). Without
  * one it heard "Temu" as 题目 or 积木 and "Edge" as Ashley. `apps`: the running apps, which the model is told of anyway;
  * the whole installed list would be sent out with every take. It never joins the run's words: the guards read those as
- * what the user said. Termius and PowerShell are in it because they are refused: with only "Temu" listed, "打开 Termius"
- * opened temu.com instead (ROG 2027-01-01).
+ * what the user said. No terminal goes in: with Termius listed, "打开 term 后台" was Termius 12 of 12 times (0 of 24
+ * without it), and "打开 Termius" is refused by the judge's words anyway (voice-duplex.js refusedOpen).
  */
 export function nameHint(apps = []) {
-  return "App and site names are often misheard. Names the user may say: " + withBuiltinNames(["Edge", "Chrome", "Termius", "PowerShell", ...apps]).join(", ") + ". " +
+  return "App and site names are often misheard. Names the user may say: " + withBuiltinNames(["Edge", "Chrome", ...apps]).join(", ") + ". " +
     "When the thing to open, or the app or site to work in, came out as a word that is no such thing (an ordinary word or a person's name) and sounds like a name here, the user said that name: use it, spelled as here. " +
     "Leave every other word as said: what to search for, write or calculate, a file or folder, and any word that makes sense where it stands.";
 }
