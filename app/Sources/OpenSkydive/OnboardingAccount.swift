@@ -31,6 +31,8 @@ final class OnboardingAccountModel: ObservableObject {
     /// Opens the browser sign-in and polls the service until it reports the account (10 minutes at most).
     func signIn() async {
         error = nil
+        // Signed out may only mean the first read came while the service was starting (SignInGate).
+        if await checkSignedIn() { return }
         do {
             NSWorkspace.shared.open(try await client.loginURL(returnTo: "onboarding"))
         } catch {

@@ -37,10 +37,12 @@ test("a page opens from the HTTP list, or from the browser socket with an attach
 });
 
 test("openBackground opens a background tab, waits for its title, and later actions go to that leased tab", async () => {
-  const ws = fakeWs({ "Target.createTarget": { targetId: "L1" }, "Target.getTargetInfo": { targetInfo: { title: "DeepSeek", url: "https://chat.deepseek.com/" } } });
+  const ws = fakeWs({ "Target.createTarget": { targetId: "L1" }, "Target.attachToTarget": { sessionId: "tab" },
+    "Page.getFrameTree": { frameTree: { frame: { url: "https://chat.deepseek.com/" } } }, "Target.getTargetInfo": { targetInfo: { title: "DeepSeek", url: "https://chat.deepseek.com/" } } });
   const r = await openBackground("edge", "https://chat.deepseek.com", { ports: new Map([["edge", 9300]]), json: async () => ({ webSocketDebuggerUrl: "ws://127.0.0.1:9300/browser" }), connect: () => ws, sleep: async () => {} });
   assert.deepEqual(r, { title: "DeepSeek", url: "https://chat.deepseek.com/" });
   assert.deepEqual(ws.sent[0], { method: "Target.createTarget", params: { url: "https://chat.deepseek.com", background: true }, sessionId: undefined });
+  assert.equal(ws.sent.find((c) => c.method === "Page.getFrameTree").sessionId, "tab");
   let used = null;
   await openPage("edge", { ports: new Map([["edge", 9300]]), json: async () => [{ type: "page", id: "F", url: "https://front", webSocketDebuggerUrl: "ws://127.0.0.1:9300/front" }, { type: "page", id: "L1", url: "https://chat.deepseek.com/", webSocketDebuggerUrl: "ws://127.0.0.1:9300/lease" }], connect: (u) => { used = u; return fakeWs(); } });
   assert.equal(used, "ws://127.0.0.1:9300/lease");
@@ -80,7 +82,8 @@ test("a point shot in a web page keeps the page with the element under the point
 
 test("a gateway lease endpoint is used as is: its HTTP list and its browser socket, never a port of its own", async () => {
   const urls = [];
-  const ws = fakeWs({ "Target.createTarget": { targetId: "T9" }, "Target.getTargetInfo": { targetInfo: { title: "Fixture", url: "https://example.test/" } } });
+  const ws = fakeWs({ "Target.createTarget": { targetId: "T9" }, "Target.attachToTarget": { sessionId: "tab" },
+    "Page.getFrameTree": { frameTree: { frame: { url: "https://example.test/" } } }, "Target.getTargetInfo": { targetInfo: { title: "Fixture", url: "https://example.test/" } } });
   const json = async (u) => { urls.push(u); return u.endsWith("/json/version") ? { webSocketDebuggerUrl: "ws://127.0.0.1:23114/lease/abc/devtools/browser/x" } : [{ type: "page", id: "T9", url: "https://example.test/", webSocketDebuggerUrl: "ws://127.0.0.1:23114/lease/abc/devtools/page/T9" }]; };
   const r = await openBackground("chrome", "https://example.test/", { endpoint: "http://127.0.0.1:23114/lease/abc/", json, connect: () => ws, sleep: async () => {}, active: () => assert.fail("no port discovery") });
   assert.equal(r.title, "Fixture");
@@ -88,4 +91,24 @@ test("a gateway lease endpoint is used as is: its HTTP list and its browser sock
   await openPage("chrome", { endpoint: "http://127.0.0.1:23114/lease/abc", json, connect: (u) => { used = u; return fakeWs(); }, active: () => assert.fail("no port discovery") });
   assert.deepEqual(urls, ["http://127.0.0.1:23114/lease/abc/json/version", "http://127.0.0.1:23114/lease/abc/json/list"]);
   assert.equal(used, "ws://127.0.0.1:23114/lease/abc/devtools/page/T9");
+});
+
+test("openBackground never turns an uncommitted tab or a URL-only timeout into a page", async () => {
+  for (const targetInfo of [{ title: "New Tab", url: "about:blank" }, { title: "example.com", url: "https://example.com/" },
+    { title: "https://example.com/", url: "https://example.com/" }, { title: "Error", url: "chrome-error://chromewebdata/" }]) {
+    const ws = fakeWs({ "Target.createTarget": { targetId: "T" }, "Target.getTargetInfo": { targetInfo },
+      "Target.attachToTarget": { sessionId: "tab" }, "Page.getFrameTree": { frameTree: { frame: { url: "chrome-error://chromewebdata/", unreachableUrl: targetInfo.url } } } });
+    const result = await openBackground("edge", "https://example.com/", { ports: new Map([["edge", 9300]]), timeoutMs: 0,
+      json: async () => ({ webSocketDebuggerUrl: "ws://127.0.0.1:9300/browser" }), connect: () => ws });
+    assert.equal(result.title, null);
+    assert.equal(ws.closed, true);
+  }
+});
+
+test("losing the new target after creation reports failure without a native retry", async () => {
+  const ws = fakeWs({ "Target.createTarget": { targetId: "T" }, "Target.attachToTarget": () => { throw new Error("closed"); } });
+  const result = await openBackground("chrome", "https://example.test/", { ports: new Map([["chrome", 9300]]),
+    json: async () => ({ webSocketDebuggerUrl: "ws://127.0.0.1:9300/browser" }), connect: () => ws });
+  assert.equal(result.title, null);
+  assert.equal(ws.closed, true);
 });

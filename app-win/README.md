@@ -17,6 +17,7 @@ Native WinUI 3 desktop app for OpenSkydive on Windows 10 (19041+) and Windows 11
 | `src/OpenSkydive.Win/Strings/` | `.resw` localization tables (`en-US`, `zh-Hans`, `zh-Hant`) |
 | `tests/OnboardingFitTests/` | Lays out the first-run pages and the notice window at every display scale and fails when something is cut |
 | `tests/DoubaoHandshakeTests/` | A fake server on 127.0.0.1 refuses the Doubao handshake with 401, 403 and 500; checks the localized command-bar message in each language (`dotnet run --project tests/DoubaoHandshakeTests`) |
+| `tests/SignInGateTests/` | A sign-in reads the service status first: signed in, it adopts the status and opens no browser; signed out or no answer, the browser sign-in goes ahead (`dotnet run --project tests/SignInGateTests`) |
 | `tests/CredentialWriteTests/` | A refused Credential Manager write reports false and logs the error code without the key; the Doubao card's Save stays off on an empty key field (`dotnet run --project tests/CredentialWriteTests`) |
 
 ## Build
@@ -48,7 +49,7 @@ transparency off or high contrast the glass is a solid fill.
 |---|---|
 | `OPENSKYDIVE_LIQUID_GLASS=0` | Blur backdrop only |
 | `OPENSKYDIVE_LIQUID_GLASS=1` | Liquid glass even where the policy would step down (tests) |
-| `OPENSKYDIVE_GLASS_TUNE="Name=value;…"` | Overrides LiquidGlassBrush properties by name; `Bar.` or `Reading.` limits one to the bar or the cards; `XamlRim=0` drops the XAML rim |
+| `OPENSKYDIVE_GLASS_TUNE="Name=value;…"` | Overrides LiquidGlassBrush properties by name; `Bar.` or `Reading.` limits one to the bar or the cards; `XamlRim=1` adds the XAML rim back over liquid glass (off by default: it doubled the shader's own rim) |
 | `OPENSKYDIVE_GLASS_TRACE=1` | Appends glass decisions to `liquid-glass.log` in the log dir |
 | `OPENSKYDIVE_GLASS_HEARTBEAT=0` | Turns off the check that a shown desktop copy still follows the desktop (`CommandBar/FeedHeartbeat.cs`; a copy that stops is started again once, then the bar steps down to the blur backdrop) |
 | `OPENSKYDIVE_GLASS_FEED_FREEZE=hide\|drop` | Test hook: freezes a working desktop copy `OPENSKYDIVE_GLASS_FEED_FREEZE_MS` (default 3000) after its first frame; `hide` stops the magnifier drawing, `drop` stops frames reaching the glass |

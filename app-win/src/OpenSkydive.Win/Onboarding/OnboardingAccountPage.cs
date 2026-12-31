@@ -127,6 +127,16 @@ internal sealed class OnboardingAccountPage : IDisposable
         RenderOnUi();
         try
         {
+            // Signed out may only mean the first read came while the service was starting (SignInGate).
+            if (await SignInGate.SignedIn(AccountClient.Status, s => s.SignedIn) is { } already)
+            {
+                _status = already;
+                try { _status = await AccountClient.Refresh(); } catch { }
+                _waitingBrowser = false;
+                MarsVoice.Refresh();
+                RenderOnUi();
+                return;
+            }
             var url = await AccountClient.LoginUrl("onboarding");
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
             for (var i = 0; i < 300 && _waitingBrowser && !_disposed; i++)
