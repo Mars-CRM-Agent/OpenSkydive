@@ -79,6 +79,17 @@ internal static class RelayParts
         };
     }
 
+    /// <summary>src/providers.js ProviderInputError codes with a Relay_Err_ string (issue #442; macOS RelayInputError).</summary>
+    static readonly string[] InputCodes = ["name_invalid", "name_reserved", "name_too_close", "fallbacks_not_list", "fallback_self", "fallback_unknown", "base_url_invalid", "base_url_scheme", "needs_url_model"];
+
+    /// <summary>A refused save in the app's language; a code this build does not know keeps the service's English message.</summary>
+    public static string? InputError(RelaySetResult r)
+    {
+        if (r.Code is not { } c || !InputCodes.Contains(c)) return r.Error;
+        string P(string k) => r.Params is { } p && p.TryGetValue(k, out var v) ? v : "";
+        return Loc.Format("Relay_Err_" + c, P("name"), P("other"));
+    }
+
     /// <summary>src/provider-test.js `reason` codes with a Relay_Fail_ string.</summary>
     static readonly string[] Reasons = ["key", "model", "endpoint", "quota", "busy", "timeout", "local", "network", "server", "refused"];
 

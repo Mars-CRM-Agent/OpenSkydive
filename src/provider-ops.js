@@ -5,7 +5,7 @@
 import { loadConfig } from "./config.js";
 import { isCloud } from "./account/index.js";
 import { Vision } from "./vision/index.js";
-import { listProviders, setProvider, useProvider, removeProvider, readRoot, redact } from "./providers.js";
+import { listProviders, setProvider, useProvider, removeProvider, readRoot, redact, ProviderInputError } from "./providers.js";
 import { testProvider } from "./provider-test.js";
 
 export const PROVIDER_OPS = ["list", "set", "use", "test", "remove"];
@@ -54,7 +54,7 @@ async function detect(rt, input, deps) {
   return { input: { ...input, format, ...(test.auth && { auth: test.auth }) }, test: { ...test, detected: test.ok } };
 }
 
-/** Run one operation; resolves to a JSON-able result ({ok: false, error} on a refused input). */
+/** Run one operation; resolves to a JSON-able result ({ok: false, error, code?, params?} on a refused input). */
 export async function providerOp(rt, op, input = {}, { client = "app", deps = {} } = {}) {
   try {
     if (op === "list") return { ok: true, ...list(rt) };
@@ -93,7 +93,9 @@ export async function providerOp(rt, op, input = {}, { client = "app", deps = {}
     }
     return { ok: false, error: `unknown operation "${op}"` };
   } catch (e) {
-    return { ok: false, error: redact(e.message, input.api_key) };
+    // A refused input also carries its code, so the app shows it in its own language (issue #442).
+    const coded = e instanceof ProviderInputError && { code: e.code, params: e.params };
+    return { ok: false, error: redact(e.message, input.api_key), ...coded };
   }
 }
 

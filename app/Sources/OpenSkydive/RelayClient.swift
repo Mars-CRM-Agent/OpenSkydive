@@ -52,6 +52,9 @@ struct RelayTest: Decodable, Equatable {
 struct RelaySetResult: Decodable {
     let ok: Bool?
     let error: String?
+    /// A refused input's code and the values it names (src/providers.js ProviderInputError), worded by RelayInputError.
+    var code: String? = nil
+    var params: [String: String]? = nil
     let test: RelayTest?
     let switched: String?
     let note: String?

@@ -16,6 +16,13 @@ export const USES = ["both", "vision", "planner"];
 export const FORMATS = ["openai", "anthropic"];
 const AUTHS = ["x-api-key", "bearer"];
 
+/** A refused input: the English message for agents and logs, plus a stable code and the values it names, which the
+ *  app words in its interface language (issue #442; macOS RelayInputError, Windows RelayParts.InputError). */
+export class ProviderInputError extends Error {
+  constructor(code, message, params = {}) { super(message); this.code = code; this.params = params; }
+}
+const refuse = (code, message, params) => { throw new ProviderInputError(code, message, params); };
+
 // Every literal key and anything shaped like a bearer secret is masked before text leaves this module.
 export function redact(text, ...keys) {
   let s = String(text ?? "");
@@ -38,19 +45,19 @@ const writeRoot = (file, root) => writeAtomic(file, `${JSON.stringify(root, null
  */
 export function normalizeBaseUrl(raw, format = "openai") {
   let u;
-  try { u = new URL(String(raw ?? "").trim()); } catch { throw new Error("base_url must be a full URL such as https://relay.example.com/v1"); }
-  if (!/^https?:$/.test(u.protocol)) throw new Error("base_url must start with http:// or https://");
+  try { u = new URL(String(raw ?? "").trim()); } catch { refuse("base_url_invalid", "base_url must be a full URL such as https://relay.example.com/v1"); }
+  if (!/^https?:$/.test(u.protocol)) refuse("base_url_scheme", "base_url must start with http:// or https://");
   let path = u.pathname.replace(/\/+$/, "").replace(/\/(chat\/completions|completions|responses|models|messages)$/, "");
   if (format === "anthropic" ? !/\/v1$/.test(path) : !path) path = `${path}/v1`;
   return `${u.origin}${path}`;
 }
 
 function checkFallbacks(list, name, raw) {
-  if (!Array.isArray(raw)) throw new Error("fallbacks must be a list of provider names");
+  if (!Array.isArray(raw)) refuse("fallbacks_not_list", "fallbacks must be a list of provider names");
   const out = [];
   for (const n of raw.map((x) => String(x).trim()).filter(Boolean)) {
-    if (n === name) throw new Error("a provider cannot fall back to itself");
-    if (!list.some((p) => p.name === n) && !isCloud(n)) throw new Error(`unknown fallback provider "${n}"; providers.list names them`);
+    if (n === name) refuse("fallback_self", "a provider cannot fall back to itself");
+    if (!list.some((p) => p.name === n) && !isCloud(n)) refuse("fallback_unknown", `unknown fallback provider "${n}"; providers.list names them`, { name: n });
     if (!out.includes(n)) out.push(n);
   }
   return out;
@@ -58,10 +65,10 @@ function checkFallbacks(list, name, raw) {
 
 export function checkName(name, providers = []) {
   const n = String(name ?? "").trim();
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$/.test(n)) throw new Error("name must be 1-48 letters, digits, '.', '_' or '-', starting with a letter or digit");
-  if (isCloud(n)) throw new Error(`"${n}" is reserved for the hosted model`);
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$/.test(n)) refuse("name_invalid", "name must be 1-48 letters, digits, '.', '_' or '-', starting with a letter or digit");
+  if (isCloud(n)) refuse("name_reserved", `"${n}" is reserved for the hosted model`, { name: n });
   const twin = providers.find((p) => p.name !== n && storedKeyVar(p.name) === storedKeyVar(n));
-  if (twin) throw new Error(`"${n}" is too close to the existing provider "${twin.name}"; pick another name`);
+  if (twin) refuse("name_too_close", `"${n}" is too close to the existing provider "${twin.name}"; pick another name`, { name: n, other: twin.name });
   return n;
 }
 
@@ -108,7 +115,7 @@ export function setProvider(file, input, { env = process.env } = {}) {
   const list = providersOf(root);
   const name = checkName(input.name, list);
   const old = list.find((p) => p.name === name);
-  if (!old && (!input.base_url || !input.model)) throw new Error("a new provider needs base_url and model");
+  if (!old && (!input.base_url || !input.model)) refuse("needs_url_model", "a new provider needs base_url and model");
   const entry = { ...(old ?? { convention: "pixels", stream: true }), name };
   if (input.format !== undefined) {
     if (!FORMATS.includes(input.format)) throw new Error(`format must be one of ${FORMATS.join(", ")}`);
