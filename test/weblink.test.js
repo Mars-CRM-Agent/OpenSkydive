@@ -35,9 +35,9 @@ test("a page counts when a new, non-blank title shows (with the query for a sear
   assert.equal(landedTitle(["A"], ["A", "Pinterest"], { host: "www.pinterest.com" }), "Pinterest");
   assert.equal(landedTitle(["A"], ["A", "Inbox (3)"], { host: "www.pinterest.com" }), null);
   assert.equal(landedTitle(["A"], ["A", "百度一下，你就知道"], { host: "www.baidu.com", bar: "baidu.com" }), "百度一下，你就知道");
-  // The same search already shown: no new title, but the address bar shows the search (voice run cf528b09).
+  // A matching address and title may both predate this request.
   const same = ["Pinterest - Google 搜索"];
-  assert.equal(landedTitle(same, same, { query: "Pinterest", host: "www.google.com", bar: "google.com/search?q=Pinterest" }), "Pinterest - Google 搜索");
+  assert.equal(landedTitle(same, same, { query: "Pinterest", host: "www.google.com", bar: "google.com/search?q=Pinterest" }), null);
   assert.equal(landedTitle(same, same, { query: "Pinterest", host: "www.google.com", bar: "google.com/search?q=cats" }), null);
   assert.equal(landedTitle([], ["google.com/search?q=Pinterest"], { query: "Pinterest", host: "www.google.com", bar: "google.com/search?q=Pinterest" }), null, "a tab titled with its address is still loading (voice run 4748199b)");
   assert.equal(landedTitle(same, same, { query: "Pinterest 壁纸", host: "www.google.com", bar: "google.com/search?q=Pinterest+%E5%A3%81%E7%BA%B8" }), null, "the title must still hold the query");
@@ -90,4 +90,100 @@ test("Windows titles are read as UTF-8 from the browser's image (a Chinese syste
   assert.deepEqual(await winTitles("Microsoft Edge", run), ["Pinterest - 搜索 - Microsoft Edge"]);
   assert.equal(seen.cmd, "powershell.exe");
   assert.match(seen.script, /^\[Console\]::OutputEncoding = \[Text\.Encoding\]::UTF8; Get-Process -Name 'msedge'/);
+});
+
+const site = webTarget("Chrome", { url: "www.pinduoduo.com" });
+const cn = "拼多多 新电商开创者";
+function chrome(title, bar, tabs = [title]) {
+  return ['Window: "' + title + ' - Google Chrome", App: chrome.exe.',
+    ...tabs.map((t, i) => "\t" + i + " tab item " + t + ", Secondary Actions: Select"),
+    "\t10 edit 地址和搜索栏, ID: addressEditBox, Value: " + bar + ", Secondary Actions: Show Menu"].join("\n");
+}
+async function attempt(states, { app = "Google Chrome", os = "win32", target = site } = {}) {
+  const x = { ax: async () => states.length > 1 ? states.shift() : states[0] };
+  return openWeb(app, target, { x, os, background: async () => null, open: async () => {},
+    titles: async () => ["Old window"], timeoutMs: 0 });
+}
+
+test("the Windows address bar verifies localized pages and a fresh tab with the same title", async () => {
+  const first = chrome(cn, "pinduoduo.com");
+  assert.match(await attempt([chrome("Start", "example.com"), first]), /^ok: .*拼多多/);
+  assert.match(await attempt([first, first]), /^error:/);
+  assert.match(await attempt([first, chrome(cn, "pinduoduo.com", [cn, cn])]), /^ok:/);
+  assert.match(await attempt([first, chrome(cn, "pinduoduo.com", [cn, "Inbox"])]), /^error:/);
+  assert.match(await attempt([first, first + "\n\t11 document\n\t\t12 tab item " + cn]), /^error:/);
+  assert.match(await attempt([chrome(cn, "example.com"), first]), /^ok:/);
+});
+
+test("a readable address must identify the requested site, path and query", async () => {
+  for (const wrong of ["pinduoduo.com.invalid", "other.test/www.pinduoduo.com", "pinduoduo.com@other.test", "other.test?q=pinduoduo.com"]) {
+    assert.match(await attempt([chrome("Start", "example.com"), chrome("Pinduoduo", wrong)]), /^error:/);
+  }
+  const target = webTarget("Chrome", { url: "https://example.com/docs?q=cat" });
+  for (const wrong of ["example.com/other?q=cat", "example.com/docs?q=dog", "example.com:8080/docs?q=cat"]) {
+    assert.match(await attempt([chrome("Start", "example.com"), chrome("Example", wrong)], { target }), /^error:/);
+  }
+  assert.equal(landedTitle([], ["Cats - Google Search"], { host: "google.com", query: "Cats", bar: "google.com/search?q=%XX" }), null);
+});
+
+test("no success from a blank, a browser error or a loading title even with the correct address", async () => {
+  for (const title of ["新标签页", "pinduoduo.com", "https://www.pinduoduo.com/", "Privacy error", "无法访问此网站"]) {
+    assert.match(await attempt([chrome("Start", "example.com"), chrome(title, "pinduoduo.com")]), /^error:/);
+  }
+  const old = "Pinduoduo - Google Chrome";
+  assert.equal(movedTitles([old], [old, "New Tab - Google Chrome"], site), false);
+  assert.equal(movedTitles([old], ["other.test - Google Chrome"], site), false);
+  assert.equal(movedTitles([old, "Inbox"], [old, "www.pinduoduo.com - Google Chrome"], site), false);
+});
+
+test("Safari needs evidence of a new navigation even at an unchanged address", async () => {
+  const safari = 'Window: "' + cn + '", App: Safari.\n\t1 text field Description: smart search field, Value: pinduoduo.com';
+  const opts = { app: "Safari", os: "darwin" };
+  assert.match(await attempt([safari, safari], opts), /^error:/);
+  const prior = { title: cn, bar: "pinduoduo.com", tabs: 1, busy: false };
+  let calls = 0;
+  const page = await awaitPage("Safari", [cn], { ...site, prior, sleep: async () => {},
+    read: async () => ({ ...prior, busy: ++calls === 1 }) });
+  assert.equal(page.title, cn);
+  assert.equal(calls, 2);
+});
+
+test("a failed background tab does not report success or open a second copy", async () => {
+  const result = await openWeb("Chrome", site, { background: async () => ({ title: null, url: "about:blank" }),
+    open: () => assert.fail("already created a tab") });
+  assert.match(result, /^error:/);
+});
+
+test("the Windows main document wins over the address bar, nested frames and error pages", async () => {
+  const start = chrome("Start", "example.com");
+  const doc = (url) => "\n\t24 document " + cn + ", ID: RootWebArea, Value: " + url + ", Secondary Actions: Scroll";
+  assert.match(await attempt([start, chrome(cn, "example.com") + doc(site.url)]), /^ok:/);
+  assert.match(await attempt([start, chrome(cn, site.host) + doc("chrome-error://chromewebdata/")]), /^error:/);
+  assert.match(await attempt([start, chrome(cn, site.host) + doc("https://example.com/") + doc(site.url)]), /^error:/);
+  assert.equal(landedTitle([], ["新标签页 - 个人 - Microsoft\u200b Edge"], { ...site, bar: site.host }), null);
+});
+
+test("Windows takes its baseline from the native helper without launching the browser or polling PowerShell", async () => {
+  let opened = false;
+  const x = {
+    op: async (name, args) => {
+      assert.equal(name, "pid");
+      assert.equal(args.app, "chrome.exe");
+      return { pid: 0 };
+    },
+    ax: async () => { assert.ok(opened); return chrome(cn, site.host); },
+  };
+  const result = await openWeb("Chrome", site, { os: "win32", x, timeoutMs: 0, background: async () => null,
+    open: async () => { opened = true; }, titles: async () => assert.fail("PowerShell") });
+  assert.match(result, /^ok:/);
+});
+
+test("a title in a different window neither confirms nor hides the requested navigation", async () => {
+  const old = cn + " - Google Chrome";
+  const prior = { id: 1, title: "Inbox", bar: "example.com", windows: [{ window: 1, title: "Inbox" }, { window: 2, title: old }] };
+  const result = (id) => awaitPage("Chrome", ["Inbox", old], { ...site, prior, timeoutMs: 0,
+    read: async () => ({ id, title: old, bar: site.host }) });
+  assert.equal((await result(2)).title, null);
+  assert.equal((await result(1)).title, old);
+  assert.equal((await result(3)).title, old);
 });
