@@ -107,6 +107,7 @@ test("the brain and the judge get the names to listen for; the run's own words d
   assert.equal(h.run.brain.nameNote, judgeNames);
   assert.doesNotMatch(words, /Temu/, "the guards read the run's words as the user's");
   assert.match(nameHint(), /Leave every other word as said/);
+  assert.doesNotMatch(nameHint(), /Termius|PowerShell/, "a terminal in the list turned \"term\" into Termius");
   h.s.close();
 });
 
