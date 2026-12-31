@@ -155,6 +155,7 @@ sealed class LiquidLayer
 
     void OnFirstFrame()
     {
+        SummonTiming.Mark("first-frame");
         if (reverted || dragging) return;
         if (resuming)
         {
@@ -240,6 +241,7 @@ sealed class LiquidLayer
         // The system owns the region after this call; an empty list leaves the window with nothing to show.
         // redraw: false avoids synchronous GDI repaints on every flight frame; DWM composites the clip immediately.
         SetWindowRgn(hwnd, region, false);
+        if (ready) SummonTiming.Mark("region");
         LiquidGlass.Trace(ready ? $"region shapes={shapes.Count} reach={reach}" : "region empty until the first frame");
     }
 }

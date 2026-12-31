@@ -124,6 +124,7 @@ public sealed partial class HudWindow : IDisposable
     /// <paramref name="listen"/> overrides Settings > Voice's listen-on-open: a tray click follows AppPrefs.IconClickListens.</summary>
     public void Show(bool takeKey, (int X, int Y)? anchor, bool listenOnOpen = true, bool? listen = null)
     {
+        SummonTiming.Mark("show-begin");
         if (flight.IsLanding) flight.Cancel();
         var fg = HudWin32.GetForegroundWindow();
         if (fg != 0 && fg != hwnd) previousForeground = fg;
@@ -158,6 +159,7 @@ public sealed partial class HudWindow : IDisposable
             view.SetAgentMenuOpen(true);
         if (cli.Any(a => a.Equals("--voice-menu-open", StringComparison.OrdinalIgnoreCase)))
             view.SetVoiceMenuOpen(true);
+        SummonTiming.Mark("show-end");
         window.DispatcherQueue.TryEnqueue(() => { view.Refresh(); ResizeForContent(); });
     }
 

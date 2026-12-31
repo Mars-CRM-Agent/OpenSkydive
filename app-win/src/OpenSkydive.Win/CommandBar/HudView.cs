@@ -129,6 +129,7 @@ public sealed partial class HudView : Grid
         inputBox.Resources["TextControlForegroundPointerOver"] = new SolidColorBrush(Colors.White);
         inputBox.Resources["TextControlPlaceholderForegroundFocused"] = inputBox.PlaceholderForeground;
         inputBox.Resources["TextControlPlaceholderForegroundPointerOver"] = inputBox.PlaceholderForeground;
+        inputBox.GotFocus += (_, _) => SummonTiming.Mark("focus");
         inputBox.TextChanged += (_, _) => { if (!updatingText) model.Text = inputBox.Text; };
         inputBox.PreviewKeyDown += OnInputKeyDown;
         PreviewKeyDown += (_, e) => { if (!e.Handled && e.Key == VirtualKey.Escape) { e.Handled = true; EscapeRequested?.Invoke(); } }; // the whole bar: the text box is hidden while listening
