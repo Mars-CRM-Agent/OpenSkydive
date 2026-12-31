@@ -5,6 +5,7 @@
 // state or e-mail is logged.
 import { readFileSync } from "node:fs";
 import { eventRecord } from "../telemetry/record.js";
+import { lastRunEnd } from "./last-run.js";
 
 const VERSION = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
 
@@ -12,6 +13,8 @@ const VERSION = JSON.parse(readFileSync(new URL("../../package.json", import.met
 const ABANDON_MS = 20_000;
 // A link whose browser has not come back after this long is reported, though it still works (links.js LINK_LIFE_MS).
 const NO_RETURN_MS = 10 * 60_000;
+// A link an earlier run left is reported this long after the start at the earliest: a tab that retries may still land.
+const RESUME_MS = 20_000;
 const OSES = ["darwin", "win32", "linux"];
 
 // The stage and the usage-log error code (the server's list) of a callback failure.
@@ -49,30 +52,45 @@ export function reportBeacon(e, params, { api, version = VERSION, os = process.p
 export class SignInLog {
   // account: the Account (log, usage, now); uptime (tests): seconds this service has run.
   // noReturnMs (tests): how long watch() waits for the browser.
-  constructor(account, { uptime = () => process.uptime(), noReturnMs = NO_RETURN_MS } = {}) {
+  // resumeMs (tests): the earliest report of a link an earlier run left.
+  constructor(account, { uptime = () => process.uptime(), noReturnMs = NO_RETURN_MS, resumeMs = RESUME_MS } = {}) {
     this.account = account;
     this.uptime = uptime;
     this.noReturnMs = noReturnMs;
+    this.resumeMs = resumeMs;
   }
 
   // When the browser has not come back after noReturnMs, log it and tell the server itself: the callback page, which
   // reports every other failure, never loaded, so without this the server sees an approved code that nobody
   // exchanged and nothing else. The link keeps working: a user still signing up on the website finishes later.
-  watch(links, state) {
+  // `ended`: set for a link an earlier run opened (resume).
+  watch(links, state, { after = this.noReturnMs, ended } = {}) {
     const timer = setTimeout(() => {
       const p = links.get(state);
       if (!p || p.told) return;
       p.told = true;
       this.waiting(p, "still open");
       p.reported = true;
-      this.report(p);
-    }, this.noReturnMs);
+      links.save(); // a later start must not report it again
+      this.report(p, { ended });
+    }, after);
     timer.unref?.();
   }
 
+  // At service start: the links an earlier run opened on this port and never reported. That run's timers ended with
+  // it, so an app that was gone when the browser came back left an approved code and no word of why.
+  resume(links, logDir) {
+    for (const [state, p] of links.entries()) {
+      if (p.reported || p.redirect !== this.account.redirectUri()) continue;
+      const after = Math.max(this.resumeMs, p.at + this.noReturnMs - this.account.now());
+      this.watch(links, state, { after, ended: lastRunEnd(logDir, p.at) });
+    }
+  }
+
   // POST /api/openskydive/signin/report from the service: stage link, error no_return, named by the link's challenge.
-  report(p, { version = VERSION, os = process.platform } = {}) {
-    const body = { challenge: p.challenge, stage: "link", error: "no_return", version, ...(OSES.includes(os) && { os }) };
+  // A link of an earlier run carries how that run ended as the version's build metadata: `0.1.75+restart.quit`.
+  report(p, { version = VERSION, os = process.platform, ended } = {}) {
+    const body = { challenge: p.challenge, stage: "link", error: "no_return", version: ended ? `${version}+restart.${ended}` : version, ...(OSES.includes(os) && { os }) };
     return this.account.api.call("POST", "/api/openskydive/signin/report", { body, timeoutMs: 10_000 })
       .then(() => this.account.log("account: told the server the sign-in link has not come back"))
       .catch((e) => this.account.log(`account: sign-in report not sent: ${e.message}`));

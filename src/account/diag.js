@@ -71,7 +71,7 @@ export function scrub(text, redact, { homes = [], users = [], hosts = [] } = pri
   return t;
 }
 
-function tail(file, bytes) {
+export function tail(file, bytes) {
   const size = statSync(file).size;
   return readFileSync(file).subarray(Math.max(0, size - bytes)).toString("utf8");
 }
