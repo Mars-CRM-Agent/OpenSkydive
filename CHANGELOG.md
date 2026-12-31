@@ -12,6 +12,19 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 - Signing in from the website no longer fails when you turn a VPN or proxy off (or on) after OpenSkydive started: the app now follows the change on its next try instead of reporting that it could not reach the server. (macOS and Windows)
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
 
+## [v0.1.79](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.79) - 2026-12-31
+
+### Fixed
+
+- **Honest answers after a failed open**: when a page or an app did not open, OpenSkydive checks again before it answers and no longer says it is open. It also searches instead of guessing a web address.
+- **Stop on Windows**: Stop now ends a click that is being held or is still waiting its turn, and minimized apps stay minimized after you stop a typed task. Thanks to @rfdiosuao.
+- **Your mouse comes first on Windows**: OpenSkydive no longer clicks while you hold a mouse button or have just moved the pointer or switched windows, and it leaves the window you switched to in front. Thanks to @rfdiosuao.
+
+### Improvements
+
+- **Voice on Windows**: starting the microphone no longer holds up the command bar, and a busy command bar no longer delays your keys and clicks in other apps. The bar may show "Listening…" for a moment before it names the speech engine. Thanks to @rfdiosuao.
+- **Voice-direct (testers only, off by default)**: words you say while it is answering are carried out, and it asks when it did not hear a site's name clearly.
+
 ## [v0.1.78](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.78) - 2026-12-31
 
 ### Fixed
