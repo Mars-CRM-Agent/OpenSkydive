@@ -16,7 +16,7 @@
 //   - When the session cannot open before any tool ran, the buffered audio is transcribed and goes the usual way
 //     (intent check, then a run): on this computer's installed voice model in mainland China (no cloud
 //     recognizer there), else Mars Voice. After a tool ran, nothing is replayed: the user is asked whether to go on.
-import { heardByRun, rms } from "./audio.js";
+import { heardByRun, rms } from "./audio-words.js";
 import { Gain } from "../voice/gain.js";
 import { tidy } from "../voice/live.js";
 import { transcribe, toFloat } from "./voice-direct-fallback.js";

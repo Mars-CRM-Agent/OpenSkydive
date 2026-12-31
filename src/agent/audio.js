@@ -22,6 +22,7 @@ import { tidy } from "../voice/live.js";
 import { exitCommand } from "./exitcmd.js";
 import { DirectSession, currentDirectConfig, inMainland } from "./voice-direct.js";
 import { DuplexSession } from "./voice-duplex.js";
+import { heardByRun, rms } from "./audio-words.js";
 // A voice-direct run whose realtime session is open: a take goes into it (a barge-in), not to a new judge.
 const activeDirect = (runs) => { const a = runs.active; return !!(a && !a.result && a.direct && typeof a.brain?.sendAudio === "function"); };
 
@@ -187,18 +188,4 @@ export class AudioSession {
     this.listener.close();
   }
 }
-
-// Words a realtime planner heard as audio: they count as the user's words of the run (tool gates read them)
-// and enter its thread, marked so the session is not sent them again as text (realtime.js).
-export function heardByRun(run, text) {
-  run.said?.push(text);
-  run.thread?.push({ role: "user", content: text }, { kind: "voice", run: run.id });
-}
-
-export function rms(pcm) {
-  const n = pcm.length >> 1;
-  if (!n) return 0;
-  let sum = 0;
-  for (let i = 0; i < n; i++) { const x = pcm.readInt16LE(i * 2); sum += x * x; }
-  return Math.sqrt(sum / n);
-}
+export { heardByRun, rms };
