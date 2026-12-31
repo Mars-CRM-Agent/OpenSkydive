@@ -94,3 +94,35 @@ test("an app already visible or not running logs nothing", async () => {
   await s.note("click", { app: "Mail" });
   assert.deepEqual(logs, []);
 });
+
+test("Windows: a stopped run never probes or restores an app, including a stopped result without a flag", async () => {
+  for (const end of [{ stopped: true }, { result: { state: "stopped" } }]) {
+    const seen = [];
+    const run = fakeRun({ start: async () => Object.assign(run, end) });
+    typedStart(run, {}, {}, { highRisk: (app) => { seen.push(app); }, show: (app) => { seen.push(app); } }, win);
+    await run.gate("click", { app: "browser.exe" });
+    await run.start();
+    assert.deepEqual(seen, []);
+  }
+});
+
+test("Windows: Stop during an asynchronous safety or PID check cancels the rest of cleanup", async () => {
+  for (const stopAt of ["risk", "pid", "window"]) {
+    const seen = [];
+    const step = (op, app) => {
+      seen.push([op, app]);
+      if (op === stopAt) run.typedShow.cancel();
+    };
+    const run = fakeRun({ rt: { executor: { async op(op, args) {
+      step(op, args.app);
+      if (op === "window") assert.equal(args.if_running_pid, 57);
+      return { pid: 57 };
+    } } } });
+    typedStart(run, {}, {}, { highRisk: async (app) => step("risk", app) }, win);
+    await run.gate("click", { app: "browser.exe" });
+    await run.gate("observe", { app: "editor.exe" });
+    assert.equal(await run.start(), "done");
+    const steps = ["risk", "pid", "window"];
+    assert.deepEqual(seen, steps.slice(0, steps.indexOf(stopAt) + 1).map((op) => [op, "browser.exe"]));
+  }
+});

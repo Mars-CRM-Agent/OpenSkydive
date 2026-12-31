@@ -67,6 +67,17 @@ impl Router {
             _ => {}
         }
         let raw = str_of(req, "app").unwrap_or("");
+        // A typed run only reveals a window belonging to the process it just found.
+        // Normal resolution may launch the app if it exited between the two requests.
+        if op == "window" {
+            if let Some(pid) = req.get("if_running_pid").and_then(Value::as_u64) {
+                let Some(mut app) = apps::find_running(raw)?.filter(|a| a.pid as u64 == pid && a.hwnd.is_some()) else {
+                    return ok(json!({ "absent": true }));
+                };
+                unminimize(&mut app)?;
+                return ok(json!({ "restored": true }));
+            }
+        }
         let bind = req.get("bind").and_then(|b| Some((b.get("window")?.as_i64()?, b.get("pid")?.as_u64()? as u32)));
         let mut app = match bind {
             Some((id, pid)) => apps::resolve_bound(raw, id, pid)?,
