@@ -107,7 +107,7 @@ static class DesktopFeed
         lock (gate) snapshot = [.. targets];
         foreach (var t in snapshot)
         {
-            try { t.Source?.SetActive(!t.Paused && IsWindowVisible(t.Hwnd)); }
+            try { t.Source?.SetActive(!t.Paused && IsWindowVisible(t.Hwnd), park: !t.Paused); }
             catch (Exception e)
             {
                 t.Source?.Dispose();

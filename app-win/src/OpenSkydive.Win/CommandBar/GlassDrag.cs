@@ -55,7 +55,7 @@ sealed class GlassDrag
     readonly Action enter, moved;
     readonly Action<bool> exit;
     readonly HudWin32.SubclassProc proc;
-    bool active, shown, released, hasMoved;
+    bool active, shown, released, hasMoved, releasing;
     HudWin32.POINT startCursor;
     (int X, int Y) start, target, applied;
     long pressTicks, firstMoveTicks, systemPressTicks, lastFrameTicks;
@@ -97,7 +97,7 @@ sealed class GlassDrag
         else if (startCursor.X != now.X || startCursor.Y != now.Y)
             LiquidGlass.Trace($"drag press at {startCursor.X},{startCursor.Y}; cursor already at {now.X},{now.Y}");
         active = true;
-        shown = released = hasMoved = false;
+        shown = released = hasMoved = releasing = false;
         start = target = applied = (rect.Left, rect.Top);
         pressTicks = Stopwatch.GetTimestamp();
         firstMoveTicks = 0;
@@ -143,10 +143,25 @@ sealed class GlassDrag
             // Read the cursor again once the button is seen up: a last move just before the release can land between
             // the read above and the button check, and the window then stopped one step short (ROG run b14, 150%
             // fast drag: 236,-79 of 270,-90).
-            if (!ButtonDown()) { Track(); TrackRelease(); Release(); }
+            if (!ButtonDown()) { Track(); ReleaseSoon(); }
         }
         if (!shown && Ms(pressTicks) >= CommitWaitMs) Show(generation, "no commit reported");
         if (shown && released) Finish();
+    }
+
+    /// <summary>
+    /// Ends the drag on the next dispatcher turn, never inside XAML's render tick: <see cref="TrackRelease"/> looks into the
+    /// message queue, which also runs messages other threads have sent (the magnifier's), and XAML ends the app when one
+    /// of those re-enters it during the tick (0x8000FFFF, crash dumps of 2026-12-31). The turn comes before the queued
+    /// button-up is taken, so its place is still there to read.
+    /// </summary>
+    void ReleaseSoon()
+    {
+        if (releasing) return;
+        releasing = true;
+        var gen = generation;
+        void End() { if (active && gen == generation && !released) { Track(); TrackRelease(); Release(); } }
+        if (!DispatcherQueue.GetForCurrentThread().TryEnqueue(DispatcherQueuePriority.High, End)) releasing = false;
     }
 
     /// <summary>Trace only: a frame that came over 40 ms after the last one, and what held the thread meanwhile.</summary>

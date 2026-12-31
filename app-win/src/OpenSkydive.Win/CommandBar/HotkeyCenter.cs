@@ -54,6 +54,7 @@ public sealed class HotkeyCenter : IDisposable
         var launcher = RegisterChoice(SummonId, prefs.LauncherHotkey, onSummon);
         var stop = RegisterChoice(StopId, prefs.StopHotkey, onStop);
         registeredFor = wanted;
+        if (launcher is not null) SummonTiming.Mark("hotkey-registered");
         ActiveHotkeys.Set(launcher, stop);
     }
 
@@ -86,6 +87,7 @@ public sealed class HotkeyCenter : IDisposable
     {
         if (uMsg == HudWin32.WM_HOTKEY && actions.TryGetValue((int)wParam, out var action))
         {
+            if ((int)wParam == SummonId) SummonTiming.Mark("hotkey");
             action();
             return 0;
         }

@@ -33,12 +33,13 @@ test("GlassDrag tracks the cursor from the press and holds the window until the 
   assert.match(begin, /enter\(\);[\s\S]*compositor\.RequestCommitAsync\(\)\.Completed = [\s\S]*Show\(gen, "committed"\)/,
     "the window waits for the compositor to commit the switch, not for a count of frame callbacks (ROG run b13)");
   assert.doesNotMatch(src, /ticksLeft|OPENSKYDIVE_DRAG_TICKS/);
+  assert.doesNotMatch(between(src, "void OnRendering(", "void ReleaseSoon("), /TrackRelease\(\)|PeekMessage\(/, "no message queue read inside XAML's render tick (0x8000FFFF)");
   const show = between(src, "void Show(int gen", "static bool ButtonDown()");
   assert.doesNotMatch(src, /DwmFlush\(|OPENSKYDIVE_DRAG_FLUSH/, "the commit alone orders the switch before the move (ROG run b15)");
   assert.match(show, /return;\s*shown = true;[\s\S]*Apply\(\);\s*if \(released\) Finish\(\);/,
     "a release before the switch is shown still lands the window under the cursor");
   assert.match(shown, /if \(!shown && Ms\(pressTicks\) >= CommitWaitMs\) Show\(generation, "no commit reported"\);/);
-  assert.match(shown, /if \(!released\)\s*\{\s*Track\(\);[\s\S]*?if \(!ButtonDown\(\)\) \{ Track\(\); TrackRelease\(\); Release\(\); \}/,
+  assert.match(shown, /if \(!released\)\s*\{\s*Track\(\);[\s\S]*?if \(!ButtonDown\(\)\) \{ Track\(\); ReleaseSoon\(\); \}/,
     "every frame reads the cursor and the button, so a drag moves even when no mouse message reaches the window");
   const msgs = between(src, "nint OnMessage(", "void Track()");
   assert.doesNotMatch(between(msgs, "case WM_CAPTURECHANGED:", "break;"), /Release\(\)/,
@@ -93,7 +94,7 @@ test("HudBackdrop keeps the drag mask current at rest and routes drags", () => {
   assert.match(card, /following = onDragStarted\(pressInWindow\);/, "the output card's drag starts from its press, not from the 5 DIP threshold");
 
   const feed = win("CommandBar/DesktopFeed.cs");
-  assert.match(feed, /SetActive\(!t\.Paused && IsWindowVisible\(t\.Hwnd\)\)/);
+  assert.match(feed, /SetActive\(!t\.Paused && IsWindowVisible\(t\.Hwnd\), park: !t\.Paused\)/);
   const glass = win("CommandBar/HudGlass.cs");
   assert.match(glass, /static Brush DragFill\(\) => new SolidColorBrush\(Color\.FromArgb\(0,/, "the XAML fill only clears the refraction");
   assert.match(backdrop, /CreateEffectFactory\(tinted, \["tint\.Color"\]\)/, "the live blur carries an animatable tint");
@@ -126,8 +127,8 @@ test("FeedHeartbeat never leaves the magnifier tinted or paints a faint box arou
 test("a resume after a drag draws no frame from the old place, and changes nothing on screen (ROG runs b10, b11)", () => {
   const mag = win("CommandBar/MagnifierSource.cs");
   const active = between(mag, "public void SetActive(", "void StartFrameWatchdog()");
-  assert.match(active, /if \(afterMove\) gate\.Arm\(\);\s*Follow\(\);[\s\S]*StartCapture\(\);/, "armed before frames flow");
-  assert.match(active, /StopCapture\(\);\s*gate\.Reset\(\);/);
+  assert.match(active, /if \(afterMove\) gate\.Arm\(\);[\s\S]*Follow\(\);[\s\S]*StartCapture\(\);/, "armed before frames flow");
+  assert.match(active, /StopCapture\(\);[^\n]*\s*gate\.Reset\(\);/);
   assert.doesNotMatch(mag, /MagSetColorEffect|ResumeMarker/, "no tint marks the frame: it showed on screen (b11)");
   const follow = between(mag, "void Follow()", "void StartCapture()");
   assert.match(follow, /target\.Paused/, "a paused feed keeps its source at the place of the last frame drawn");

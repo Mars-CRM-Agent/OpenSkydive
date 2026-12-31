@@ -37,6 +37,15 @@ test("MagnifierSource.SetActive guards against re-entering StartCapture while Cr
   const markActive = setActive.indexOf("this.active = true;");
   const startCap = setActive.indexOf("StartCapture();");
   assert.ok(markActive >= 0 && startCap > markActive, "marks active before StartCapture runs");
-  assert.match(setActive, /StartCapture\(\);\s+if \(disposed \|\| !this\.active\) \{ StopCapture\(\); return; \}/,
+  assert.match(setActive, /StartCapture\(\); \}\s+SummonTiming\.Mark\("capture-started"\);\s+if \(disposed \|\| !this\.active\) \{ StopCapture\(\); return; \}/,
     "cleans up if deactivated or disposed while CreateForWindow pumped messages");
+});
+
+test("a hidden bar parks its capture, and a resumed one draws only frames that match the desktop", () => {
+  const src = read("MagnifierSource.cs"), park = read("MagnifierSource.Park.cs"), draw = read("MagnifierSource.Draw.cs");
+  assert.match(src, /if \(!park\) StopCapture\(\); else lock \(captureGate\) \{ \}/, "a hide keeps the session but waits for a frame being drawn");
+  assert.match(src, /var resumed = session is not null && Preshow\(\);\s+Follow\(\);/, "the desktop is sampled before the magnifier shows");
+  assert.match(park, /shownAt, long\.MaxValue\);[\s\S]*gate\.ArmExpect\(desktop\);[\s\S]*shownAt, SystemNow\(\)\)/, "no frame counts before the gate can check it");
+  assert.match(draw, /if \(Stale\(frame\)\) return;[\s\S]*if \(gate\.Hold\(bitmap, w, h\)\) return;/);
+  assert.match(src, /if \(starting\) return;/, "a show during the prewarm starts no second session");
 });

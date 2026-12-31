@@ -36,6 +36,7 @@ public sealed partial class HudWindow
     {
         if (e.WindowActivationState != WindowActivationState.Deactivated)
         {
+            SummonTiming.Mark("activated");
             if (visible && focusPending)
                 window.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, FocusInputNow);
             return;

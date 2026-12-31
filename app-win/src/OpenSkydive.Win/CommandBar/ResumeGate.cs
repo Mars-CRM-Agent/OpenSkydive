@@ -15,7 +15,7 @@ namespace OpenSkydive.CommandBar;
 /// </summary>
 sealed class ResumeGate : IDisposable
 {
-    const int Cols = 32, Rows = 8;
+    public const int Cols = 32, Rows = 8;
     /// <summary>A cell that moved this many levels in any channel means another place (the heartbeat probe moves 2).</summary>
     const int Tolerance = 6;
     const int CapFrames = 4;
@@ -25,6 +25,8 @@ sealed class ResumeGate : IDisposable
     readonly object gate = new();
     bool hasLast, armed, disposed;
     byte[]? before;
+    /// <summary>Set by <see cref="ArmExpect"/>: what the desktop looked like just before the show (hold frames unlike it).</summary>
+    byte[]? expected;
     int held;
     long firstHeldMs;
 
@@ -48,7 +50,18 @@ sealed class ResumeGate : IDisposable
     /// <summary>UI thread, when the capture starts again after a drag.</summary>
     public void Arm()
     {
-        lock (gate) { armed = true; before = null; held = 0; }
+        lock (gate) { armed = true; before = null; expected = null; held = 0; }
+    }
+
+    /// <summary>
+    /// Magnifier thread, when a parked capture resumes: a thumbnail (<see cref="Cols"/> x <see cref="Rows"/>, BGRA) of the
+    /// desktop under the window taken just before the magnifier showed. The magnifier can still hand over its picture
+    /// from the last show for a frame or two; a frame unlike this thumbnail is that picture and is not drawn, one like it
+    /// is drawn at once, so an unchanged desktop costs nothing.
+    /// </summary>
+    public void ArmExpect(byte[] desktop)
+    {
+        lock (gate) { armed = true; before = null; expected = desktop; held = 0; }
     }
 
     /// <summary>UI thread, when the capture stops: nothing armed survives into the next start.</summary>
@@ -65,6 +78,19 @@ sealed class ResumeGate : IDisposable
             if (!armed || disposed) return false;
             var now = Environment.TickCount64;
             if (held == 0) firstHeldMs = now;
+            if (expected is not null)
+            {
+                Shrink(probe, bitmap, w, h);
+                var like = MeanDiff(probe.GetPixelBytes(), expected) <= ExpectTolerance;
+                if (like || (held >= CapFrames && now - firstHeldMs >= CapMs))
+                {
+                    armed = false;
+                    LiquidGlass.Trace($"resume: first current frame after {held} held ({(like ? "matches" : "cap")})");
+                    return false;
+                }
+                held++;
+                return true;
+            }
             if (hasLast && before is null) before = last.GetPixelBytes();
             var differs = false;
             if (before is not null)
@@ -83,6 +109,16 @@ sealed class ResumeGate : IDisposable
             held++;
             return true;
         }
+    }
+
+    /// <summary>Mean level difference of the colour channels: a GDI and a GPU thumbnail of one picture differ a little.</summary>
+    const int ExpectTolerance = 12;
+
+    static double MeanDiff(byte[] a, byte[] b)
+    {
+        long sum = 0; int count = 0;
+        for (var i = 0; i < Math.Min(a.Length, b.Length); i++) if (i % 4 != 3) { sum += Math.Abs(a[i] - b[i]); count++; }
+        return count == 0 ? 0 : (double)sum / count;
     }
 
     static void Shrink(CanvasRenderTarget into, CanvasBitmap bitmap, int w, int h)

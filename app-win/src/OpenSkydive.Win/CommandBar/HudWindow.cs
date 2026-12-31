@@ -158,6 +158,7 @@ public sealed partial class HudWindow : IDisposable
             view.SetAgentMenuOpen(true);
         if (cli.Any(a => a.Equals("--voice-menu-open", StringComparison.OrdinalIgnoreCase)))
             view.SetVoiceMenuOpen(true);
+        SummonTiming.Mark("show-end");
         window.DispatcherQueue.TryEnqueue(() => { view.Refresh(); ResizeForContent(); });
     }
 

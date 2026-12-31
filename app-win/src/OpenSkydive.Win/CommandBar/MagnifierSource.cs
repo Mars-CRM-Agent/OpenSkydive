@@ -121,21 +121,22 @@ sealed partial class MagnifierSource : IDisposable
             using (PressTiming.Span(lane + ": heartbeat")) Beat();
         };
         if (PressTiming.On) HudWin32.SetWindowSubclass(mag, timePaint, 0x05D4, 0);
+        queue.TryEnqueue(DispatcherQueuePriority.Low, Prewarm);
     }
 
     /// <summary>Creates the source on the magnifier's thread, waiting for it.</summary>
     public static MagnifierSource Create(DesktopFeed.Target target, CanvasDevice device, DispatcherQueue ui, Action<string> onFailed) =>
         MagnifierThread.Invoke(MagnifierThread.QueueFor(ui), () => new MagnifierSource(target, device, ui, onFailed));
 
-    /// <summary>Runs while the bar window is shown, stops (and hides the magnifier window) while it is hidden.</summary>
-    public void SetActive(bool active, bool afterMove = false)
+    /// <summary>Runs while the bar window is shown and stops while it is hidden; a hide may <paramref name="park"/> the session (MagnifierSource.Park.cs).</summary>
+    public void SetActive(bool active, bool afterMove = false, bool park = false)
     {
         if (!queue.HasThreadAccess)
         {
             // Queued in call order, so a stop then a start from the window's thread stay two turns apart here too.
             queue.TryEnqueue(() =>
             {
-                try { SetActive(active, afterMove); }
+                try { SetActive(active, afterMove, park); }
                 catch (Exception ex) { Fail($"backdrop capture refused: {ex.Message}"); }
             });
             return;
@@ -148,6 +149,7 @@ sealed partial class MagnifierSource : IDisposable
             this.active = true;
             try
             {
+                SummonTiming.Mark("feed-start");
                 target.Frames = 0;
                 blankFrames = 0;
                 // A new show starts with nothing current on the surface: the last frame is from where the window was before and
@@ -157,9 +159,12 @@ sealed partial class MagnifierSource : IDisposable
                 if (!afterMove) pacing.Shown();
                 heartbeat.Shown();
                 if (afterMove) gate.Arm();
+                var resumed = session is not null && Preshow();
                 Follow();
                 if (disposed || !this.active) return;
-                StartCapture();
+                if (resumed) Resume();
+                else { Volatile.Write(ref shownAt, 0); StartCapture(); }
+                SummonTiming.Mark("capture-started");
                 if (disposed || !this.active) { StopCapture(); return; }
                 tick.Start();
                 StartFrameWatchdog();
@@ -176,7 +181,7 @@ sealed partial class MagnifierSource : IDisposable
             tick.Stop();
             StopFrameWatchdog();
             ShowWindow(host, 0);
-            StopCapture();
+            if (!park) StopCapture(); else lock (captureGate) { } // parked: let a frame being drawn finish before the reset
             gate.Reset();
             placed = default;
             target.Frames = 0;
@@ -236,7 +241,7 @@ sealed partial class MagnifierSource : IDisposable
             placed = (p.X, p.Y, w, h);
             // Right under the bar window (SWP_NOACTIVATE | SWP_SHOWWINDOW), the control filling it.
             SetWindowPos(host, target.Hwnd, p.X, p.Y, w, h, 0x0010 | 0x0040 | (resized ? 0u : 0x0001u));
-            if (resized) SetWindowPos(mag, 0, 0, 0, w, h, 0x0010 | 0x0004);
+            if (resized) { SetWindowPos(mag, 0, 0, 0, w, h, 0x0010 | 0x0004); Presize(w, h); }
         }
         if (!MagSetWindowSource(mag, new RECT { L = p.X, T = p.Y, R = p.X + w, B = p.Y + h }))
         {
@@ -249,16 +254,15 @@ sealed partial class MagnifierSource : IDisposable
 
     void StartCapture()
     {
-        if (captureItem is null)
-        {
-            var factory = ActivationFactory.Get("Windows.Graphics.Capture.GraphicsCaptureItem");
-            var interop = (IGraphicsCaptureItemInterop)Marshal.GetObjectForIUnknown(factory.ThisPtr);
-            var itemPtr = interop.CreateForWindow(host, new Guid("79C3F95B-31F7-4EC2-A464-632EF5D30760"));
-            captureItem = GraphicsCaptureItem.FromAbi(itemPtr);
-            Marshal.Release(itemPtr);
-        }
-        var item = captureItem;
-        var newPool = Direct3D11CaptureFramePool.CreateFreeThreaded(device, WinDX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, item.Size);
+        if (starting) return; // a show while Prewarm's calls pump messages: that session is the one it needs
+        starting = true;
+        try { StartSession(); } finally { starting = false; }
+    }
+
+    void StartSession()
+    {
+        var item = CaptureItem();
+        var newPool = Direct3D11CaptureFramePool.CreateFreeThreaded(device, WinDX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, placed.W > 0 ? new Windows.Graphics.SizeInt32 { Width = placed.W, Height = placed.H } : item.Size);
         var newSession = newPool.CreateCaptureSession(item);
         newSession.IsCursorCaptureEnabled = false;
         newSession.IsBorderRequired = false;
