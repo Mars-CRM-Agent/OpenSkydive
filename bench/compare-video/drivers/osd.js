@@ -7,14 +7,16 @@
 // For the take "Start listening when the command bar opens" is off (openskydive://set, put back after), so the bar
 // takes typing and no microphone is opened.
 // OSD_INPUT=http keeps the earlier route: POST /agent with the planner's provider, the bar closed.
+// OSD_INPUT=direct speaks it into the voice-direct route with Skydive's voice (osd-direct.js), the bar closed.
 import { OSD, closeOsdBar, hotkey } from "./common.js";
 import { focusedIn } from "../lib/ax.js";
 import { ENGLISH_INPUT, inputSource, windows } from "../lib/mac.js";
 import { applescript, cliclick, jxa, run, sleep, tryRun, until } from "../lib/sh.js";
 import { typeLiteral } from "../lib/typing.js";
+import { speakDirect, closeTake } from "./osd-direct.js";
 
 const BASE = process.env.OPENSKYDIVE_URL || "http://127.0.0.1:18790";
-const INPUT = process.env.OSD_INPUT === "http" ? "http" : "bar";
+const INPUT = ["http", "direct"].includes(process.env.OSD_INPUT) ? process.env.OSD_INPUT : "bar";
 // The app whose bar is driven. A test Mac can run a second copy with the same bundle id (a branch build under
 // test), so the bar, its field and the reopen that closes it are found by this copy's path and pid.
 const APP = process.env.OSD_APP || "/Applications/OpenSkydive.app";
@@ -77,7 +79,7 @@ export default {
     const d = await api("/agent/decider");
     const p = d.providers?.find((x) => x.name === d.provider);
     return { version: health.version, model: p ? `${p.model}${p.level ? ` (${p.level})` : ""}` : d.provider, provider: d.provider,
-      note: INPUT === "bar" ? "typed into the command bar" : "POST /agent, command bar closed" };
+      note: INPUT === "bar" ? "typed into the command bar" : INPUT === "direct" ? "spoken into voice-direct (WS /agent/audio)" : "POST /agent, command bar closed" };
   },
 
   async arm() {
@@ -100,6 +102,7 @@ export default {
 
   async start(instruction, { submit = true } = {}) {
     if (INPUT === "http") return this.startHttp(instruction, { submit });
+    if (INPUT === "direct") return this.startDirect(instruction, { submit });
     const before = new Set((await runs()).map((r) => r.run_id));
     const pid = this.pid, bar = () => barOf(pid);
     let focus = null;
@@ -152,13 +155,26 @@ export default {
     return t0;
   },
 
+  async startDirect(instruction, { submit }) {
+    if (!submit) return null;
+    const { t0, runId, take } = await speakDirect(BASE, instruction);
+    Object.assign(this, { runId, take, t0, closed: false });
+    this.extra = { osd_input: "direct", spoken_instruction: instruction, tts: "Zoe (Premium) -r 170", speech_ms: take.speech_ms, session_open_ms: take.session_open_ms, gate_words: take.gate_words, ignored: take.ignored };
+    return t0;
+  },
+
   // "done" once the run has a result, with its text; "running" before.
   async status() {
+    if (INPUT === "direct" && !this.runId) { this.finishDirect(""); return { state: "done", text: "" }; } // left out by the gate
     const r = (await runs()).find((x) => x.run_id === this.runId);
+    if (r?.result && INPUT === "direct") this.finishDirect(r.result.text);
     return r?.result ? { state: "done", text: r.result.text ?? "" } : { state: "running" };
   },
 
+  finishDirect(text) { if (this.take && !this.closed) { this.closed = true; closeTake(this.take, this.t0, this.runId, text); } },
+
   async stop() {
+    this.finishDirect("(stopped)");
     if (this.runId) await api("/agent/stop", { run_id: this.runId }).catch(() => null);
   },
 
