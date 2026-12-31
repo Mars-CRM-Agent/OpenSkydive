@@ -1,5 +1,5 @@
-// Issue #246: a live video service with no key is marked in the command bar's Agent menu (needs_key), so the apps open
-// Settings › Model instead of switching to it; a key failure of a live service says so (fallback.live), so the apps
+// Issue #246, founder 2026-12-31: a live video service with no key is not offered in the command bar's Agent menu
+// (ready.js); Settings › Model is where its key goes; a key failure of a live service says so (fallback.live), so the apps
 // can name the way out: turn Live video off in the Agent menu. Configured keys and the hosted Mars-Live are unchanged.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -35,17 +35,16 @@ function manager(providers, planner = null) {
   });
 }
 
-const lives = (runs) => Object.fromEntries(runs.deciderInfo().providers.filter((p) => p.kind === "streaming").map((p) => [p.name, !!p.needs_key]));
+const lives = (runs) => runs.deciderInfo().providers.filter((p) => p.kind === "streaming").map((p) => p.name);
 
-test("a live service with no key is marked in the menu; one with a key and the hosted Mars-Live are not", () => {
-  assert.deepEqual(lives(manager([OWN, CLOUD, MARS_LIVE])), { [LIVE_PROVIDER]: false, "gemini-live": true, "doubao-live": true });
-  assert.deepEqual(lives(manager([OWN, CLOUD, DOUBAO])), { "doubao-live": true, "gemini-live": true }, "listed in config.json, still no key");
-  const kinds = manager([OWN, CLOUD, DOUBAO]).deciderInfo().providers.filter((p) => p.needs_key).map((p) => [p.name, p.needs_key]);
-  assert.deepEqual(kinds, [["doubao-live", "doubao"], ["gemini-live", "gemini-live"]], "the kind Settings opens on");
-  assert.deepEqual(lives(manager([OWN, CLOUD, { ...DOUBAO, apiKey: "dk" }])), { "doubao-live": false, "gemini-live": true });
+test("a live service with no key is not offered in the menu; one with a key and the hosted Mars-Live are", () => {
+  assert.deepEqual(lives(manager([OWN, CLOUD, MARS_LIVE])), [LIVE_PROVIDER]);
+  assert.deepEqual(lives(manager([OWN, CLOUD, DOUBAO])), [], "listed in config.json, still no key");
+  assert.deepEqual(lives(manager([OWN, CLOUD, { ...DOUBAO, apiKey: "dk" }])), ["doubao-live"]);
   process.env.OPENSKYDIVE_KEY_DOUBAO_LIVE = "from-the-keychain";
-  try { assert.deepEqual(lives(manager([OWN, CLOUD, DOUBAO])), { "doubao-live": false, "gemini-live": true }, "a key the app passes"); }
+  try { assert.deepEqual(lives(manager([OWN, CLOUD, DOUBAO])), ["doubao-live"], "a key the app passes"); }
   finally { delete process.env.OPENSKYDIVE_KEY_DOUBAO_LIVE; }
+  assert.ok(manager([OWN, CLOUD, MARS_LIVE]).deciderInfo().providers.every((p) => p.needs_key === undefined), "nothing is offered only to say it needs a key");
 });
 
 test("a key failure of a live service tells the apps it was live video; other planners are unchanged", async () => {

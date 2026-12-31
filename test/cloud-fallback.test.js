@@ -15,7 +15,7 @@ import { CLOUD_PROVIDER, LIVE_PROVIDER } from "../src/account/index.js";
 import { Engine } from "../src/engine.js";
 
 const CALC = "com.apple.calculator";
-const OWN = { name: "gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3-flash", convention: "norm1000" };
+const OWN = { name: "gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3-flash", convention: "norm1000", apiKey: "k" };
 const CLOUD = { name: CLOUD_PROVIDER, baseUrl: "http://127.0.0.1:9/v1", model: "Mars-2.0 Flare", convention: "norm1000" };
 const LIVE = { name: "gemini-live", baseUrl: "", realtime: "gemini-live", model: "gemini-3.1-flash-live-preview" };
 const MARS_LIVE = { name: LIVE_PROVIDER, baseUrl: "ws://127.0.0.1:9/live", realtime: "mars-live", model: "Mars-Live 1.0" };
@@ -253,14 +253,20 @@ test("live video on with no service set up is refused with the next step", () =>
   assert.throws(() => runs.setDecider({ realtime: true }), /Live video/);
 });
 
-test("the menu offers Doubao and Gemini Live before they are set up; picking Doubao adds it and turns live video on", () => {
+test("the menu offers Doubao before config.json lists it once its key is set; picking it adds it and turns live video on", () => {
   const { runs, file } = manager({ planner: null, cloud: null });
-  const lives = info(runs).providers.filter((p) => p.kind === "streaming");
-  assert.deepEqual(lives.map((p) => [p.name, p.label, p.setup]), [["gemini-live", "Gemini Live", false], ["doubao-live", "Doubao Seed-Realtime 1.0", false]]);
+  const lives = () => info(runs).providers.filter((p) => p.kind === "streaming").map((p) => [p.name, p.label, p.setup]);
+  const keys = Object.keys(process.env).filter((k) => /^OPENSKYDIVE_KEY_(GEMINI|DOUBAO)_LIVE$/.test(k));
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  for (const k of keys) delete process.env[k];
+  assert.deepEqual(lives(), [], "no key: not offered");
+  process.env.OPENSKYDIVE_KEY_DOUBAO_LIVE = "from-the-keychain";
+  try {
+    assert.deepEqual(lives(), [["doubao-live", "Doubao Seed-Realtime 1.0", false]]);
+  } finally { delete process.env.OPENSKYDIVE_KEY_DOUBAO_LIVE; Object.assign(process.env, saved); }
   const i = runs.setDecider({ realtime: true, provider: "doubao-live" });
   assert.equal(i.realtime, true);
   assert.equal(i.provider, "doubao-live");
   const root = JSON.parse(readFileSync(file, "utf8"));
   assert.deepEqual(root.providers.find((p) => p.name === "doubao-live"), { name: "doubao-live", realtime: "doubao", model: "1.3.0.0", convention: "norm1000", stream: true });
-  assert.equal(info(runs).providers.find((p) => p.name === "doubao-live").setup, undefined, "listed from the config now");
 });
