@@ -7,7 +7,7 @@ namespace OpenSkydive.CommandBar;
 
 /// <summary>
 /// A hidden bar window parks its capture session instead of ending it (<see cref="MagnifierSource.SetActive"/> with
-/// <c>park</c>): starting a new Windows.Graphics.Capture session took about 55 ms of every summon (ROG, 2026-12-31),
+/// <c>park</c>): starting a new Windows.Graphics.Capture session took about 55 ms of every summon (Windows test PC, 2026-12-31),
 /// before the first desktop frame and so before the bar could show. The parked session's frames are dropped until the
 /// next show, and frames stamped before that show (the place and time of the last one) are dropped too.
 /// </summary>
