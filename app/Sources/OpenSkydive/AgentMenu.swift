@@ -73,18 +73,8 @@ struct AgentMenu: View {
             separator
             header("Built-in planner model")
             ForEach(planners) { p in
-                if p.down == true {
-                    // Picking it would fail every task at once: say why and open Settings > Model instead.
-                    GlassMenuRow(title: Text(verbatim: "\(p.model) · \(MenuNames.source(p))"), checked: !decider.delegating && !liveOn && decider.provider == p.name,
-                                 detail: Text("Not running"), hovered: { if $0 { levelsShown = false } }) {
-                        dismiss()
-                        SettingsView.request(.model)
-                        openSettings()
-                    }
-                } else {
-                    item(Text(verbatim: "\(p.model) · \(MenuNames.source(p))"), !decider.delegating && !liveOn && decider.provider == p.name, dismiss) {
-                        ["decider": "local", "provider": p.name]
-                    }
+                item(Text(verbatim: "\(p.model) · \(MenuNames.source(p))"), !decider.delegating && !liveOn && decider.provider == p.name, dismiss) {
+                    ["decider": "local", "provider": p.name]
                 }
             }
         }

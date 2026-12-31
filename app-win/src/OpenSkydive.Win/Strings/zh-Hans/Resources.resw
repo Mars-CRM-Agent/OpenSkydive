@@ -940,5 +940,4 @@
   <data name="HighRisk_Revoke" xml:space="preserve"><value>撤销</value></data>
   <data name="HighRisk_SettingsFooter" xml:space="preserve"><value>这里列出你选择“永久允许”的高风险应用。撤销后在下一次操作时立即生效。密码管理器、终端和 iPhone 镜像永远不会被控制。</value></data>
   <data name="Agent_NeedsKey" xml:space="preserve"><value>需要 Key</value></data>
-  <data name="Agent_NotRunning" xml:space="preserve"><value>未运行</value></data>
 </root>

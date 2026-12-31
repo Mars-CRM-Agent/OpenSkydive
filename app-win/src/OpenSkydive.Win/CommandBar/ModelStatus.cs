@@ -104,8 +104,7 @@ public sealed record DeciderStatus
         [property: JsonPropertyName("label")] string? Label = null,
         // A live video service on the user's own key with no key yet: the menu opens Settings › Model for it (issue #246).
         // Its "realtime" kind (gemini-live, doubao), which Settings › Model › Live video opens on.
-        [property: JsonPropertyName("needs_key")] string? NeedsKey = null,
-        [property: JsonPropertyName("down")] bool? Down = null);
+        [property: JsonPropertyName("needs_key")] string? NeedsKey = null);
 
     [JsonPropertyName("decider")] public string Decider { get; init; } = "auto";
     [JsonPropertyName("provider")] public string Provider { get; init; } = "";

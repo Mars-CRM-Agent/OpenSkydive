@@ -89,8 +89,6 @@ struct DeciderStatus: Decodable, Equatable {
         /// A live video service on the user's own key with no key yet: the menu opens Settings > Model for it (issue #246).
         /// Its "realtime" kind (gemini-live, doubao), which Settings > Model > Live video opens on.
         var needs_key: String?
-        /// A local planner model whose server does not answer (reach.js): the menu says "Not running" and opens Settings > Model.
-        var down: Bool?
         var id: String { name }
     }
     var decider: String

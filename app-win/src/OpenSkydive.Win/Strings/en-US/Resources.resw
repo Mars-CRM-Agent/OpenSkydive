@@ -940,5 +940,4 @@
   <data name="HighRisk_Revoke" xml:space="preserve"><value>Revoke</value></data>
   <data name="HighRisk_SettingsFooter" xml:space="preserve"><value>Apps you chose "Allow Always" for. Revoking takes effect immediately on the next action. Password managers, terminals and iPhone Mirroring are never controlled.</value></data>
   <data name="Agent_NeedsKey" xml:space="preserve"><value>Needs key</value></data>
-  <data name="Agent_NotRunning" xml:space="preserve"><value>Not running</value></data>
 </root>
