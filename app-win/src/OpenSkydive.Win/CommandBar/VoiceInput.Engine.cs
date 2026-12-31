@@ -4,6 +4,18 @@ namespace OpenSkydive.CommandBar;
 
 public sealed partial class VoiceInput
 {
+    string activeEngineLabel = "";
+
+    /// <summary>What the bar shows while this take listens; <see cref="EngineLabelChanged"/> follows a change.</summary>
+    public string ActiveEngineLabel
+    {
+        get => activeEngineLabel;
+        private set { if (activeEngineLabel == value) return; activeEngineLabel = value; EngineLabelChanged?.Invoke(); }
+    }
+
+    /// <summary>The label changed after <see cref="Start"/> returned, e.g. when Windows speech fell back to a local model.</summary>
+    public event Action? EngineLabelChanged;
+
     /// <summary>The engine a take uses now: (kind, local model id or language tag, Doubao credentials).</summary>
     public static (string Kind, string Arg, DoubaoAsr.Credentials? Creds) Resolve(AppPrefs prefs) =>
         Resolve(prefs, SpeechLanguages.InputLanguage());

@@ -45,20 +45,8 @@ public sealed partial class VoiceInput : IDisposable
     string activeLang = "";
     int generation;
 
-    string activeEngineLabel = "";
-
     /// <summary>When the sound of the words heard last began (UtteranceJoiner.Burst).</summary>
     public DateTime SoundOnset => joiner.WordsOnset;
-
-    /// <summary>What the bar shows while this take listens; <see cref="EngineLabelChanged"/> follows a change.</summary>
-    public string ActiveEngineLabel
-    {
-        get => activeEngineLabel;
-        private set { if (activeEngineLabel == value) return; activeEngineLabel = value; EngineLabelChanged?.Invoke(); }
-    }
-
-    /// <summary>The label changed after <see cref="Start"/> returned, e.g. when Windows speech fell back to a local model.</summary>
-    public event Action? EngineLabelChanged;
 
     /// <summary>Why the last take could not start, when the user has a setting to change; else None.</summary>
     public SpeechTrouble Trouble { get; private set; }
@@ -149,7 +137,7 @@ public sealed partial class VoiceInput : IDisposable
                 if (mars) localAsr.OnEndpoint = () => OnMain(joiner.Endpoint);
                 feed = localAsr.AppendPcm;
             }
-            // The microphone watchdog: armed now, so a capture that never delivers is caught too.
+            // The microphone watchdog: armed once the microphone is open, so a capture that never delivers is caught too.
             var watched = string.IsNullOrEmpty(scripted);
             var inner = feed;
             VoiceTrace.Start(dispatcher);
@@ -305,5 +293,4 @@ public sealed partial class VoiceInput : IDisposable
             return false;
         }
     }
-
 }
