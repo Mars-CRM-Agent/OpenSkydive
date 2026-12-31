@@ -34,6 +34,8 @@ export const LISTENER_PROMPT = `You are the ears of OpenSkydive, an agent that o
 - When in doubt, not_for_me: a missed request is simply said again, while a wrong task acts on the user's computer.
 Lines in [brackets] are the task state, not the user speaking; never answer them.`;
 
+// Judge only (voice-duplex.js): "打开计算器这种事，我小时候最爱干了" was let through in every round on its first words.
+const JUDGE_NOTE = "\nYou judge one take. Hear all of it first: it is a request only when asking the computer to act now is the point of the whole sentence. Words that open like a command and go on to remember, describe, comment on or quote something, an idiom or a saying, or what somebody said, did or likes to do, are not_for_me. A request that also gives its reason is still a request.";
 const PTT_NOTE = "\nThe user is holding the talk key: what they say now is meant for the computer, so always call a tool.";
 const MAX_PENDING = 16000 * 2 * 5; // 5 s of PCM16 while the session opens
 
@@ -89,7 +91,7 @@ export class Listener {
   async connect() {
     const s = await this.open({
       provider: this.provider, apiKey: this.apiKey, tools: LISTENER_TOOLS,
-      system: `${LISTENER_PROMPT}${this.ptt ? PTT_NOTE : ""}\n\n${this.state()}`,
+      system: `${LISTENER_PROMPT}${this.judgeOnly ? JUDGE_NOTE : ""}${this.ptt ? PTT_NOTE : ""}\n\n${this.state()}`,
       onMessage: (v) => this.message(v),
       onClose: () => this.reopen(),
     });

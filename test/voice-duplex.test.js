@@ -80,3 +80,16 @@ test("a brain that did not open runs nothing on talk, and only the judge's words
   assert.equal(started.length, 1, "no judge, no action");
   talk.s.close(); task.s.close(); failed.s.close();
 });
+
+test("a take judged talk ends at once; an instruction judged before the release is not cut short", async () => {
+  const h = harness();
+  h.s.start(); h.s.message(loud()); h.s.message("Done");
+  h.verdict({ name: "not_for_me" });
+  assert.deepEqual(h.out.slice(-2).map((v) => v.type), ["ignored", "end"]);
+  const early = harness();
+  early.s.start(); early.s.message(loud());
+  early.verdict({ name: "start_task", text: "" }); // a yes without words is still a yes
+  early.s.message("Done");
+  assert.equal(early.out.some((v) => v.type === "end"), false, "the brain's last subtitle still comes");
+  h.s.close(); early.s.close();
+});

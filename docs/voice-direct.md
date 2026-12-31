@@ -19,6 +19,23 @@ mainland zones mean `cn`). `OPENSKYDIVE_VOICE_DIRECT=1` and `OPENSKYDIVE_VOICE_D
   (`app-win/.../CommandBar/LiveAudio.cs`); no setting is shown.
 - macOS: pick the existing realtime audio engine (`speechEngine` = the LiveAudio engine); the service decides the rest.
 
+## Full duplex (outside mainland China, the default)
+
+From the first loud chunk two Mars-Live sessions hear the take (`src/agent/voice-duplex.js`):
+
+- the **brain**, a realtime planner run that listens and plans, so it is ready to act when the user stops speaking;
+- the **judge** (`listener.js`, judge only), which decides whether the words are a request to the computer.
+
+Every tool call of the brain waits for the judge. An instruction lets the calls through; talk stops the run before any
+tool ran; no verdict within 8 s of the release counts as talk. When the brain's session does not open in time, the
+planner runs the judge's words, after the same yes. Speaking while the task runs goes into the brain's session. Talk is
+billed for the generations it caused; silence causes none. `agent.voiceDirect.brain` picks another arrangement for
+comparison: `"planner"` or `"live"` start the brain only after the verdict and act about 4 s later.
+
+`bench/voice-direct/judge.js` tests the judge alone (about a minute, no desktop): commands must pass, talk must not.
+
+The checks below (recognizer plus Ember before a session opens) now apply to the mainland China route only.
+
 ## Which session hears it
 
 | Region | Session | Needs |

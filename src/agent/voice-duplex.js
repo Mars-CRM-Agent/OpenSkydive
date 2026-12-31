@@ -48,15 +48,15 @@ export class DuplexSession extends DirectSession {
 
   verdict(v) {
     if (this.decided) return;
-    this.decided = true;
+    this.decided = true; this.yes = v.name === "start_task" || v.name === "steer_task";
     clearTimeout(this.verdictTimer);
-    const yes = v.name === "start_task" || v.name === "steer_task";
+    const yes = this.yes;
     this.log(`voice duplex: ${yes ? "instruction" : "not for the computer"} (${v.name}) ${this.t0 ? this.now() - this.t0 : "?"} ms after the take began`);
     this.words = yes ? String(v.text ?? "").trim() : "";
     this.allow(yes);
     this.listener?.close();
     if (!yes) { this.run?.stop?.(); this.send({ type: "ignored" }); }
-    if (this.finishAfter) super.finish();
+    if (this.finishAfter || (!yes && this.ending)) super.finish(); // talk: nothing more to wait for
   }
 
   end() {
@@ -66,6 +66,7 @@ export class DuplexSession extends DirectSession {
       this.verdictTimer.unref?.();
     }
     super.end();
+    if (this.decided && !this.yes) super.finish(); // judged talk while the user still spoke
   }
 
   // The brain's session did not open in time. The inherited fallback transcribes the audio so far and starts a run of

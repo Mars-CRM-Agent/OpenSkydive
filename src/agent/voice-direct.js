@@ -42,8 +42,10 @@ const CN_ZONES = /^Asia\/(?:Shanghai|Urumqi|Chongqing|Chungking|Harbin|Kashgar)$
 export function directConfig(cfg) {
   const v = cfg?.agent?.voiceDirect;
   const enabled = v === true || v?.enabled === true || process.env.OPENSKYDIVE_VOICE_DIRECT === "1";
-  // brain (full duplex): "planner" (the user's planner executes) or "live" (the account's Mars-Live as a realtime planner).
-  const brain = (typeof v === "object" && v?.brain) || process.env.OPENSKYDIVE_VOICE_DIRECT_BRAIN || "planner";
+  // brain (full duplex): "parallel" (default: a Mars-Live planner listens while the judge decides, voice-duplex.js; first
+  // action about 1.6 s after speech), or a brain started after the verdict: "planner" (the user's own, about 5.8 s) or
+  // "live" (Mars-Live, about 5.7 s). Measured on the test PC, 2026-12-31.
+  const brain = (typeof v === "object" && v?.brain) || process.env.OPENSKYDIVE_VOICE_DIRECT_BRAIN || "parallel";
   return { enabled, region: (typeof v === "object" && v?.region) || process.env.OPENSKYDIVE_VOICE_DIRECT_REGION || "auto", brain };
 }
 
