@@ -80,7 +80,7 @@ export class DirectGate {
     if (had) return had.promise;
     if (this.asks.length >= MAX_ASKS) return null;
     // Ahead of the take's end a bare verb ("打开", heard while the user paused) is no request yet: a clear command passes
-    // without a model only once it has an object (ROG 2026-12-31: sessions opened on the partial "打开").
+    // without a model only once it has an object (measured 2026-12-31: sessions opened on the partial "打开").
     const quick = (this.ended || norm(words).length >= MIN_AHEAD_CHARS) && quickVerdict(words);
     const models = quick ? [] : this.models();
     const promise = quick ? Promise.resolve(quick)
