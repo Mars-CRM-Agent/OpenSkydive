@@ -197,3 +197,16 @@ test("a session opened ahead that fails runs the whole take's transcription, nev
   assert.equal(g.s.wholeWords, "把这页翻译成英文", "judged at the end: its words are whole");
   h.s.close(); g.s.close();
 });
+
+test("the switch is read from config.json as it is now (the Windows labs switch writes it while the service runs)", async () => {
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const { currentDirectConfig } = await import("../src/agent/voice-direct.js");
+  const file = join(mkdtempSync(join(tmpdir(), "vd-")), "config.json");
+  writeFileSync(file, JSON.stringify({ agent: {} }));
+  const rt = { cfg: { file, agent: {}, providers: [] } };
+  assert.equal(currentDirectConfig(rt).enabled, false);
+  writeFileSync(file, JSON.stringify({ agent: { voiceDirect: { enabled: true, region: "global" } } }));
+  assert.deepEqual(currentDirectConfig(rt), { enabled: true, region: "global" });
+});

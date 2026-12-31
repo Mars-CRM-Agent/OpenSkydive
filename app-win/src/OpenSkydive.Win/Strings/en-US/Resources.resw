@@ -105,6 +105,9 @@
   <data name="Bar_VoiceFeedbackUnmute" xml:space="preserve"><value>Voice feedback is off: click to turn it on</value></data>
   <data name="Voice_Rewrite" xml:space="preserve"><value>Rewrite what I say before sending</value></data>
   <data name="Voice_RewriteDetail" xml:space="preserve"><value>Fixes misheard words, adds punctuation and drops filler words.</value></data>
+  <data name="Labs_Section" xml:space="preserve"><value>Labs</value></data>
+  <data name="Labs_VoiceDirect" xml:space="preserve"><value>Voice-direct (Mars-Live)</value></data>
+  <data name="Labs_VoiceDirectDetail" xml:space="preserve"><value>For testers. What you say with the voice key is first checked quickly; only a request goes to Mars-Live, which hears it directly. Talk opens nothing. Applies from the next voice take.</value></data>
   <data name="Voice_Pause" xml:space="preserve"><value>Send after a pause of</value></data>
   <data name="Voice_PauseValue" xml:space="preserve"><value>{0} s</value></data>
   <data name="Voice_PauseHint" xml:space="preserve"><value>In voice mode, what you said is sent once you have stopped talking for this long. Make it longer if a pause to think sends half an instruction, shorter to send sooner.</value></data>

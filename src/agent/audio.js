@@ -20,7 +20,7 @@ import { Gain } from "../voice/gain.js";
 import { SPEECH } from "../voice/speech-log.js";
 import { tidy } from "../voice/live.js";
 import { exitCommand } from "./exitcmd.js";
-import { DirectSession, directConfig } from "./voice-direct.js";
+import { DirectSession, currentDirectConfig } from "./voice-direct.js";
 
 const ONSET_GAP_MS = 600; // quiet before a loud chunk that makes it the start of a new utterance
 const END_WAIT_MS = 2500; // after "Done": time for the last words' dispatch before the socket closes
@@ -32,7 +32,7 @@ export function audioUpgrade(req, socket, url, runs, log = () => {}, { open, voi
   if (!ws) return true;
   const ptt = url.searchParams.get("ptt") === "1";
   // Voice-direct (config agent.voiceDirect, off by default): the take goes straight into a realtime run (voice-direct.js).
-  const s = directConfig(runs.rt?.cfg).enabled ? new DirectSession({ runs, ws, log, voice, ptt })
+  const s = currentDirectConfig(runs.rt).enabled ? new DirectSession({ runs, ws, log, voice, ptt })
     : new AudioSession({ runs, ws, log, ptt, wait: !ptt && url.searchParams.get("wait") === "1", open });
   ws.on("message", (m) => s.message(m));
   ws.on("close", () => s.close());

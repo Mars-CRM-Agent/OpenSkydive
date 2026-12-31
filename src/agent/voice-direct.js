@@ -21,6 +21,7 @@ import { Gain } from "../voice/gain.js";
 import { tidy } from "../voice/live.js";
 import { transcribe, toFloat } from "./voice-direct-fallback.js";
 import { DirectGate } from "./voice-direct-gate.js";
+import { agentSettings } from "./settings.js";
 
 const OPEN_MS = 3000; // a session not open by then counts as failed: the take goes the usual way
 const TAKE_MS = 30_000; // audio kept for that fallback
@@ -43,6 +44,11 @@ export function directConfig(cfg) {
   return { enabled, region: (typeof v === "object" && v?.region) || process.env.OPENSKYDIVE_VOICE_DIRECT_REGION || "auto" };
 }
 
+/** directConfig from config.json as it is now: the Windows labs switch writes it while the service runs. */
+export function currentDirectConfig(rt) {
+  try { return directConfig({ agent: agentSettings(rt) }); } catch { return directConfig(rt?.cfg); }
+}
+
 /** Mainland China: set by region, or for "auto" by the system time zone. */
 export function inMainland(region = "auto", zone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
   if (region === "cn") return true;
@@ -62,7 +68,7 @@ export class DirectSession {
   constructor({ runs, ws, log = () => {}, voice = null, mainland, providers, now = Date.now, gateDeps }) {
     Object.assign(this, { runs, ws, log, voice, now, gateDeps });
     const cfg = runs.rt?.cfg;
-    this.mainland = mainland ?? inMainland(directConfig(cfg).region);
+    this.mainland = mainland ?? inMainland(currentDirectConfig(runs.rt).region);
     this.provider = directProvider(providers ?? cfg?.providers ?? [], this.mainland);
     this.gain = new Gain();
     this.buffer = []; this.buffered = 0; // PCM said before the session was open
