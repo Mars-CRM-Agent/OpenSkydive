@@ -26,7 +26,9 @@ the webhook triggers take pushes to this repository only, so no outside code run
 2. `windows.sh` skips a push that changes nothing the tests cover. Otherwise it starts a VM from the image family
    `osd-ci-win`, with `run-tests.ps1` as its startup script.
 3. The VM downloads the commit from GitHub, runs the tests and prints `OSD-CI RESULT <code>`. `windows.sh` streams
-   the VM's serial output into the build log and exits with that code. Then it deletes the VM.
+   the VM's serial output into the build log and exits with that code. Then it deletes the VM. The serial port is slow
+   (about 40 lines a second), so `npm test` writes to a file on the VM and only failed tests, the totals and the last
+   lines are printed: streaming all of it stalled the test processes until files hit their 120 s timeout.
 4. `windows.sh` writes what the run did to the step output (`results.buildStepOutputs` in the Cloud Build API, base64):
    `{"tests":"full","exit":0}`, or `{"tests":"skipped"}` for a push that changed nothing the tests cover. Both end
    `SUCCESS`, so read the output, not the status, to know that the tests ran.
