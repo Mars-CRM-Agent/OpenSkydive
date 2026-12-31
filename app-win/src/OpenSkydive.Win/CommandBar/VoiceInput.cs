@@ -19,6 +19,11 @@ public sealed partial class VoiceInput : IDisposable
     SapiSpeechAsr? sapiAsr;
     DoubaoAsr? doubaoAsr;
     LocalAsr? localAsr;
+    LiveAudio? liveAudio; // voice-direct (LiveAudio.cs): the audio goes straight to a realtime run
+    /// <summary>Voice-direct only: the run the service started for this take (the bar follows it).</summary>
+    public Action<string>? OnDirectStarted { get; set; }
+    /// <summary>This take streams to a realtime run: its text is a subtitle only, never sent or acted on early.</summary>
+    public bool Direct { get; private set; }
     DispatcherQueueTimer? silenceTimer;
     DispatcherQueueTimer? finalTimer;
     Action<string?, string?>? onEnd;
@@ -116,6 +121,7 @@ public sealed partial class VoiceInput : IDisposable
         Interlocked.Exchange(ref lastPcm, 0);
         var scripted = Environment.GetEnvironmentVariable("OPENSKYDIVE_VOICE_FILE");
         var (kind, arg, creds) = Resolve(AppPrefs.Shared);
+        Direct = LiveAudio.Enabled();
 
         var via = kind == "local" ? "local:" + arg : kind;
 
@@ -137,10 +143,17 @@ public sealed partial class VoiceInput : IDisposable
             silentWatch.Reset(enabled: false);
             onNoWords = null;
             ActiveEngineLabel = label;
-            if (kind == "windows") CrashLog.Write($"voice: Windows speech fell back to {engine}", null);
+            if (kind == "windows" && engine != "direct") CrashLog.Write($"voice: Windows speech fell back to {engine}", null);
             via = engine == "doubao" || engine == MarsVoice.Engine ? engine : "local:" + engine;
             Action<byte[]> feed;
-            if (engine == "doubao")
+            if (engine == "direct")
+            {
+                // Subtitles only: never `latest`, so the take ends with no text to send (it already runs).
+                liveAudio = new LiveAudio(serviceUrl, sub => OnMain(() => { lastActivity = DateTime.UtcNow; onPartial(sub); }),
+                    id => OnMain(() => OnDirectStarted?.Invoke(id)), () => OnMain(() => End(null)), err => OnMain(() => End(err)));
+                feed = pcm => liveAudio?.AppendPcm(pcm);
+            }
+            else if (engine == "doubao")
             {
                 doubaoAsr = new DoubaoAsr(creds!, Hotwords(AppPrefs.Shared.Vocabulary), Partial, Utterance,
                     () => OnMain(() => End(null)), err => OnMain(() => End(err)));
@@ -175,7 +188,7 @@ public sealed partial class VoiceInput : IDisposable
                 End(SpeechTroubles.Guide(micFail, "", micErr));
                 return;
             }
-            StartSilenceTimer();
+            if (engine != "direct") StartSilenceTimer(); // a direct take is heard by the realtime run, never sent at a pause
         }
 
         // Every engine records the microphone. With microphone access off, Windows hands out silence without an error,
@@ -188,6 +201,7 @@ public sealed partial class VoiceInput : IDisposable
             return;
         }
 
+        if (Direct) { Stream("direct", "", Loc.T("Voice_Listening")); return; }
         if (kind == "local") { Stream(arg, "", Loc.Format("Voice_ListeningLocal", LocalVoiceModels.Shared.Model(arg)?.DisplayName ?? arg)); return; }
         if (kind == MarsVoice.Engine) { Stream(MarsVoice.Engine, arg, Loc.T("Voice_ListeningMars")); return; }
         if (kind == "doubao" && creds is not null) { Stream("doubao", "", Loc.T("Voice_ListeningDoubao")); return; }

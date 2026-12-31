@@ -23,6 +23,8 @@ import { cuePcm } from "./doubao-cue.js";
 import { asksAboutSelf } from "./identity.js";
 import { VIDEO_NOTE } from "./realtime.js";
 import { VOICE_NOTE, spokenBase } from "./voiceout.js";
+import { LISTEN_NOTE, sendDirect, endDirect } from "./doubao-direct.js";
+export { LISTEN_NOTE };
 import { paceNote, realtimeSpeaker } from "./voiceconf.js";
 
 const URL_BASE = "wss://openspeech.bytedance.com/api/v3/realtime";
@@ -67,7 +69,14 @@ export class DoubaoBrain {
     this.video = cfg.video === false ? null : { fps: Math.min(cfg.video?.fps ?? 1, 2), maxWidth: cfg.video?.maxWidth ?? 1024, ...(cfg.video?.minTiles != null && { minTiles: cfg.video.minTiles }) };
     this.usage = { prompt: 0, response: 0, image: 0, turns: 0, visionMs: 0, audioMs: 0 };
     this.idleMs = cfg.idleMs ?? 45000;
+    this.direct = false; // voice-direct.js: the microphone streams in (sendAudio) and starts the replies itself
+    this.muted = true;
+    this.backlog = []; // direct: what the user's speech started while no turn waited, for the next turn
+    this.onLive = null; // direct: every message, for the subtitles (input transcription)
   }
+
+  sendAudio(data) { return sendDirect(this, data, PACKET); } // doubao-direct.js
+  endAudio() { endDirect(this); }
 
   addUsage(u) {
     const d = u?.duration_details;
@@ -97,7 +106,9 @@ export class DoubaoBrain {
     // The newest user message again, on its own: as one line of the history, a check sent back after an answer
     // ("do it in the app first") was answered with small talk instead of the work (2026-12-20).
     const last = messages.at(-1)?.role === "user" ? textOf(messages.at(-1).content) : "", self = selfAsk(messages);
-    return [spokenBase(system), this.video && VIDEO_NOTE, [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" "), `## The run so far\n${past}`, last && `## Act on this now\n${last}`, self ? selfNote(self) : CUE_NOTE].filter(Boolean).join("\n\n");
+    const voice = [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" ");
+    if (this.direct) return [spokenBase(system), this.video && VIDEO_NOTE, voice, `## The run so far\n${past}`, LISTEN_NOTE].filter(Boolean).join("\n\n");
+    return [spokenBase(system), this.video && VIDEO_NOTE, voice, `## The run so far\n${past}`, last && `## Act on this now\n${last}`, self ? selfNote(self) : CUE_NOTE].filter(Boolean).join("\n\n");
   }
 
   session(messages, tools) {
@@ -129,10 +140,17 @@ export class DoubaoBrain {
       ws.onmessage = async (m) => { const v = JSON.parse(await text(m.data)); if (v.type === "session.created") ok(); else if (v.type === "error") fail(new Error(`${this.name}: ${describe(v)}`)); };
       ws.onclose = (e) => fail(new Error(`${this.name}: closed during setup (${e.code} ${e.reason})`));
     });
-    ws.onmessage = async (m) => { const v = JSON.parse(await text(m.data)); this.track(v); this.onVoice?.(v); this.handlers?.(v); };
+    ws.onmessage = async (m) => {
+      const v = JSON.parse(await text(m.data));
+      this.track(v); this.onVoice?.(v); this.onLive?.(v);
+      if (this.handlers) this.handlers(v);
+      else if (this.direct && /^response\.(output_text|function_call_arguments)\.done$|^response\.canceled$/.test(v.type ?? "")) this.backlog.push(v);
+    };
     ws.onclose = (e) => { this.ws = null; this.handlers?.({ type: "closed", reason: `${e.code} ${e.reason}` }); };
     if (this.closed) { ws.close(); throw new Error(`${this.name}: closed`); }
     ws.send(JSON.stringify({ type: "input_audio_mute.commit" }));
+    this.muted = true;
+    this.backlog = [];
     this.ws = ws;
     this.frameAt = null;
     this.sent = messages.length; // all of it is in the instructions
@@ -167,6 +185,7 @@ export class DoubaoBrain {
     }
     send({ type: "input_audio_buffer.commit" });
     send({ type: "input_audio_mute.commit" });
+    this.muted = true;
   }
 
   // Send what is new since the last turn, then collect the model's answer.
@@ -185,6 +204,9 @@ export class DoubaoBrain {
     this.sent = messages.length;
     const results = fresh.filter((m) => m.role === "tool").map((m) => ({ call_id: m.tool_call_id, role: "tool", content: [{ type: "input_text", text: clip(textOf(m.content)) }] }));
     const said = fresh.filter((m) => m.role === "user");
+    // Direct: words the session heard as speech (kind "voice") are already in it; only typed ones need the cue.
+    const typed = this.direct ? said.filter((m) => m.meta?.kind !== "voice") : said;
+    const hear = this.direct && reconnect; // the first turn waits for the user's speech
     for (const m of said) for (const img of images(m.content)) this.ws.send(JSON.stringify({ type: "input_image_buffer.append", image: img }));
     if (results.length) this.ws.send(JSON.stringify({ type: "conversation.item.create", items: results }));
     if (said.length) this.ws.send(JSON.stringify({ type: "session.update", session: this.session(messages, tools) }));
@@ -198,7 +220,7 @@ export class DoubaoBrain {
       const arm = () => {
         clearTimeout(idle);
         idle = setTimeout(() => {
-          if (nudged) return end(null, new Error(`${this.name}: no answer for ${Math.round(this.idleMs / 1000)} s`));
+          if (nudged || hear) return end(null, new Error(hear ? `${this.name}: no speech heard` : `${this.name}: no answer for ${Math.round(this.idleMs / 1000)} s`));
           nudged = true;
           this.speak().catch((e) => end(null, e));
           arm();
@@ -229,7 +251,8 @@ export class DoubaoBrain {
         if (v.type === "response.output_text.done") done("stop", out || v.text || "");
       };
       arm();
-      if (reconnect || said.length) this.speak().catch((e) => end(null, e));
+      for (const v of this.backlog.splice(0)) this.handlers?.(v);
+      if (this.handlers && ((reconnect && !this.direct) || typed.length)) this.speak().catch((e) => end(null, e));
     });
   }
 

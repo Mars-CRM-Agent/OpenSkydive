@@ -5,6 +5,7 @@
 import { platform } from "../platform/index.js";
 import { controlSteps } from "./control-keys.js";
 import { singleEvalText } from "./calc.js";
+import { neverOpened, neverOpenedText } from "../executor/highrisk.js";
 import { webTarget } from "./weblink.js";
 export { openWeb } from "./weblink.js";
 export { browserPlan } from "./browser.js";
@@ -184,6 +185,8 @@ export function toPlan(name, a = {}) {
   if (isNativeTool(name)) return { native: { name, args: a } };
   if (!str(a.app)) return { error: "app is required" };
   const app = a.app, aim = str(a.window) && { window: a.window };
+  const never = (name === "open_app" || name === "activate_app") && neverOpened(app); // highrisk.js
+  if (never) return { error: neverOpenedText(never) };
   switch (name) {
     case "observe": return { observe: { app, screenshot: !!a.screenshot } };
     case "open_app": {

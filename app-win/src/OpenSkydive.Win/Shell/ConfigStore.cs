@@ -186,6 +186,8 @@ public sealed class ConfigStore
         SetOrRemove(agent, "antigravityEffort", AntigravityEffort);
         agent["speed"] = Speed;
         agent["instructions"] = Instructions;
+        // The labs voice-direct switch writes the file itself (VoicePane.Labs.cs): keep what is on disk, not this copy.
+        try { var disk = File.Exists(ConfigPath) ? JsonNode.Parse(File.ReadAllText(ConfigPath).TrimStart((char)0xFEFF))?["agent"]?["voiceDirect"] : null; if (disk is null) agent.Remove("voiceDirect"); else agent["voiceDirect"] = disk.DeepClone(); } catch { }
         if (LiveOn) agent["realtime"] = true;
         else if (liveWasOn) agent.Remove("realtime");
         _root["agent"] = agent;

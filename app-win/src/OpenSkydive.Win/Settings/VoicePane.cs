@@ -60,6 +60,7 @@ internal sealed partial class VoicePane
         root.Children.Add(BuildVoiceSection());
         root.Children.Add(BuildVoicesSection());
         root.Children.Add(BuildPointSection());
+        if (BuildLabsSection() is { } labs) root.Children.Add(labs); // testers only (VoicePane.Labs.cs)
 
         void OnModels() => Render();
         void OnPrefs() => root.DispatcherQueue.TryEnqueue(SyncCards);

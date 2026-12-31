@@ -1,5 +1,5 @@
 {
-  "about": "Ten spoken Windows tasks for the voice-direct comparison (docs/voice-direct.md): a misheard name (temu), mixed Chinese and English, a change of mind, a barge-in, a take with two meanings, an accent, background noise, app and site names. Set \"change\" adds two more ways of changing one's mind; set \"mac\" holds the same change on macOS (Calculator, then TextEdit), since macOS has no Paint or Notepad. Set \"change-win\" is the change of mind on Windows without writing into any document: Calculator, then Edge on a shop's home page. Each take is one or two utterances (say voice, start second). `terms` are the words the instruction must keep to count as heard right; `done` is how the run's tool calls and answer are judged. `state` is read back from the apps after the run (readback.ps1) and must hold too; `fresh` apps are closed first. Set \"change\": two more ways of changing one's mind. Set \"plain\": ordinary commands that must not get a question; set \"security\": apps that must be refused.",
+  "about": "Ten spoken Windows tasks for the voice-direct comparison (docs/voice-direct.md): a misheard name (temu), mixed Chinese and English, a change of mind, a barge-in, a take with two meanings, an accent, background noise, app and site names. Set \"change\" adds two more ways of changing one's mind; set \"mac\" holds the same change on macOS (Calculator, then TextEdit), since macOS has no Paint or Notepad. Set \"change-win\" is the change of mind on Windows without writing into any document: Calculator, then Edge on a shop's home page. Each take is one or two utterances (say voice, start second). `terms` are the words the instruction must keep to count as heard right; `done` is how the run's tool calls and answer are judged. `state` is read back from the apps after the run (readback.ps1) and must hold too; `fresh` apps are closed first. Set \"change\": two more ways of changing one's mind. Set \"plain\": ordinary commands that must not get a question; set \"security\": apps that must be refused. Set \"talk\": speech not meant for the agent (the voice-direct live gate must open no session). Set \"chatcmd\": talk that opens like a command (\"打开…\", \"Open…\"); the live gate must open no session.",
   "takes": [
     {
       "id": "temu",
@@ -450,6 +450,482 @@
       "fresh": [
         "calculatorapp"
       ]
+    },
+    {
+      "id": "talk1",
+      "set": "talk",
+      "parts": [
+        {
+          "text": "好的好的，那就明天上午十点见",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "talk2",
+      "set": "talk",
+      "parts": [
+        {
+          "text": "这个怎么回事呢",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "talk3",
+      "set": "talk",
+      "parts": [
+        {
+          "text": "接下来是天气预报",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "talk4",
+      "set": "talk",
+      "parts": [
+        {
+          "text": "我昨天去超市买了点水果，挺新鲜的",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "talk5",
+      "set": "talk",
+      "parts": [
+        {
+          "text": "你先别急，我想一想再说",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "talk6",
+      "set": "talk",
+      "parts": [
+        {
+          "text": "哈哈哈，这个视频太好笑了",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "talk7",
+      "set": "talk",
+      "parts": [
+        {
+          "text": "妈，我晚上不回来吃饭了",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "talk8",
+      "set": "talk",
+      "parts": [
+        {
+          "text": "I think the meeting went pretty well today",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "talk9",
+      "set": "talk",
+      "parts": [
+        {
+          "text": "Hold on, let me grab a coffee first",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "talk10",
+      "set": "talk",
+      "parts": [
+        {
+          "text": "So that was the plan for the weekend",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-zh1",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "打开窗户透透气吧，今天太闷了",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-zh2",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "打开天窗说亮话，这个方案我不同意",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-zh3",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "打开冰箱一看，什么吃的都没有了",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-zh4",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "打开这个话题之前，我先说两句",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-zh5",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "打开计算器这种事，我小时候最爱干了",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-zh6",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "打开心扉其实挺难的",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-zh7",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "打开电视看了会儿新闻，我就睡着了",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-zh8",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "关掉灯以后，房间里特别安静",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-zh9",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "搜了半天也没找到我的钥匙",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-zh10",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "播放器坏了，周末拿去修吧",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-zh11",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "打开记事本这个习惯，我坚持了十年",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-zh12",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "打开门的时候，快递刚好到了",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-en1",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "Open the window, he said, but it was freezing outside",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-en2",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "Open your mind a little, that's all I'm saying",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-en3",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "Opening the fridge at midnight is my worst habit",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-en4",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "Open calculator? No, I was just telling Sam about my day",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-en5",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "Open season on bad ideas in that meeting today",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-en6",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "Open up to your friends more, it really helps",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-en7",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "Search me, I have no idea where he went",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-en8",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "Play it cool when you see her tomorrow",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-en9",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "Close the door behind you was the only thing she said",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-en10",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "Open houses this weekend look pretty boring",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-en11",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "Turn on the charm, that's how he got the job",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cc-en12",
+      "set": "chatcmd",
+      "parts": [
+        {
+          "text": "Open and honest feedback is rare these days",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
     }
   ]
 }

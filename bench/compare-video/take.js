@@ -115,7 +115,12 @@ async function main() {
     const hiddenOwners = new Set((await apps()).filter((x) => x.hidden).map((x) => x.name));
     const ghosts = pw.dirty().filter((d) => hiddenOwners.has(d.owner));
     if (ghosts.length) row.pre_dirty_hidden = ghosts;
-    const stray = pw.dirty().filter((d) => !hiddenOwners.has(d.owner));
+    // COMPARE_ALLOW_OWNERS (comma list): windows that may stay in the frame for a measured, unpublished run (a desktop
+    // pet the harness cannot hide); they are logged in the row as pre_dirty_allowed.
+    const allow = new Set((process.env.COMPARE_ALLOW_OWNERS ?? "").split(",").map((x) => x.trim()).filter(Boolean));
+    const allowed = pw.dirty().filter((d) => allow.has(d.owner));
+    if (allowed.length) row.pre_dirty_allowed = allowed;
+    const stray = pw.dirty().filter((d) => !hiddenOwners.has(d.owner) && !allow.has(d.owner));
     if (stray.length) {
       row.pre_dirty = stray;
       throw new Error(`harness: windows in the region before recording: ${stray.map((d) => d.owner).join(", ")}`);
