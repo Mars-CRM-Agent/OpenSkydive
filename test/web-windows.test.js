@@ -44,3 +44,18 @@ test("a link may land in another window, but an existing match or an unrelated p
   assert.match(await verify(start, end, secondary("https://another.test/")), /^error:/);
   assert.match(await verify(end, end, secondary(target.url)), /^error:/);
 });
+
+test("a duplicate Chrome tab in a secondary window needs growth in that same window", async () => {
+  const main = page(inbox, "https://example.com/", [inbox, old]);
+  const check = (after, url = target.url) => {
+    let first = true;
+    return verify(main, main, () => {
+      if (!first) return page(old, url, main.windows, after);
+      first = false;
+      return page(old, target.url, main.windows, 43);
+    });
+  };
+  assert.match(await check(44), /^ok:/);
+  assert.match(await check(43), /^error:/);
+  assert.match(await check(44, "https://another.test/"), /^error:/);
+});

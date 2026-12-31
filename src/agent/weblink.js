@@ -188,8 +188,8 @@ export async function awaitPage(app, before, { query, host, url, read, prior, ti
         : prior ? [...before, prior.title] : before;
       const sameWindow = prior && current.id === prior.id;
       const count = current.id != null && previous.length === 1 ? edgePages(previous[0]) : null;
-      const grew = (count != null && edgePages(current.title) > count) ||
-        (sameWindow && prior.tabCount > 0 && current.tabCount > prior.tabCount);
+      const tabs = sameWindow ? prior.tabCount : prior?.windows?.find((w) => w.window === current.id && w.pid === current.pid)?.tabCount;
+      const grew = (count != null && edgePages(current.title) > count) || (tabs > 0 && current.tabCount > tabs);
       // With a counter-only baseline, the first read can still show the previous error page.
       if (/^chrome-error:/.test(current.bar) && (grew || (count == null && prior?.bar !== current.bar))) return { title: null, titles: after };
       const alreadyHere = sameWindow && matches(prior.bar, target);
@@ -211,6 +211,34 @@ export async function awaitPage(app, before, { query, host, url, read, prior, ti
   }
 }
 
+// A link may open in a second window while the first stays put. Read likely repeat
+// targets before launch, then inspect those and changed windows by handle and process.
+async function readWindows(x, image, prior, target, signal) {
+  const result = await x.op("ax", { app: image, full: true, web: true });
+  const windows = (result.windows ?? []).map((w) => ({ ...w }));
+  const page = (r) => {
+    const state = snapshot(r.text);
+    return state && { ...state, id: r.bound?.window, pid: r.bound?.pid, tabCount: r.tabCount, windows };
+  };
+  const main = page(result);
+  if (!main || (prior && (main.id !== prior.id || main.title !== prior.title))) return main;
+  for (const w of windows) {
+    if (signal?.aborted || w.window === main.id || !w.title || !w.pid) continue;
+    const old = prior?.windows?.find((p) => p.window === w.window && p.pid === w.pid);
+    if (!prior && (image !== "chrome.exe" || !landedTitle([], [w.title], target))) continue;
+    if (old?.title === w.title && !old.tabCount) continue;
+    x.unbind?.(image);
+    const bind = { window: w.window, pid: w.pid };
+    const r = await x.op("ax", { app: image, web: true, bind }).catch(() => null);
+    if (r?.bound?.window !== w.window || r.bound.pid !== w.pid) continue;
+    const other = page(r);
+    if (!matches(other?.bar, target)) continue;
+    if (!prior) w.tabCount = other.tabCount;
+    else if (old?.title !== w.title || other.tabCount > old.tabCount) return other;
+  }
+  return main;
+}
+
 // Opens target ({url, query, host} from webTarget) in the browser app and waits for its page.
 // x: the executor (its ax reads the browser window without input), or null.
 // The tool's answer: "ok: …" only when a window shows the page, else "error: …" saying what the browser shows.
@@ -226,25 +254,7 @@ export async function openWeb(app, target, { open = platform.openApp, os = platf
     if (!x?.ax) return null;
     try {
       if (os === "win32") x.unbind?.(image);
-      if (os === "win32" && x.op && x.winRows) {
-        const result = await x.op("ax", { app: image, full: true, web: true });
-        const id = result.bound?.window, windows = result.windows ?? [];
-        const main = snapshot(result.text);
-        // A link can open in another profile while the previously active window stays put.
-        // Only inspect windows whose titles changed, using the exact window and process.
-        if (prior?.windows?.length && id === prior.id && main?.title === prior.title) {
-          for (const w of windows) {
-            if (signal?.aborted || w.window === id || !w.title || !w.pid) continue;
-            if (prior.windows.some((p) => p.window === w.window && p.title === w.title)) continue;
-            x.unbind?.(image);
-            const other = await x.op("ax", { app: image, web: true, bind: { window: w.window, pid: w.pid } }).catch(() => null);
-            if (other?.bound?.window !== w.window) continue;
-            const page = snapshot(other.text);
-            if (matches(page?.bar, target)) return { ...page, id: w.window, windows };
-          }
-        }
-        return main && { ...main, id, windows, tabCount: result.tabCount };
-      }
+      if (os === "win32" && x.op && x.winRows) return await readWindows(x, image, prior, target, signal);
       const page = snapshot(await x.ax(image));
       if (page && os === "win32") {
         page.id = x.bindings?.bound(image)?.window;
