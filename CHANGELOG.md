@@ -12,6 +12,22 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 - Signing in from the website no longer fails when you turn a VPN or proxy off (or on) after OpenSkydive started: the app now follows the change on its next try instead of reporting that it could not reach the server. (macOS and Windows)
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
 
+## [v0.1.76](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.76) - 2026-12-31
+
+### Fixed
+
+- **Voice-direct (Windows labs, off by default)**: when the voice session does not open in time, OpenSkydive no longer acts on the part of a sentence it has heard so far. In v0.1.75 this could start something you had not asked for.
+- **Windows command bar text**: the text sits in the middle of the bar, with even space above and below, and no longer moves when you start typing.
+- **Windows command bar on light desktops**: when liquid glass steps down to blur, the input keeps its dark background, so the text stays readable.
+- **Windows liquid glass**: one slow start with a result card open no longer turns liquid glass off.
+- **Dragging the Windows command bar**: letting go could close the app in rare cases; this is fixed.
+
+### Improvements
+
+- **Faster command bar on Windows**: it opens in about 55 ms instead of 90 ms in our tests, and the first time after a start is faster too.
+- **Voice-direct (Windows labs, off by default, outside mainland China)**: OpenSkydive plans while you speak and acts sooner after you stop. It uses more credits per command than normal voice and can still mishear app names.
+- **Connected coding agents**: when an agent has reached its usage limit or is signed out, OpenSkydive stops restarting it in the background every 15 minutes. Your own requests still start it at once.
+
 ## [v0.1.75](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.75) - 2026-12-31
 
 ### Fixed
