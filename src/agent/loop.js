@@ -33,7 +33,7 @@ import { laneOf, Runtime } from "../tools.js"; import { DESKTOP, holdFor } from 
 import { inlineMath } from "../point/mathtext.js";
 import { canvasNote } from "../canvas.js"; import { answerTail, goOn } from "./cutoff.js"; import { settleCalcAnswer } from "./calc.js";
 import { runBilling, retryStatus } from "./receipts.js"; import { creditCap } from "./credit-cap.js";
-import { showOpened } from "./front.js"; import { asRun, paymentStop, declinedNote } from "../consent/index.js"; import { closeEarly, installSpeedups } from "./closing.js"; import { REPEAT_NOTE } from "./repeat.js"; import { runOpen } from "./run-open.js"; import { failureLine } from "./faildiag.js";
+import { showOpened } from "./front.js"; import { asRun, paymentStop, declinedNote } from "../consent/index.js"; import { closeEarly, installSpeedups } from "./closing.js"; import { REPEAT_NOTE } from "./repeat.js"; import { isSpoken, taskWords } from "./audio-words.js"; import { runOpen } from "./run-open.js"; import { failureLine } from "./faildiag.js";
 
 // The built-in agent is one owner of the element indices it reads (tools.js Runtime.run).
 const KEEP = { reset: false }, OWNER = "openskydive:agent", STOPPED = "(Stopped by the user before finishing.)";
@@ -72,7 +72,7 @@ export class AgentRun {
     this.onceAllowed = new Set(); // consentable high-risk apps allowed once for this run
     this.shots = new Shots({ norm: brain.convention === "norm1000yx" }); // screenshots as the model sees them, and its pixels mapped back (shots.js)
     // No answer before a look at what changed; a live planner also not before acting in the app it opened (verify.js).
-    this.repeat = this.thread.asked.repeats(instruction); this.verifier = new Verifier({ enabled: verify, actFirst: this.stateful, said: () => this.said, repeat: this.repeat, early: context?.early, folder: this.rt instanceof Runtime }); // folder: folder-check.js, on the real computer only; early: early-check.js; repeat: the newest earlier run with these words, if it finished and made content (repeat.js)
+    this.repeat = isSpoken(instruction) ? null : this.thread.asked.repeats(instruction); this.verifier = new Verifier({ enabled: verify, actFirst: this.stateful, said: () => this.said, repeat: isSpoken(instruction) ? () => this.thread.asked.repeats(taskWords(this)) : this.repeat, early: context?.early, folder: this.rt instanceof Runtime }); // folder: folder-check.js, on the real computer only; early: early-check.js; repeat: the newest earlier run with these words, if it finished and made content (repeat.js)
   }
 
   // Start once `after` (the previous run on this thread) has settled: the log is touched by one
@@ -102,7 +102,7 @@ export class AgentRun {
     this.brain.close?.(); // a realtime brain holds a session per run
     const t = this.thread; const lead = typeof this.lead === "function" ? this.lead() : this.lead; text = (lead ? `${lead}\n` : "") + withBrowserNotice(text, this.said); // lead: the MCP agent was away and this planner stood in (decidermode.js mcpLead); the one-time "browser control can be turned off" sentence; the card shows inlineMath(text), "$(1, 2)$" as "(1, 2)"
     if (this.runStart !== undefined) t.push({ role: "assistant", content: state === "stopped" ? STOPPED : answerTail(this, text) }, { kind: "answer", run: this.id });
-    t.busy = false; t.asked.add(this.instruction, { ok: ok && state !== "stopped", made: this.verifier.made }); // a retry after a failed or stopped run is no repeat
+    t.busy = false; t.asked.add(taskWords(this), { ok: ok && state !== "stopped", made: this.verifier.made }); // a retry after a failed or stopped run is no repeat
     t.lastActive = Date.now();
     const ms = Date.now() - this.stats.started;
     // Token use of the run's model calls (planner, wrap-up, judge): a chat brain's counts its requests, a realtime one its turns.

@@ -60,10 +60,13 @@ export const madeAgain = (earlier, made) => earlier.made.some((t) => made.has(t)
 
 /** The check of one run's answers (Verifier.review): {push}, {end} or null. */
 export class RepeatCheck {
-  constructor(earlier) { this.earlier = earlier || null; this.asked = false; }
+  // earlier: that run, or a function that finds it: a voice-direct run knows its words only once they are heard, and is
+  // started with the same placeholder every time (audio-words.js), which made every new task a "repeat" (2027-01-01).
+  constructor(earlier) { this.find = typeof earlier === "function" ? earlier : () => earlier || null; this.asked = false; }
 
   review(v, answer, said) {
-    if (!this.earlier || madeAgain(this.earlier, v.made) || notDoneClaim(answer, said)) return null;
+    const earlier = this.find();
+    if (!earlier || madeAgain(earlier, v.made) || notDoneClaim(answer, said)) return null;
     if (!this.asked) { this.asked = true; return { push: REPEAT_PUSH }; }
     return { end: unfinished(said) };
   }

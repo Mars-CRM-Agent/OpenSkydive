@@ -16,7 +16,7 @@
 //   - When the session cannot open before any tool ran, the buffered audio is transcribed and goes the usual way
 //     (intent check, then a run): on this computer's installed voice model in mainland China (no cloud
 //     recognizer there), else Mars Voice. After a tool ran, nothing is replayed: the user is asked whether to go on.
-import { heardByRun, rms } from "./audio-words.js";
+import { DIRECT_INSTRUCTION, heardByRun, rms } from "./audio-words.js";
 import { Gain } from "../voice/gain.js";
 import { tidy } from "../voice/live.js";
 import { transcribe, toFloat } from "./voice-direct-fallback.js";
@@ -30,7 +30,7 @@ const TAKE_MS = 30_000; // audio kept for that fallback
 export const NO_GATE_CN = "Voice-direct in mainland China checks each take with a voice model on this computer before a live session opens, and none is installed. Install one under Settings > Voice, or type the task.";
 // Worded so no rule on the run's words reads it as a request of its own ("what they say" once read as a question about
 // the screen, apps/words.js onlyAsksScreen, and every action was refused).
-export const DIRECT_INSTRUCTION = "(The user gives you the task by voice right now. Listen, then act on it.)";
+export { DIRECT_INSTRUCTION }; // audio-words.js
 // The gate's words go with it, so the run's guards (aim.js, the app rules) read the request as for a typed task; the
 // session still hears the audio, which wins where the two differ.
 export const directInstruction = (words) => words ? `${DIRECT_INSTRUCTION}\nA recognizer heard (may be wrong; the audio wins): ${words}` : DIRECT_INSTRUCTION;
