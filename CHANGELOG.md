@@ -12,6 +12,14 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 - Signing in from the website no longer fails when you turn a VPN or proxy off (or on) after OpenSkydive started: the app now follows the change on its next try instead of reporting that it could not reach the server. (macOS and Windows)
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
 
+## [v0.1.78](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.78) - 2026-12-31
+
+### Fixed
+
+- **Opening websites on Windows**: opening the same page again in Edge or Chrome with many tabs, or in a second window, is no longer reported as a failure.
+- **Calculator**: the answer is checked against the display as it was read last, so a correct sum is no longer rejected with an older number, such as "Calculator shows 0".
+- **Voice-direct (testers only, off by default)**: a new spoken task is no longer mistaken for a repeat of the one before it, and Temu is no longer heard as a terminal app.
+
 ## [v0.1.77](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.77) - 2026-12-31
 
 ### Changes

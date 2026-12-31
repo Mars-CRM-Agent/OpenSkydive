@@ -33,7 +33,7 @@ import { onlyAsksScreen } from "../apps/words.js";
 import { MissingFiles, DONT_MAKE } from "./missing.js";
 import { ChangedWindows, windowOf, withBefore } from "./otherwins.js";
 import { appKey } from "./appkey.js";
-import { falseClaim, CLAIM_PUSH } from "./speechtext.js";
+import { falseClaim, CLAIM_PUSH } from "./speechtext.js"; import { OpenCheck } from "./open-check.js";
 
 const CHANGES = new Set(["click", "type_text", "press_key", "scroll", "draw"]);
 const CHECKS = new Set(["observe", "wait_for"]);
@@ -92,8 +92,8 @@ export class Verifier {
   // repeat: the earlier run of the thread this request repeats (repeat.js Asked.repeats), or null.
   // early: the app opened while the user was speaking (early.js), or null (early-check.js).
   // folder: true for the known-folder check on this computer (folder-check.js), a FolderCheck (tests), or null.
-  constructor({ enabled = true, actFirst = false, said = () => [], repeat = null, early = null, folder = null } = {}) {
-    this.enabled = enabled;
+  constructor({ enabled = true, actFirst = false, said = () => [], repeat = null, early = null, folder = null, page } = {}) { // page: open-check.js readPage on the run's executor
+    this.enabled = enabled; this.opens = new OpenCheck(page);
     this.folder = folder === true ? new FolderCheck() : folder;
     this.repeat = new RepeatCheck(repeat);
     this.early = new EarlyCheck(early);
@@ -146,7 +146,7 @@ export class Verifier {
     // An answer that says a thing was done that no tool did ("已经重新标好了" after only an observe) goes back once.
     // A run that called no tool at all is early-check.js's (an app opened while the user spoke) or a state report.
     const claim = this.enabled && !this.claimAsked && this.calls > 0 ? falseClaim(answer, this.okNow()) : null;
-    if (claim) { this.claimAsked = true; return { push: CLAIM_PUSH(claim) }; }
+    if (claim) { this.claimAsked = true; return { push: CLAIM_PUSH(claim) }; } const unopened = this.enabled ? await this.opens.review(answer, judge?.said ?? this.said() ?? []) : null; if (unopened) return unopened;
     if (this.enabled && !this.looked && !this.blockAsked && BLOCKED.test(answer) && tools.some((t) => t.function?.name === "observe")) {
       this.blockAsked = true;
       return { push: LOOK_FIRST };
@@ -196,7 +196,7 @@ export class Verifier {
   // One turn's results ({call, text, app?, state?, image?}), in the order they ran.
   note(results) {
     this.calls += results.length;
-    this.ledger.note(results);
+    this.ledger.note(results); this.opens.note(results);
     for (const r of results) {
       const name = r.call.function.name;
       this.missing.note(name, r.text, argsOf(r.call));
