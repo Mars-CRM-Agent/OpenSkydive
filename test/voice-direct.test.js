@@ -263,3 +263,22 @@ test("only a single clause passes without a model; words with a break inside go 
   assert.deepEqual(h.asked, ["Search me, I have no idea where he went"], "asked the judge, not passed locally");
   assert.equal(h.started.length, 0);
 });
+
+// "改成介绍北京" was still being said when the model began to report the text on Shanghai, and the run ended with that
+// report (test PC, 2027-01-01).
+test("words spoken into a run while it answers keep it going, once per take; earlier words and noise do not", async () => {
+  const at = Date.now();
+  const session = (more) => { const h = harness({ open: true }); h.runs.active = Object.assign(h.run, { direct: true, result: null }); h.s.start(); h.s.bind(h.run, "steer"); Object.assign(h.s, more); return h; };
+  const during = session({ quietSince: at, firstWords: at });
+  h_answer(during, at - 1000);
+  assert.equal(await during.run.unheard(), true, "the answer began before the words ended");
+  assert.equal(await during.run.unheard(), false, "once per take");
+  const before = session({ quietSince: at - 3000, firstWords: at });
+  h_answer(before, at);
+  assert.equal(await before.run.unheard(), false, "the answer is to these words");
+  const noise = session({ quietSince: at });
+  h_answer(noise, at - 1000);
+  assert.equal(await noise.run.unheard(), false, "no words were heard");
+  for (const h of [during, before, noise]) h.s.close();
+  function h_answer(h, t) { h.run.brain.answerAt = t; }
+});

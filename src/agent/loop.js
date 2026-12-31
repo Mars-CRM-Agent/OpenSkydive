@@ -193,7 +193,7 @@ export class AgentRun {
       this.emit({ type: "turn", n: turn, ms: r?.ms ?? null, first_token_ms: r?.firstTokenMs ?? null, sent_ms: r?.sentMs ?? null, bytes: r?.usage?.bytes ?? null, input: r?.usage?.input ?? null, tool_calls: results.map((x) => x.call.function.name), interrupted: signal.aborted });
       if (results.length) record(t, r?.text ?? "", results, this.seen, this.id);
       if (err && !signal.aborted) { if (shrinkOn413(err, t, this.rt.log) || this.fallback?.take(err, this)) continue; throw err; }
-      if (signal.aborted || (this.inbox.length && !results.length) || goOn(this, t, r, results)) continue; // an answer cut off goes on (#135); a steer queued before the answer is taken up
+      if (signal.aborted || (this.inbox.length && !results.length) || goOn(this, t, r, results) || (!results.length && await this.unheard?.())) continue; // words spoken during the answer (voice-direct.js); an answer cut off goes on (#135); a steer queued before the answer is taken up
       budget.settle(results); this.verifier.note(results);
       const unpaid = paymentStop(results); if (unpaid) { this.code = "payment"; return this.finish(false, unpaid, "error", declinedNote(results)); } const risky = highRiskStop(results, this.said); if (risky) { this.browserOff = results.find((x) => x.failed?.highRisk?.browser)?.failed.highRisk.browser; return this.finish(false, risky, "error", "high-risk app"); } // never driven: say why; a browser left off names itself for its switch (#65)
       const closed = await closeEarly(this, results); if (closed) return closed; // after every stop check: a verified last step ends the run without a closing call

@@ -22,6 +22,7 @@ import { tidy } from "../voice/live.js";
 import { transcribe, toFloat } from "./voice-direct-fallback.js";
 import { DirectGate } from "./voice-direct-gate.js";
 import { preopenLive } from "./live-preopen.js";
+import { SILENCE_MS } from "./realtime.js";
 import { agentSettings } from "./settings.js";
 
 const OPEN_MS = 3000; // a session not open by then counts as failed: the take goes the usual way
@@ -129,9 +130,23 @@ export class DirectSession {
     this.run = run;
     run.brain.onLive = (v) => this.live(v);
     if (run.brain.onCancel === null || run.brain.onCancel === undefined) run.brain.onCancel = () => run.ctl?.abort(new Error("heard"));
+    if (action === "steer") run.unheard = () => this.unheard(run);
     this.send({ type: "dispatch", action, text: "…", run_id: run.id });
     if (action === "start") this.send({ type: "started", run_id: run.id });
     return run;
+  }
+
+  // Did the user speak into this run after its answer began (or before the session could take the end of it in)? Then that
+  // answer is to the words before, and the run waits for the one to these. "改成介绍北京" came while the model was
+  // already saying the text on Shanghai was written, and the run ended with that (test PC, 2027-01-01). Once per take.
+  async unheard(run) {
+    const at = run.brain.answerAt;
+    if (this.waited || !at || !this.quietSince || this.quietSince + SILENCE_MS <= at) return false;
+    for (let i = 0; i < 20 && !this.heard && !this.firstWords; i++) await new Promise((r) => setTimeout(r, 100)); // a noise has no words
+    if (!this.heard && !this.firstWords) return false;
+    this.waited = true;
+    this.log("voice direct: words came during the answer; the run goes on with them");
+    return true;
   }
 
   audio(raw) {
