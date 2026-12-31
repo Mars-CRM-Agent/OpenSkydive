@@ -27,6 +27,13 @@ final class AccountModel: ObservableObject {
     }
 
     func signIn() async {
+        // Signed out may only mean the first read came while the service was starting (SignInGate).
+        if let s = await SignInGate.signedIn({ try await client.status() }, { $0.signedIn }) {
+            status = (try? await client.refresh()) ?? s
+            error = nil
+            if status.memorySync { notes = (try? await client.memory()) ?? [] }
+            return
+        }
         do {
             NSWorkspace.shared.open(try await client.loginURL())
             waiting = true
