@@ -12,6 +12,20 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 - Signing in from the website no longer fails when you turn a VPN or proxy off (or on) after OpenSkydive started: the app now follows the change on its next try instead of reporting that it could not reach the server. (macOS and Windows)
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
 
+## [v0.1.75](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.75) - 2026-12-31
+
+### Fixed
+
+- **Opening websites**: OpenSkydive now recognises that a page has opened even when its title is in another language than its address, such as a Chinese title on pinduoduo.com. Before, it could wait about 20 seconds and then report a failure.
+- **Windows command bar edges**: the glass has a single clean edge, without the grey ring and jagged curves, and no faint box shows around the bar on a light desktop.
+- **Signing in**: if you are already signed in, the Sign in button shows your account instead of opening the browser again (macOS and Windows).
+
+### Improvements
+
+- **Voice menu**: Doubao speech recognition, and Gemini Live realtime audio on macOS, are listed only once their keys are set. Set them up in Settings > Voice and Settings > Model.
+- **Terminals and password managers**: OpenSkydive's own agent now declines to open more of them, including SSH clients such as Termius and PuTTY.
+- **Sign-in problems**: a sign-in left unfinished when the app closed is reported at the next start with how the app ended (for example quit or crashed), so we can find the cause. No log content is sent.
+
 ## [v0.1.74](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.74) - 2026-12-31
 
 ### Changes
