@@ -47,6 +47,8 @@ test("a look settles it only when the browser shows a loaded page", async () => 
   const c = new OpenCheck(); c.note([TEMU]);
   c.note([res("observe", { app: "msedge.exe" }, "ok: state follows", { state: edge("kuajing.temu.com", "https://kuajing.temu.com/") })]);
   assert.ok((await c.review(CLAIMED, said)).push, "the title is still the address");
+  c.note([res("observe", { app: "Google Chrome" }, "ok: state follows", { state: edge("Temu - Google 搜索", "https://www.google.com/search?q=temu").replace("Microsoft Edge", "Google Chrome") })]);
+  assert.ok(c.failed, "an older page in another browser says nothing about this open");
   c.note([res("observe", { app: "msedge.exe" }, "ok: state follows", { state: edge("Temu卖家中心", "https://seller.temu.com/login") })]);
   assert.equal(await c.review(CLAIMED, said), null);
   assert.equal(pageLoaded(edge("无法访问此网站", "https://kuajing.temu.com/")), false);

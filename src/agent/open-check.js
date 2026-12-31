@@ -6,6 +6,7 @@
 // failed open a second such answer ends the run as not done, in the apps' own words (repeat.js unfinished).
 import { platform } from "../platform/index.js";
 import { appKey } from "./appkey.js";
+import { isGenericBrowser } from "./browser.js";
 import { unfinished } from "./repeat.js";
 import { saysDone } from "./speechtext.js";
 import { isBrowser, pageLoaded, pageShown, webTarget, winImage } from "./weblink.js";
@@ -20,6 +21,8 @@ const CHECKS = new Set(["observe", "wait_for"]);
 const NOT_IT = /^(?:cancelled|(?:error|failed): (?:heard|steered|stopped|refused|.{0,60}\baborted|.{0,40}\bpermission))/i;
 const argsOf = (call) => { try { return JSON.parse(call.function.arguments || "{}"); } catch { return {}; } };
 const keyOf = (app) => (isBrowser(app) ? "browser" : appKey(app) || String(app ?? "").toLowerCase());
+
+const oneBrowser = (a, b) => isGenericBrowser(a) || isGenericBrowser(b) || winImage(a) === winImage(b);
 
 /** Reads the browser's window now: does it show the target? x: the executor, or null. */
 export async function readPage(x, app, target, os = platform.name) {
@@ -44,8 +47,8 @@ export class OpenCheck {
       const f = this.failed, same = f && keyOf(app) === keyOf(f.app);
       if (/^(?:error|failed)/.test(text)) {
         if (name === "open_app" ? TRIED_OPEN.test(text) : CHANGES.has(name) && TRIED_ACT.test(text)) { const t = name === "open_app" ? webTarget(app, args) : null; this.failed = { name, app, text, target: t?.url ? t : null }; }
-      } else if (f && CHECKS.has(name)) { // a look settles it, but a browser must show a loaded page, not an address or an error
-        if (f.target ? same && pageLoaded(r.state) : same || OPENS.has(f.name)) this.failed = null;
+      } else if (f && CHECKS.has(name)) { // a look settles it: at the browser that failed, not at an older page in another one, and on a loaded page
+        if (f.target ? same && oneBrowser(app, f.app) && pageLoaded(r.state) : same || OPENS.has(f.name)) this.failed = null;
       } else if (f && (OPENS.has(name) ? OPENS.has(f.name) || same : same)) this.failed = null;
     }
   }
