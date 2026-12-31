@@ -114,6 +114,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
   rt.account.usage = rt.usage;
   rt.usage.start();
   rt.account.orders.resume(); // a checkout still waiting from before a restart
+  rt.account.signin.resume(rt.account.links, rt.cfg.logDir); // sign-in links an earlier run left open
   proxied.then(() => rt.account.refresh())
     .then(() => Promise.all([rt.cloud.pullMemory(), rt.cloud.pullSkills()]))
     .catch((e) => rt.log(`account: not refreshed: ${e.message}`));

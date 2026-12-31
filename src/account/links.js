@@ -72,5 +72,6 @@ export class SignInLinks {
   }
 
   values() { return this.links.values(); }
+  entries() { return this.links.entries(); }
   get size() { return this.links.size; }
 }

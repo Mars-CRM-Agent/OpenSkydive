@@ -88,6 +88,13 @@ afterwards. The server then knows the browser never reached
 `127.0.0.1:<port>` (a blocked or closed tab, or a security tool on the loopback), as distinct from a service that
 never reached the server (no install row) or a callback page that failed.
 
+That timer ends with the service. When the service starts it takes over the links an earlier run opened on the same
+port and never reported (`SignInLog.resume`): one report each, at the same 10 minutes after the link opened and at
+least 20 s after the start. `version` then carries how the earlier run ended as build metadata, such as
+`0.1.75+restart.quit`. The words are `quit`, `crashed`, `exited`, `killed`, `service` (the app kept running and only
+its service started again) and `unknown`, read from the Windows app's `crash.log` (`last-run.js`); macOS keeps no such
+record and sends `unknown`. No line of that file is sent.
+
 ## Server API
 
 Base URL `https://marsdata.ai` (override with `OPENSKYDIVE_ACCOUNT_API` or the config's `account.api`).
