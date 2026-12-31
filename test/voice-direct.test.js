@@ -251,3 +251,15 @@ test("a preopened Mars-Live socket is taken once while usable; a closed one is d
   assert.equal(closed.dropped, true);
   await whenOpen(open, "t");
 });
+
+test("only a single clause passes without a model; words with a break inside go to the judge", async () => {
+  const { oneClause } = await import("../src/agent/voice-direct-gate.js");
+  assert.equal(oneClause("打开计算器"), true);
+  assert.equal(oneClause("Open calculator."), true);
+  assert.equal(oneClause("Open your mind a little, that's all I'm saying."), false);
+  assert.equal(oneClause("打开计算器，算一下 128 乘 46"), false);
+  const h = harness({ verdict: () => false });
+  h.s.start(); h.s.message(loud()); await tick(); h.say("Search me, I have no idea where he went"); h.s.message("Done"); await tick(20);
+  assert.deepEqual(h.asked, ["Search me, I have no idea where he went"], "asked the judge, not passed locally");
+  assert.equal(h.started.length, 0);
+});

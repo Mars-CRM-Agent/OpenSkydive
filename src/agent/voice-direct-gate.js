@@ -30,6 +30,9 @@ const FINAL_WAIT_MS = 4000; // the recognizer's last words after the take ended
 // Once the take ended, a final the recognizer sends after that end, unchanged this long, is the take's words: its
 // end-of-stream came about 1.4 s after the end of speech on the test PC, the longest part of the check (2026-12-31).
 export const SETTLE_MS = 350;
+// One clause, with no break inside it: only such words may pass without a model. The local rule passed
+// "Open your mind a little, that's all I'm saying" and "Search me, I have no idea where he went" (2026-12-31).
+export const oneClause = (s) => !/[，,。.!?！？；;：:]\s*\S/u.test(String(s ?? "").trim());
 const norm = (s) => String(s ?? "").toLowerCase().replace(/[\p{P}\p{S}\s]+/gu, "");
 
 export class DirectGate {
@@ -98,7 +101,7 @@ export class DirectGate {
     if (this.asks.length >= MAX_ASKS) return null;
     // Ahead of the take's end a bare verb ("打开", heard while the user paused) is no request yet: a clear command passes
     // without a model only once it has an object (measured 2026-12-31: sessions opened on the partial "打开").
-    const quick = (this.ended || norm(words).length >= MIN_AHEAD_CHARS) && quickVerdict(words);
+    const quick = (this.ended || norm(words).length >= MIN_AHEAD_CHARS) && oneClause(words) && quickVerdict(words);
     const models = quick ? [] : this.models();
     const promise = quick ? Promise.resolve(quick)
       : !models.length ? Promise.resolve({ instruction: true, reason: "no model to judge with", by: "none" })
