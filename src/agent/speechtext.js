@@ -97,6 +97,15 @@ export function falseClaim(text, okTools = new Set()) {
   return null;
 }
 
+const OPENED = /打开了|打開了|开启了|開啟了|搜索了|搜尋了|\b(?:opened|is open|are open|searched)\b/iu, TRIED = /尝试|嘗試|试着|試著|\b(?:tried|trying)\b/iu;
+/** Does the answer report the task as done? Not one that says what failed, starts with "NOT DONE:", or only asks back. */
+export function saysDone(text) {
+  const s = String(text ?? "").trim();
+  if (/^\**\s*(?:NOT DONE|未完成|无法完成|未能完成)/i.test(s)) return false;
+  if ((s.match(CLAUSE) ?? []).some((c) => (DONE.test(c) || OPENED.test(c)) && !NOT.test(c) && !TRIED.test(c) && !/[?？]\s*$/.test(c))) return true;
+  return !!s && !NOT.test(s) && !/[?？]\s*$/.test(s);
+}
+
 /** The message that sends a run back after a false claim (Verifier.review). */
 export const CLAIM_PUSH = (c) => `You said "${c.said}", but no ${c.tools.join(" or ")} call succeeded in this task, so it is not done. ` +
   "Do it now with that tool, or say plainly that it is not done and why. Do not say it is done before the tool succeeded.";

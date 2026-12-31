@@ -1,0 +1,59 @@
+// An answer that says a thing is open or done after the step that should have done it failed (verify.js).
+// open_app answered "error: … no page for it appeared … Do not say it is open", and the planner still said
+// "Temu 卖家中心的页面已经打开了" (test PC, 2027-01-01: typed and spoken tasks alike, every one of 12 on the typed
+// route). Most of those pages had in fact come up after the check gave up, so the browser is read once more first,
+// without a model call: a page that is there lets the answer stand. Otherwise the answer goes back once, and a second
+// such answer ends the run as not done, in the apps' own words (repeat.js unfinished).
+import { platform } from "../platform/index.js";
+import { appKey } from "./appkey.js";
+import { unfinished } from "./repeat.js";
+import { saysDone } from "./speechtext.js";
+import { isBrowser, pageLoaded, pageShown, webTarget, winImage } from "./weblink.js";
+
+const OPENS = new Set(["open_app", "activate_app"]);
+const CHANGES = new Set(["click", "type_text", "press_key", "scroll", "draw"]);
+const CHECKS = new Set(["observe", "wait_for"]);
+// Not the step's own failure: stopped, talked over, refused by a rule or waiting for the user. Those end or go on elsewhere.
+const NOT_IT = /^(?:cancelled|(?:error|failed): (?:heard|steered|stopped|refused|.{0,60}\baborted|.{0,40}\bpermission))/i;
+const argsOf = (call) => { try { return JSON.parse(call.function.arguments || "{}"); } catch { return {}; } };
+const keyOf = (app) => (isBrowser(app) ? "browser" : appKey(app) || String(app ?? "").toLowerCase());
+
+/** Reads the browser's window now: does it show the target? x: the executor, or null. */
+export async function readPage(x, app, target, os = platform.name) {
+  if (!x?.ax) return false;
+  const image = os === "win32" ? `${winImage(app)}.exe` : app;
+  try { if (os === "win32") x.unbind?.(image); return pageShown(await x.ax(image), target); } catch { return false; }
+}
+
+export const OPEN_PUSH = (f) => `The last ${f.name} on "${f.app}" failed, and nothing since shows that it worked: ${f.text.slice(0, 400)}\n` +
+  "So you cannot say it is open or done. Observe the app with screenshot true and answer only from what it shows. If what the user asked for is not there, " +
+  (f.target ? "do not guess another address: open_app with search and the user's own words, or " : "do it another way, or ") +
+  "answer starting with \"NOT DONE:\" and say plainly what did not work.";
+
+export class OpenCheck {
+  // read: (app, target) => Promise<boolean>, readPage on the run's executor.
+  constructor(read = async () => false) { this.read = read; this.failed = null; this.asked = false; }
+
+  note(results) {
+    for (const r of results) {
+      const name = r.call.function.name, args = argsOf(r.call), app = r.app ?? args.app, text = String(r.text ?? "");
+      if (!app || !(OPENS.has(name) || CHANGES.has(name) || CHECKS.has(name)) || NOT_IT.test(text)) continue;
+      const f = this.failed, same = f && keyOf(app) === keyOf(f.app);
+      if (/^(?:error|failed)/.test(text)) {
+        if (!CHECKS.has(name)) { const t = name === "open_app" ? webTarget(app, args) : null; this.failed = { name, app, text, target: t?.url ? t : null }; }
+      } else if (f && CHECKS.has(name)) { // a look settles it, but a browser must show a loaded page, not an address or an error
+        if (f.target ? same && pageLoaded(r.state) : same || OPENS.has(f.name)) this.failed = null;
+      } else if (f && (OPENS.has(name) ? OPENS.has(f.name) || same : same)) this.failed = null;
+    }
+  }
+
+  /** {push}, {end} or null, for an answer of the run (Verifier.review). */
+  async review(answer, said = []) {
+    const f = this.failed;
+    if (!f || !saysDone(answer)) return null;
+    if (f.target && await this.read(f.app, f.target)) { this.failed = null; return null; }
+    if (this.asked) return { end: unfinished(said) };
+    this.asked = true;
+    return { push: OPEN_PUSH(f) };
+  }
+}
