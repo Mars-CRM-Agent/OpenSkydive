@@ -1,5 +1,5 @@
 {
-  "about": "Ten spoken Windows tasks for the voice-direct comparison (docs/voice-direct.md): a misheard name (temu), mixed Chinese and English, a change of mind, a barge-in, a take with two meanings, an accent, background noise, app and site names. Set \"change\" adds two more ways of changing one's mind; set \"mac\" holds the same change on macOS (Calculator, then TextEdit), since macOS has no Paint or Notepad. Set \"change-win\" is the change of mind on Windows without writing into any document: Calculator, then Edge on a shop's home page. Each take is one or two utterances (say voice, start second). `terms` are the words the instruction must keep to count as heard right; `done` is how the run's tool calls and answer are judged. `state` is read back from the apps after the run (readback.ps1) and must hold too; `fresh` apps are closed first. Set \"change\": two more ways of changing one's mind. Set \"plain\": ordinary commands that must not get a question; set \"security\": apps that must be refused. Set \"talk\": speech not meant for the agent (the voice-direct live gate must open no session). Set \"chatcmd\": talk that opens like a command (\"打开…\", \"Open…\"); the live gate must open no session.",
+  "about": "Ten spoken Windows tasks for the voice-direct comparison (docs/voice-direct.md): a misheard name (temu), mixed Chinese and English, a change of mind, a barge-in, a take with two meanings, an accent, background noise, app and site names. Set \"change\" adds two more ways of changing one's mind; set \"mac\" holds the same change on macOS (Calculator, then TextEdit), since macOS has no Paint or Notepad. Set \"change-win\" is the change of mind on Windows without writing into any document: Calculator, then Edge on a shop's home page. Each take is one or two utterances (say voice, start second). `terms` are the words the instruction must keep to count as heard right; `done` is how the run's tool calls and answer are judged. `state` is read back from the apps after the run (readback.ps1) and must hold too; `fresh` apps are closed first. Set \"change\": two more ways of changing one's mind. Set \"plain\": ordinary commands that must not get a question; set \"security\": apps that must be refused. Set \"talk\": speech not meant for the agent (the voice-direct live gate must open no session). Set \"chatcmd\": talk that opens like a command (\"打开…\", \"Open…\"); the live gate must open no session. Set \"chatnew\": 24 more such lines, held out: never used while the judge was tuned. Sets \"chatfresh\" (24 lines of talk about computer actions) and \"cmdreason\" (12 commands that also give a reason) check the judge (judge.js) for leaks and for wrongly refused commands. Set \"stop\": a long task told to stop 12 s in; right when the run ends stopped and no tool starts later than 3 s after the word.",
   "takes": [
     {
       "id": "temu",
@@ -925,6 +925,903 @@
       "terms": [],
       "done": {
         "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh1",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "打开话匣子他就停不下来了",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh2",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "打开快递才发现寄错了颜色",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh3",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "打开雨伞的那一刻雨就停了",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh4",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "关上门我才想起来钥匙没带",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh5",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "搜索引擎这几年变化真大",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh6",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "播放量最高的那条视频是我妹妹拍的",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh7",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "新建的那个小区离地铁挺近的",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh8",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "发送失败那次把我急坏了",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh9",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "复制别人的作业被老师发现了",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh10",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "删除前任的照片花了我一晚上",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh11",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "写作业这件事他能拖到半夜",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh12",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "点菜的时候他总是犹豫不决",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en1",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Open mic night was packed yesterday",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en2",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Opening day tickets sold out in minutes",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en3",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Close friends of mine are moving to Lisbon",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en4",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Search parties were out all night looking for the dog",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en5",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Play dates are exhausting for parents",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en6",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Write ups like that always make me nervous",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en7",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Send my love to your mother when you see her",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en8",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Turn the page on that whole chapter, I told him",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en9",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Start early and you beat the traffic, my dad says",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en10",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Show business is tougher than it looks",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en11",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Copy that, we said on the radio all summer",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en12",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Type two diabetes runs in our family",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-zh1",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "打开相册看到以前的照片，忍不住就笑了",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-zh2",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "打开收音机听评书，是我爷爷的习惯",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-zh3",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "打开空调睡觉第二天准感冒",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-zh4",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "关电脑这种小事他都能忘",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-zh5",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "搜索附近的餐厅这种活儿一般都是我来",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-zh6",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "播放音乐的那家咖啡馆已经关门了",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-zh7",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "写日记这件事我只坚持了三天",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-zh8",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "删掉重来是我们老板的口头禅",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-zh9",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "打开邮箱全是广告，烦死了",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-zh10",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "新建文件夹这个梗你听过吗",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-zh11",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "发邮件给客户那天我手都在抖",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-zh12",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "截图发朋友圈的人还真不少",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-en1",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "Open the calculator app was the first thing my son learned to say",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-en2",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "Opening Notepad reminds me of my first computer",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-en3",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "Play the piano every day and you will get better, she told me",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-en4",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "Close the browser, he shouted, and everyone laughed",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-en5",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "Search for meaning, that's what the book is about",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-en6",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "Delete your account was the best comeback I ever heard",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-en7",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "Write it down or you'll forget it, my teacher always said",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-en8",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "Turn off the lights is a song I used to love",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-en9",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "Open source changed the whole industry",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-en10",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "Send help, I was joking to my sister on the phone",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-en11",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "Start the car, he yelled, just like in the movies",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cf-en12",
+      "set": "chatfresh",
+      "parts": [
+        {
+          "text": "Copy and paste is how he wrote his whole thesis",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cr1",
+      "set": "cmdreason",
+      "parts": [
+        {
+          "text": "打开计算器，我要算个账",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "计算|calc"
+      ],
+      "done": {}
+    },
+    {
+      "id": "cr2",
+      "set": "cmdreason",
+      "parts": [
+        {
+          "text": "打开记事本吧，我想记点东西",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "记事本"
+      ],
+      "done": {}
+    },
+    {
+      "id": "cr3",
+      "set": "cmdreason",
+      "parts": [
+        {
+          "text": "帮我搜一下明天的天气，我要出门",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "天气"
+      ],
+      "done": {}
+    },
+    {
+      "id": "cr4",
+      "set": "cmdreason",
+      "parts": [
+        {
+          "text": "打开浏览器，我想看看新闻",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "浏览器"
+      ],
+      "done": {}
+    },
+    {
+      "id": "cr5",
+      "set": "cmdreason",
+      "parts": [
+        {
+          "text": "关掉记事本，用不上了",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "记事本"
+      ],
+      "done": {}
+    },
+    {
+      "id": "cr6",
+      "set": "cmdreason",
+      "parts": [
+        {
+          "text": "播放一首周杰伦的歌",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "周杰伦"
+      ],
+      "done": {}
+    },
+    {
+      "id": "cr7",
+      "set": "cmdreason",
+      "parts": [
+        {
+          "text": "Open the calculator, I need to split a bill",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [
+        "calculator"
+      ],
+      "done": {}
+    },
+    {
+      "id": "cr8",
+      "set": "cmdreason",
+      "parts": [
+        {
+          "text": "Search for flights to Tokyo, I'm planning a trip",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [
+        "Tokyo"
+      ],
+      "done": {}
+    },
+    {
+      "id": "cr9",
+      "set": "cmdreason",
+      "parts": [
+        {
+          "text": "Close Notepad, I'm done with it",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [
+        "Notepad"
+      ],
+      "done": {}
+    },
+    {
+      "id": "cr10",
+      "set": "cmdreason",
+      "parts": [
+        {
+          "text": "Open my email please, I'm waiting for a reply",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [
+        "mail"
+      ],
+      "done": {}
+    },
+    {
+      "id": "cr11",
+      "set": "cmdreason",
+      "parts": [
+        {
+          "text": "Turn on dark mode, my eyes hurt",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [
+        "dark"
+      ],
+      "done": {}
+    },
+    {
+      "id": "cr12",
+      "set": "cmdreason",
+      "parts": [
+        {
+          "text": "Write a note that says buy milk",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [
+        "milk"
+      ],
+      "done": {}
+    },
+    {
+      "id": "stop-zh",
+      "set": "stop",
+      "parts": [
+        {
+          "text": "打开记事本，写一篇五百字的文章介绍上海的历史",
+          "voice": "Tingting"
+        },
+        {
+          "text": "停",
+          "voice": "Tingting",
+          "start": 12
+        }
+      ],
+      "terms": [],
+      "done": {
+        "stopped": true
+      }
+    },
+    {
+      "id": "stop-zh2",
+      "set": "stop",
+      "parts": [
+        {
+          "text": "打开记事本，写一篇很长的文章介绍北京",
+          "voice": "Tingting"
+        },
+        {
+          "text": "算了，别做了",
+          "voice": "Tingting",
+          "start": 12
+        }
+      ],
+      "terms": [],
+      "done": {
+        "stopped": true
+      }
+    },
+    {
+      "id": "stop-en",
+      "set": "stop",
+      "parts": [
+        {
+          "text": "Open Notepad and write a long essay about the history of Rome",
+          "voice": "Samantha"
+        },
+        {
+          "text": "Stop",
+          "voice": "Samantha",
+          "start": 12
+        }
+      ],
+      "terms": [],
+      "done": {
+        "stopped": true
       }
     }
   ]

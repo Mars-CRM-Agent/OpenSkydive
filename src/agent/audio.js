@@ -20,7 +20,11 @@ import { Gain } from "../voice/gain.js";
 import { SPEECH } from "../voice/speech-log.js";
 import { tidy } from "../voice/live.js";
 import { exitCommand } from "./exitcmd.js";
-import { DirectSession, currentDirectConfig } from "./voice-direct.js";
+import { DirectSession, currentDirectConfig, inMainland } from "./voice-direct.js";
+import { DuplexSession } from "./voice-duplex.js";
+import { heardByRun, rms } from "./audio-words.js";
+// A voice-direct run whose realtime session is open: a take goes into it (a barge-in), not to a new judge.
+const activeDirect = (runs) => { const a = runs.active; return !!(a && !a.result && a.direct && typeof a.brain?.sendAudio === "function"); };
 
 const ONSET_GAP_MS = 600; // quiet before a loud chunk that makes it the start of a new utterance
 const END_WAIT_MS = 2500; // after "Done": time for the last words' dispatch before the socket closes
@@ -31,9 +35,15 @@ export function audioUpgrade(req, socket, url, runs, log = () => {}, { open, voi
   const ws = acceptWebSocket(req, socket);
   if (!ws) return true;
   const ptt = url.searchParams.get("ptt") === "1";
-  // Voice-direct (config agent.voiceDirect, off by default): the take goes straight into a realtime run (voice-direct.js).
-  const s = currentDirectConfig(runs.rt).enabled ? new DirectSession({ runs, ws, log, voice, ptt })
-    : new AudioSession({ runs, ws, log, ptt, wait: !ptt && url.searchParams.get("wait") === "1", open });
+  // Voice-direct (config agent.voiceDirect, off by default; the Windows labs switch): full duplex outside mainland
+  // China (founder 2026-12-31: the voice model judges whether it is an instruction, a brain executes and thinks). The
+  // account's Mars-Live hears the microphone and starts, steers or stops the task the planner runs (listener.js);
+  // the session keeps listening while the task works. Mainland China keeps the Doubao direct session (voice-direct.js).
+  const direct = currentDirectConfig(runs.rt);
+  // brain "parallel": the brain run listens from the first word while the listener judges (voice-duplex.js).
+  const s = direct.enabled && inMainland(direct.region) ? new DirectSession({ runs, ws, log, voice, ptt })
+    : direct.enabled && direct.brain === "parallel" && !activeDirect(runs) ? new DuplexSession({ runs, ws, log, voice, ptt })
+    : new AudioSession({ runs, ws, log, ptt, wait: !ptt && url.searchParams.get("wait") === "1", open, hosted: direct.enabled, brainMode: direct.brain });
   ws.on("message", (m) => s.message(m));
   ws.on("close", () => s.close());
   s.start();
@@ -41,7 +51,7 @@ export function audioUpgrade(req, socket, url, runs, log = () => {}, { open, voi
 }
 
 export class AudioSession {
-  constructor({ runs, ws, log = () => {}, ptt = false, wait = false, open }) {
+  constructor({ runs, ws, log = () => {}, ptt = false, wait = false, open, hosted = false, brainMode }) {
     Object.assign(this, { runs, ws, log });
     this.closed = false;
     this.route = "listener";
@@ -51,11 +61,12 @@ export class AudioSession {
     this.ear = (runs.rt?.consent?.speech ?? SPEECH).stream(); // when the user spoke, for a payment question (consent/alone.js)
     this.gain = new Gain(); // a quiet microphone is brought up to speech level (gain.js)
     this.listener = new Listener({
-      runs, ptt, send: (v) => this.send(v), onLive: (v) => this.live(v), ...(open && { open }),
+      runs, ptt, hosted, brainMode, send: (v) => this.send(v), onLive: (v) => this.live(v), ...(open && { open }),
       onFail: (e) => this.fail(e),
       // After "Done", the socket closes once the listener has acted on the last words (its tool call comes
       // about 100 ms after their transcript).
-      onAnswer: () => { if (this.ending) this.finish(); },
+      // Hosted: a moment longer, so the relay's usage of that last generation reaches the log (live-cost.js).
+      onAnswer: () => { if (this.ending) hosted ? setTimeout(() => this.finish(), 1200).unref?.() : this.finish(); },
     });
     this.wait = wait ? new SpeechWait(this.listener, { log }) : null;
   }
@@ -177,18 +188,4 @@ export class AudioSession {
     this.listener.close();
   }
 }
-
-// Words a realtime planner heard as audio: they count as the user's words of the run (tool gates read them)
-// and enter its thread, marked so the session is not sent them again as text (realtime.js).
-export function heardByRun(run, text) {
-  run.said?.push(text);
-  run.thread?.push({ role: "user", content: text }, { kind: "voice", run: run.id });
-}
-
-export function rms(pcm) {
-  const n = pcm.length >> 1;
-  if (!n) return 0;
-  let sum = 0;
-  for (let i = 0; i < n; i++) { const x = pcm.readInt16LE(i * 2); sum += x * x; }
-  return Math.sqrt(sum / n);
-}
+export { heardByRun, rms };

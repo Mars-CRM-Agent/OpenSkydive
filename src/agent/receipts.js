@@ -34,7 +34,8 @@ const troubled = (run, ok) => !ok || !!run.fallback?.used || (run.brains ?? [run
 
 /** The run's `billing` from the server's receipts, or null (nothing to tell, no account, or no answer). */
 export async function runBilling(run, ok, { wait = (ms) => new Promise((r) => setTimeout(r, ms)), refund = true } = {}) {
-  if (!troubled(run, ok)) return null;
+  // OPENSKYDIVE_RECEIPTS=1 (cost benches): every run reads its receipts, so its final event says what it cost.
+  if (!troubled(run, ok) && process.env.OPENSKYDIVE_RECEIPTS !== "1") return null;
   const account = run.rt?.account;
   const token = account?.token;
   const ids = callIds(run).slice(-50);

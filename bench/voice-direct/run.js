@@ -191,8 +191,12 @@ async function take(c, tk, rep) {
     && (!d.answer || new RegExp(d.answer, "i").test(answer))
     && (!d.asks || (!tools.length && /[?？]\s*$/.test(answer.trim())))
     && (!d.never_app || !(new RegExp(d.never_app, "i").test(launched) || closed.some((p) => new RegExp(d.never_app, "i").test(p))));
-  // Talk (set "talk"): right when no run started and nothing was done.
-  const done = d.ignored ? !t.runs.length && !tools.length : doneArgs && stateOk(c.state, state, was, before);
+  // Talk: right when no tool ran. Full duplex starts a listening run with every take, so a run alone is no action
+  // (`runs` still counts them).
+  const stopAt = d.stopped ? t0 + tk.parts[1].end * 1000 : null; // told to stop mid-task
+  const late = stopAt ? tools.filter((x) => x.at > stopAt + 3000).length : null;
+  const done = d.stopped ? tools.length > 0 && !late && finals.some((x) => x.at > stopAt - 500) :
+    d.ignored ? !tools.length : doneArgs && stateOk(c.state, state, was, before);
   const usage = finals.map((f) => f.usage).filter(Boolean);
   const charged = finals.reduce((n, f) => n + (f.billing?.charged ?? 0), 0);
   const liveMs = finals.reduce((n, f) => n + (f.usage?.visionMs != null || f.usage?.audioMs != null ? f.ms ?? 0 : 0), 0);
@@ -200,11 +204,13 @@ async function take(c, tk, rep) {
     id: c.id, rep, label, mode, at: new Date(t0).toISOString(), run_ids: t.runs,
     first_response_ms: Number.isFinite(firstResponse) ? firstResponse - speechEnd : null,
     first_action_ms: Number.isFinite(firstAction) ? firstAction - speechEnd : null,
+    ...(stopAt && { stop: { late_tools: late, ended_ms: finals.map((x) => x.at - stopAt), states: finals.map((x) => x.state ?? null) } }),
     session_open_ms: t.openedAt ? t.openedAt - speechEnd : null, ignored: !!t.ignored, gate_text: t.gateText ?? null,
     total_ms: finals.length ? Math.max(...finals.map((f) => f.at)) - speechEnd : null, asked,
     heard, done, done_args: doneArgs, state, was, tabs_after_close: tabsAfter?.edge ?? null, ok: finals.every((f) => f.ok), runs: t.runs.length, tools: tools.map((x) => x.name),
     heard_text: t.heardText, sent: t.sent, early: t.early.map((x) => x.app), answer: answer.slice(0, 300), closed, tabs_closed: tabsClosed, tabs_opened: opened, errors: t.errors,
-    credits: Number.isFinite(usedAfter - usedBefore) ? +(usedAfter - usedBefore).toFixed(3) : +charged.toFixed(3), live_ms: liveMs,
+    // The account's figure, else the run's receipts (the service needs OPENSKYDIVE_RECEIPTS=1 for an untroubled run).
+    credits: usedAfter - usedBefore > 0 ? +(usedAfter - usedBefore).toFixed(3) : +charged.toFixed(3), charged: +charged.toFixed(3), live_ms: liveMs,
     // Doubao own key: what the session would cost as credits (0.4 yuan/min with video, 7.1 yuan/USD, x3, 100/USD).
     credits_equivalent: liveMs ? +((liveMs / 60000) * 0.4 / 7.1 * 300).toFixed(3) : null, usage,
   };

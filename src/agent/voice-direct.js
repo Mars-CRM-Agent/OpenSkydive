@@ -16,7 +16,7 @@
 //   - When the session cannot open before any tool ran, the buffered audio is transcribed and goes the usual way
 //     (intent check, then a run): on this computer's installed voice model in mainland China (no cloud
 //     recognizer there), else Mars Voice. After a tool ran, nothing is replayed: the user is asked whether to go on.
-import { heardByRun, rms } from "./audio.js";
+import { heardByRun, rms } from "./audio-words.js";
 import { Gain } from "../voice/gain.js";
 import { tidy } from "../voice/live.js";
 import { transcribe, toFloat } from "./voice-direct-fallback.js";
@@ -42,7 +42,11 @@ const CN_ZONES = /^Asia\/(?:Shanghai|Urumqi|Chongqing|Chungking|Harbin|Kashgar)$
 export function directConfig(cfg) {
   const v = cfg?.agent?.voiceDirect;
   const enabled = v === true || v?.enabled === true || process.env.OPENSKYDIVE_VOICE_DIRECT === "1";
-  return { enabled, region: (typeof v === "object" && v?.region) || process.env.OPENSKYDIVE_VOICE_DIRECT_REGION || "auto" };
+  // brain (full duplex): "parallel" (default: a Mars-Live planner listens while the judge decides, voice-duplex.js; first
+  // action about 1.6 s after speech), or a brain started after the verdict: "planner" (the user's own, about 5.8 s) or
+  // "live" (Mars-Live, about 5.7 s). Measured on the test PC, 2026-12-31.
+  const brain = (typeof v === "object" && v?.brain) || process.env.OPENSKYDIVE_VOICE_DIRECT_BRAIN || "parallel";
+  return { enabled, region: (typeof v === "object" && v?.region) || process.env.OPENSKYDIVE_VOICE_DIRECT_REGION || "auto", brain };
 }
 
 /** directConfig from config.json as it is now: the Windows labs switch writes it while the service runs. */

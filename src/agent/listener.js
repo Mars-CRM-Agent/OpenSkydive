@@ -10,6 +10,7 @@ import { agentSettings } from "./settings.js";
 import { assertCanRun } from "./permgate.js";
 import { liveProvider, openLive, tidy, NO_LIVE_KEY } from "../voice/live.js";
 import { exitCommand } from "./exitcmd.js";
+import { liveCredits } from "./live-cost.js";
 
 const HAN = /\p{Script=Han}/u;
 
@@ -33,14 +34,18 @@ export const LISTENER_PROMPT = `You are the ears of OpenSkydive, an agent that o
 - When in doubt, not_for_me: a missed request is simply said again, while a wrong task acts on the user's computer.
 Lines in [brackets] are the task state, not the user speaking; never answer them.`;
 
+// Judge only (voice-duplex.js): "打开计算器这种事，我小时候最爱干了" was let through in every round on its first words.
+const JUDGE_NOTE = "\nYou judge one take. Hear all of it first: it is a request only when asking the computer to act now is the point of the whole sentence. Words that open like a command and go on to remember, describe, comment on or quote something, an idiom or a saying, or what somebody said, did or likes to do, are not_for_me. A request that also gives its reason is still a request.";
 const PTT_NOTE = "\nThe user is holding the talk key: what they say now is meant for the computer, so always call a tool.";
 const MAX_PENDING = 16000 * 2 * 5; // 5 s of PCM16 while the session opens
 
 export class Listener {
   // send(v): a message to the app. onLive(v): every Live message (transcripts). open (tests): in place of openLive.
   // onAnswer(): a tool call was acted on (each spoken turn ends in exactly one).
-  constructor({ runs, send = () => {}, onLive = () => {}, onFail = () => {}, onAnswer = () => {}, ptt = false, context = null, open = openLive }) {
-    Object.assign(this, { runs, send, onLive, onFail, onAnswer, ptt, context, open });
+  // hosted: listen on the account's Mars-Live (voice-direct, full duplex) rather than the user's own Gemini key.
+  constructor({ runs, send = () => {}, onLive = () => {}, onFail = () => {}, onAnswer = () => {}, ptt = false, context = null, open = openLive, hosted = false, brainMode = "planner", judgeOnly = null }) {
+    // judgeOnly(verdict): only judge the take ({name, text}); the task itself already runs (voice-duplex.js).
+    Object.assign(this, { runs, send, onLive, onFail, onAnswer, ptt, context, open, hosted, brainMode, judgeOnly });
     this.session = null;
     this.pending = [];
     this.pendingBytes = 0;
@@ -57,10 +62,11 @@ export class Listener {
   // Picks the provider and its key (a missing key is refused at once) without opening a session.
   async prepare() {
     const settings = agentSettings(this.runs.rt);
-    const { provider, apiKey } = liveProvider(this.runs.rt.cfg.providers, settings.provider);
+    const { provider, apiKey } = liveProvider(this.runs.rt.cfg.providers, settings.provider, { hosted: this.hosted });
     if (!apiKey) throw new Error(NO_LIVE_KEY);
     this.provider = provider;
     this.apiKey = apiKey;
+    if (this.hosted && this.brainMode === "live") this.brain = provider.name;
     this.off = this.runs.subscribe((ev) => this.event(ev), this.runs.seq);
   }
 
@@ -85,7 +91,7 @@ export class Listener {
   async connect() {
     const s = await this.open({
       provider: this.provider, apiKey: this.apiKey, tools: LISTENER_TOOLS,
-      system: `${LISTENER_PROMPT}${this.ptt ? PTT_NOTE : ""}\n\n${this.state()}`,
+      system: `${LISTENER_PROMPT}${this.judgeOnly ? JUDGE_NOTE : ""}${this.ptt ? PTT_NOTE : ""}\n\n${this.state()}`,
       onMessage: (v) => this.message(v),
       onClose: () => this.reopen(),
     });
@@ -108,6 +114,7 @@ export class Listener {
 
   // The task state in words, for the system instruction and for [context] notes.
   state() {
+    if (this.judgeOnly) return "[No task is running.]"; // the judge's own task is not one the user started
     const a = this.runs.active;
     if (a && !a.result) return `[A task is running: ${(a.said ?? [a.instruction]).join(" / ")}]`;
     if (a?.result) return `[No task is running. The last task was: ${a.instruction}. It ended: ${String(a.result.text ?? "").slice(0, 300)}]`;
@@ -133,6 +140,10 @@ export class Listener {
 
   // Tool calls are dispatched first, so one that ends the take is in flight before its transcript is final.
   message(v) {
+    if (this.hosted && v.usageMetadata) { // what each Mars-Live generation of the listener costs (live-cost.js), for the log
+      const c = liveCredits(v.usageMetadata);
+      if (c) { this.spent = +((this.spent ?? 0) + c.credits).toFixed(3); this.runs.rt?.log?.(`voice listener: generation in ${c.input} out ${c.output} tokens, ${c.credits} credits (session ${this.spent})`); }
+    }
     this.heard = (this.heard ?? "") + (v.serverContent?.inputTranscription?.text ?? "");
     const calls = v.toolCall?.functionCalls ?? [];
     if (calls.length) {
@@ -164,6 +175,7 @@ export class Listener {
   // Runs one tool call against the run manager; returns what the model is told.
   async dispatch(name, args) {
     const runs = this.runs;
+    if (this.judgeOnly) { this.judgeOnly({ name, text: String(args.instruction ?? args.text ?? "") }); return name === "not_for_me" ? "Nothing done." : "Started."; }
     if (runs.rt?.consent?.pending) return "Nothing done: the user is answering a payment question."; // audio.js passes the words on
     try {
       const a = runs.active;
@@ -190,10 +202,12 @@ export class Listener {
       }
       if (name !== "start_task" && name !== "steer_task") return `error: unknown tool ${name}`;
       const follow = name === "steer_task" && a?.result;
-      await assertCanRun(runs, follow ? a.provider : undefined);
+      // brain: the provider that executes a task the listener starts (voice-direct's agent.voiceDirect.brain "live":
+    // the same Mars-Live, as a realtime planner that takes the instruction as text); undefined: the user's planner.
+    await assertCanRun(runs, follow ? a.provider : this.brain);
       // The app starts showing the run before the service names it, as for a typed task.
       this.send({ type: "dispatch", action: follow ? "continue" : "start", text });
-      const run = follow ? runs.steer(a.id, text, this.spokenContext()) : runs.start(text, { context: this.spokenContext(), thread: "continue" });
+      const run = follow ? runs.steer(a.id, text, this.spokenContext()) : runs.start(text, { context: this.spokenContext(), thread: "continue", ...(this.brain && { provider: this.brain }) });
       this.known.add(run.id);
       this.send({ type: "started", run_id: run.id });
       return follow ? "Continued the last task." : "Started.";
