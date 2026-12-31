@@ -61,6 +61,7 @@ public sealed class MicCapture : IDisposable
     public SpeechTrouble LastFailureTrouble { get; private set; } = SpeechTrouble.None;
 
     public MicCapture() => callback = OnWaveIn;
+    internal Action<Action> ScheduleFallback { get; set; } = retry => retry();
 
     public string? Start(Action<byte[]> onPcm, Action<double> onLevel, string? scriptedWavPath = null)
     {
@@ -88,7 +89,12 @@ public sealed class MicCapture : IDisposable
         if (!forceWasapi && EchoCapture.Wanted())
         {
             var e = new EchoCapture();
-            var echoErr = e.Start(onPcm, onLevel, () => { echo = null; StartPlain(forceWasapi); });
+            var echoErr = e.Start(onPcm, onLevel, () => ScheduleFallback(() =>
+            {
+                if (echo != e) return;
+                echo = null;
+                StartPlain(forceWasapi);
+            }));
             if (echoErr is null) { echo = e; CrashLog.Write("voice: mic with echo cancellation", null); return null; }
             e.Dispose();
             CrashLog.Write($"voice: {echoErr}; plain capture", null);
