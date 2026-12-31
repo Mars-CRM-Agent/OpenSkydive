@@ -1,8 +1,10 @@
 // The Voice capsule at the left of the command bar's status row: a GlassDropdown that picks, with
 // checkmarks, the voice input model (Apple on this Mac, Mars Voice in the account's cloud, Doubao streaming ASR
-// 2.0 on Volcengine, realtime audio straight to the agent through Gemini Live, or a local model downloaded in Settings) and, for Apple, the recognition language. Picking Doubao without
-// an App ID and Access Token, or asking for more local models, opens Settings > Voice, where each model
-// is set up. Below the input models, "Voice output" picks the voice Mars speaks in (VoiceOutput.swift).
+// 2.0 on Volcengine, realtime audio straight to the agent through Gemini Live, or a local model downloaded in Settings) and, for Apple, the recognition language.
+// A model that needs a key is offered only once its key is set (founder 2026-12-31): Doubao with an App ID and Access
+// Token, realtime audio with a Gemini Live key (the service's decider.live_audio); Settings > Voice and Settings > Model
+// set them up. Mars Voice keeps its row while signed out: it opens Settings > Account. Asking for more local models
+// opens Settings > Voice. Below the input models, "Voice output" picks the voice Mars speaks in (VoiceOutput.swift).
 import SwiftUI
 
 struct VoiceMenu: View {
@@ -10,6 +12,8 @@ struct VoiceMenu: View {
     @ObservedObject var settings = AppSettings.shared
     @ObservedObject var local = LocalVoiceModels.shared
     @ObservedObject var mars = MarsVoice.shared
+    /// A Gemini Live key is set, so realtime audio can run (GET /health decider.live_audio).
+    var liveKey = false
     /// Opens the Settings window (after Settings > Voice is requested).
     var openSettings: () -> Void
     @State private var open = false
@@ -48,13 +52,8 @@ struct VoiceMenu: View {
             dismiss()
             if mars.available { settings.speechEngine = MarsVoice.engine } else { SettingsView.request(.account); openSettings() }
         }
-        GlassMenuRow(title: Text("Doubao streaming ASR 2.0 · Volcengine"), checked: settings.speechEngine == "doubao",
-                     detail: doubaoReady ? nil : Text("Set up…")) {
-            dismiss()
-            settings.speechEngine = "doubao"
-            if !doubaoReady { showVoiceSettings() }
-        }
-        pick(Text("Realtime audio · Gemini Live"), LiveAudio.engine, dismiss, detail: Text("Direct"))
+        if doubaoReady { pick(Text("Doubao streaming ASR 2.0 · Volcengine"), "doubao", dismiss) }
+        if liveKey { pick(Text("Realtime audio · Gemini Live"), LiveAudio.engine, dismiss, detail: Text("Direct")) }
         ForEach(local.installed) { m in
             pick(Text(verbatim: m.displayName), LocalVoiceModels.prefix + m.id, dismiss, detail: Text("Local"))
         }
