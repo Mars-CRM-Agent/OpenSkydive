@@ -165,22 +165,35 @@ async function browserSocket(found, connect, json) {
 }
 
 // Opens url in a background tab of browser `id` and waits up to timeoutMs for its title: {title, url} or null
-// when the browser has no open DevTools port (the caller then opens it the usual way).
+// when there is no DevTools port. A null title means the tab opened but the page failed.
 export async function openBackground(id, url, { endpoint = null, ports = envPorts(), active = activePort, connect = (u) => new CdpSocket(u), json = httpJson, timeoutMs = 15000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const found = portOf(id, ports, active, endpoint);
   if (!found) return null;
   const ws = await browserSocket(found, connect, json).catch(() => null);
   if (!ws) return null;
+  let created = false;
   try {
     const { targetId } = await ws.send("Target.createTarget", { url, background: true }, 5000);
+    created = true;
     leases.set(id, targetId);
+    const { sessionId } = await ws.send("Target.attachToTarget", { targetId, flatten: true }, 3000);
     const end = Date.now() + timeoutMs;
     for (;;) {
       const { targetInfo: t } = await ws.send("Target.getTargetInfo", { targetId }, 3000);
-      if (t.title && t.title !== t.url && !/^about:blank/.test(t.url)) return { title: t.title, url: t.url };
-      if (Date.now() >= end) return { title: t.title || t.url, url: t.url };
+      // A network error can report the requested URL and a plausible title. Only the
+      // committed main frame distinguishes that error page from a real document.
+      if (t.title && t.title !== t.url && /^https?:\/\//i.test(t.url)) {
+        const { frameTree: { frame } } = await ws.send("Page.getFrameTree", {}, 3000, sessionId);
+        if (frame.unreachableUrl || /^chrome-error:/.test(frame.url)) return { title: null, url: t.url };
+        if (/^https?:\/\//i.test(frame.url)) return { title: t.title, url: t.url };
+      }
+      if (Date.now() >= end) return { title: null, url: t.url };
       await sleep(300);
     }
+  } catch (err) {
+    // Falling back to the OS after creation would open the same address twice.
+    if (!created) throw err;
+    return { title: null, url };
   } finally { ws.close(); }
 }
 

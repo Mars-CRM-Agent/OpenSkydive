@@ -6,15 +6,14 @@
 // (high risk). So open_app takes url or search and hands the address to the browser as a link click
 // would (`open -g -a` on macOS, Start-Process on Windows). Chrome and Edge come to the front when
 // they open a link from outside, so the loop runs this as a foreground action, like activate_app.
-// The result says ok only once a window of that browser shows the page: a new title with the query
-// (a search), or with the site's name or the site in the address bar (a url).
+// A real navigation must be visible even if this title or address was already on screen.
 import { execFile } from "node:child_process";
 import { platform } from "../platform/index.js";
 import { appWindows } from "../wintitles.js";
 import { knownHighRisk } from "../executor/highrisk.js";
 import { browserAllowed, browserOf } from "../executor/browsers.js";
 import { openBackground } from "../web-core/web-cdp.js";
-import { barValue } from "./webcheck.js";
+import { barValue, windowTitle } from "./webcheck.js";
 
 // A Chromium browser that is on and has its DevTools port open (web-cdp.js): the page opens in a background tab.
 const backgroundTab = async (app, url) => {
@@ -26,7 +25,7 @@ const BROWSER = /chrome|chromium|safari|edge|msedge|firefox|brave|opera|vivaldi|
 export const isBrowser = (app) => BROWSER.test(String(app ?? ""));
 
 // A new tab's own title: not a loaded page.
-const BLANK = /^(new tab|untitled|about:blank|start page|favorites|新标签页|新分頁|新索引標籤|起始页|起始頁|個人收藏|个人收藏)?$/i;
+const BLANK = /^(new tab|untitled|无标题|無標題|正在加载[.…]*|正在載入[.…]*|loading[.…]*|about:blank|start page|favorites|新标签页|新分頁|新索引標籤|起始页|起始頁|個人收藏|个人收藏)?$/i;
 
 // The search page of a query in this browser: Edge's own engine is Bing, every other browser's is Google.
 export function searchUrl(app, query) {
@@ -75,54 +74,108 @@ export async function browserTitles(app, os = platform.name) {
   return (await appWindows(app)).map((w) => w.title);
 }
 
-// The page title that shows the address was opened, or null: a title that is not a blank tab and
-// shows more often than before (the same page may already be open in another tab). A search page
-// must also hold the query; a site's page must name the site, unless the address bar (bar, read
-// on macOS) shows its host. When that bar shows the address itself (the host, and the query of a
-// search), a matching title counts even if it was there before: opening a search that a window
-// already shows adds a tab of the same title, so no title is new.
+// Chrome and Edge can include a profile and a zero-width space in the window suffix.
 const SUFFIX = /\s*[-–—]\s*(google chrome|safari|microsoft.? edge|mozilla firefox|brave)\s*$/i;
-export function landedTitle(before, after, { query, host, bar, moved = false } = {}) {
-  const count = (list, t) => list.filter((x) => x === t).length;
-  const squash = (s) => s.toLowerCase().replace(/[\s\p{P}]+/gu, "");
-  // A results page is titled with the query (Google: "Pinterest - Google 搜索", Bing: "Pinterest - 搜索");
-  // one the title cannot spell (an unusual query) still names the engine.
-  const b = String(bar ?? "").toLowerCase();
-  const barHost = !!host && b.includes(host.replace(/^www\./, ""));
-  const barShows = barHost && (!query || squash(decodeURIComponent(b.replace(/\+/g, " "))).includes(squash(query)));
-  // A title that names what was opened: the query of a search, the site's name of a url.
-  const names = (t) => (query ? squash(t).includes(squash(query)) : LABELS(host).some((l) => squash(t).includes(l)));
-  const site = (t) => !host || query || LABELS(host).some((l) => squash(t).includes(l)) || barHost;
-  const shows = (t) => (!query || squash(t).includes(squash(query)) || /google|bing|搜索|搜尋|search/i.test(t.replace(SUFFIX, ""))) && site(t);
-  // A tab still loading is titled with its address (google.com/search?q=Pinterest): not a page yet.
-  const loading = (t) => /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?$/i.test(t.replace(SUFFIX, "").trim());
-  return after.find((t) => !BLANK.test(t.replace(SUFFIX, "").trim()) && !loading(t) && shows(t) && (((barShows || moved) && names(t)) || count(after, t) > count(before, t))) ?? null;
+const squash = (s) => s.toLowerCase().replace(/[\s\p{P}]+/gu, "");
+// Edge appends a changing tab count before the profile name. Neither belongs to the page.
+const bare = (title) => title.replace(/\s+[-–—]\s+[^–—-]+(?=\s+[-–—]\s+microsoft.? edge$)/i, "").replace(SUFFIX, "")
+  .replace(/\s+(?:和另外\s*\d+\s*个页面|和其他\s*\d+\s*個頁面|and \d+ (?:more |other )?(?:pages?|tabs?))$/i, "").trim();
+const loading = (t) => /^(https?:\/\/)?(?:localhost|[\w-]+(?:\.[\w-]+)+)(:\d+)?([/?#]\S*)?$/i.test(t);
+const failure = /^(?:privacy error|this site can.t be reached|problem loading page|server not found|safari can.t open the page|无法访问此网站|无法访问该网页|隐私设置错误|無法連上這個網站|無法開啟網頁)/i;
+
+// Address bars often omit the scheme, www and the final slash. Never match a host in a
+// different site's path, query or userinfo. URLSearchParams also handles malformed escapes.
+function address(bar) {
+  if (!bar) return null;
+  try { return new URL(/^https?:\/\//i.test(bar) ? bar : "https://" + bar); } catch { return null; }
+}
+const domain = (s) => s.toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
+function matches(bar, { host, query, url }) {
+  const actual = address(bar);
+  if (!actual || !host || domain(actual.hostname) !== domain(host)) return false;
+  if (query) return actual.searchParams.get("q")?.toLowerCase() === query.toLowerCase();
+  const target = address(url);
+  if (!target) return true;
+  if (target.port !== actual.port) return false;
+  const path = (u) => u.pathname.replace(/\/$/, "");
+  if (path(target) && path(actual) !== path(target)) return false;
+  return [...target.searchParams].every(([k, v]) => actual.searchParams.has(k, v));
 }
 
-// Whether a poll caught the browser opening a page: a title that was not there before and is a tab still
-// loading (titled with its address), a blank new tab, or one naming what was opened. Windows has no address
-// bar to read, and a second tab of a search a window already shows ends with the same title: the loading
-// title in between is the only sign the page came up again.
-export function movedTitles(before, after, { query, host } = {}) {
-  const squash = (s) => s.toLowerCase().replace(/[\s\p{P}]+/gu, "");
-  const seen = new Set(before);
-  return after.some((t) => {
-    if (seen.has(t)) return false;
-    const bare = t.replace(SUFFIX, "").trim();
-    return BLANK.test(bare) || /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?$/i.test(bare) ||
-      (query ? squash(t).includes(squash(query)) : LABELS(host).some((l) => squash(t).includes(l)));
-  });
+// The bar and the title must come from one window. Count tabs in the browser chrome only,
+// not tabs inside the web page. Safari can reload a URL in place without changing its title.
+function snapshot(state) {
+  const title = windowTitle(state);
+  if (title == null) return null;
+  // Only the first document is the main frame. It can be an error page.
+  const root = /^\t*\d+ document\b.*/m.exec(state)?.[0];
+  const document = /, ID: RootWebArea, Value: (\S+?)(?:, Secondary Actions:|$)/.exec(root)?.[1];
+  let documentDepth = Infinity;
+  const chrome = state.split("\n").filter((line) => {
+    const depth = line.search(/\S/);
+    if (depth > documentDepth) return false;
+    documentDepth = /^\t*\d+ (?:document|html content)\b/.test(line) ? depth : Infinity;
+    return documentDepth === Infinity;
+  }).join("\n");
+  const rows = chrome.split("\n").filter((l) => /^\t*\d+ (?:tab item\b|tab .*?\b(?:TabBarTab\?|close tab))/i.test(l));
+  const tabs = rows.filter((l) => l.includes(bare(title))).length;
+  const busy = /^\t*\d+ button (?:Stop loading|停止载入|停止加载|停止載入)/mi.test(chrome);
+  return { title, bar: document ?? barValue(chrome), tabs, total: rows.length, busy };
 }
 
-// Waits until the browser shows the page: {title} once it does, {title: null, titles} after timeoutMs.
-export async function awaitPage(app, before, { query, host, bar = async () => null, timeoutMs = 15000, every = 400, titles = browserTitles, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+export function landedTitle(before, after, { query, host, url, bar, moved = false } = {}) {
+  const count = (list, t) => list.filter((x) => bare(x) === bare(t)).length;
+  const verified = matches(bar, { query, host, url });
+  if (bar && host && !verified) return null;
+  return after.find((t) => {
+    const page = bare(t);
+    if (!page || BLANK.test(page) || loading(page) || failure.test(page)) return false;
+    if (!moved && count(after, t) <= count(before, t)) return false;
+    if (query) return squash(page).includes(squash(query)) || /google|bing|搜索|搜尋|search/i.test(page);
+    return !host || verified || LABELS(host).some((l) => squash(page).includes(l));
+  }) ?? null;
+}
+
+// Without accessibility, only a transition through the requested address in a single
+// window can establish that an unchanged title belongs to a new navigation.
+export function movedTitles(before, after, target = {}) {
+  if (before.length !== 1 || after.length !== 1 || before[0] === after[0]) return false;
+  const page = bare(after[0]);
+  if (!loading(page)) return false;
+  if (!target.query) return matches(page, target);
+  // The loading title can truncate a query. Its prefix and engine must both match.
+  const prefix = address(page)?.searchParams.get("q");
+  return !!prefix && target.query.startsWith(prefix) && matches(page, { host: target.host });
+}
+
+export async function awaitPage(app, before, { query, host, url, read, prior, timeoutMs = 15000, every = 200, titles = browserTitles, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const end = now() + timeoutMs;
-  let after = [];
-  let moved = false;
+  const target = { query, host, url };
+  let reloading = false, moved = false;
   for (;;) {
-    after = await titles(app);
-    moved ||= movedTitles(before, after, { query, host });
-    const title = landedTitle(before, after, { query, host, moved, bar: host ? await bar(app).catch(() => null) : null });
+    const current = await read?.();
+    const after = current?.bar ? [current.title] : await titles(app);
+    let title;
+    if (current?.bar) {
+      if (/^chrome-error:/.test(current.bar) && prior?.bar !== current.bar) return { title: null, titles: after };
+      const here = matches(current.bar, target);
+      // A title already visible in another window must neither mask a fresh tab
+      // nor count as one just because the user switched to that window.
+      const known = current.id != null && prior?.windows?.length;
+      const previous = known ? prior.windows.filter((w) => w.window === current.id).map((w) => w.title)
+        : prior ? [...before, prior.title] : before;
+      const sameWindow = prior && current.id === prior.id;
+      const alreadyHere = sameWindow && matches(prior.bar, target);
+      if (here && sameWindow && !prior.busy && current.busy) reloading = true;
+      const added = sameWindow && current.total > prior.total && current.tabs > 0 &&
+        (bare(prior.title) !== bare(current.title) || current.tabs > prior.tabs);
+      // An existing tab can finish loading or retitle itself even if the open did nothing.
+      const fresh = added || (sameWindow && reloading && !current.busy) || (sameWindow && prior.bar && !alreadyHere && bare(prior.title) === bare(current.title));
+      if (!alreadyHere || fresh) title = landedTitle(previous, after, { ...target, bar: current.bar, moved: fresh });
+    } else {
+      moved ||= movedTitles(before, after, target);
+      title = landedTitle(before, after, { ...target, moved: moved && after.length === 1 });
+    }
     if (title) return { title };
     if (now() >= end) return { title: null, titles: after };
     await sleep(every);
@@ -130,15 +183,33 @@ export async function awaitPage(app, before, { query, host, bar = async () => nu
 }
 
 // Opens target ({url, query, host} from webTarget) in the browser app and waits for its page.
-// x: the executor (its ax reads the address bar on macOS), or null.
+// x: the executor (its ax reads the browser window without input), or null.
 // The tool's answer: "ok: …" only when a window shows the page, else "error: …" saying what the browser shows.
 export async function openWeb(app, target, { open = platform.openApp, os = platform.name, titles = browserTitles, x = null, timeoutMs, background = backgroundTab } = {}) {
   const bg = await background(app, target.url).catch(() => null);
+  if (bg && !bg.title) return "error: the background tab did not load the requested page.";
   if (bg) return `ok: ${app} opened ${target.query ? `the search for "${target.query}"` : target.url} (${target.url}) in a background tab (no focus taken); the page is "${bg.title}"`;
-  const before = await titles(app, os);
+  const image = os === "win32" ? winImage(app) + ".exe" : app;
+  const read = async () => {
+    if (!x?.ax) return null;
+    try {
+      if (os === "win32") x.unbind?.(image);
+      const page = snapshot(await x.ax(image));
+      if (page && os === "win32") {
+        page.id = x.bindings?.bound(image)?.window;
+        page.windows = x.winRows?.all.get(image);
+      }
+      return page;
+    } catch { return null; }
+  };
+  // The native pid probe never launches a browser. Reuse its window list instead of
+  // starting PowerShell just to collect the same titles before every Windows open.
+  const running = os === "win32" && x?.op ? await x.op("pid", { app: image }, 2000).catch(() => null) : null;
+  const windows = running ? null : await titles(app, os);
+  const prior = (running ? running.pid : windows.length) ? await read() : null;
+  const before = windows ?? prior?.windows?.map((w) => w.title) ?? (prior ? [prior.title] : running.pid ? await titles(app, os) : []);
   await open(os === "win32" ? winImage(app) : app, { url: target.url });
-  const bar = async (a) => (os === "darwin" && x?.ax ? barValue(await x.ax(a)) : null);
-  const page = await awaitPage(app, before, { query: target.query, host: target.host, bar, timeoutMs, titles: (a) => titles(a, os) });
+  const page = await awaitPage(app, before, { ...target, prior, read, timeoutMs, titles: (a) => titles(a, os) });
   const what = target.query ? `the search for "${target.query}"` : target.url;
   if (page.title) return `ok: ${app} opened ${what} (${target.url}); its window now shows the page "${page.title}"`;
   const shown = page.titles?.length ? page.titles.map((t) => `"${t}"`).join(", ") : "no titled window";

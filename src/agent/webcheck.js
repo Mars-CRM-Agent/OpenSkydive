@@ -10,7 +10,7 @@
 // to look again first, once.
 import { isBrowser } from "./weblink.js";
 
-const BAR = /\b(?:text field|combo box|search text field)\s+(?:Description:\s*)?(?:Address and search bar|Address bar|Smart Search field|Search or enter website name|地址和搜索栏|地址栏|智能搜索栏|網址與搜尋列|網址列)(?=[,\s]).*?\bValue: (.*?)(?:, (?:Secondary Actions|Help|ID): |$)/i;
+const BAR = /\b(?:edit|text field|combo box|search text field)\s+(?:Description:\s*)?(?:Address and search bar|Address bar|Smart Search field|Search or enter website name|地址和搜索栏|地址栏和搜索栏|地址栏|智能搜索栏|網址與搜尋列|網址列和搜尋列|網址列)(?=[,\s]).*?\bValue: (.*?)(?:, (?:Secondary Actions|Help|ID): |$)/i;
 const TITLE = /^Window: "(.*)", App:/m;
 // A request to search the web or open a website.
 const WEB_ASK = /搜索|搜一下|查一下|搜尋|打开.{0,20}(网站|网址|网页|官网)|打開.{0,20}(網站|網址|網頁)|访问|訪問|\bsearch\b|\blook up\b|\bgo to\b|\bopen\b.{0,40}\b(site|website|page|url)\b|\.(com|org|net|cn|io)\b/i;
