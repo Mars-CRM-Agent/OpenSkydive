@@ -31,8 +31,9 @@ export function withBuiltinNames(terms = []) {
 
 /**
  * The same names as a note for a voice model that hears the audio itself (voice-duplex.js: brain and judge). Without
- * one it heard "Temu" as 题目 or 积木 and "Edge" as Ashley. `apps`: names of installed apps. It goes into a system
- * instruction, never into the run's words: the guards read those as what the user said.
+ * one it heard "Temu" as 题目 or 积木 and "Edge" as Ashley. `apps`: the running apps, which the model is told of anyway;
+ * the whole installed list would be sent out with every take. It never joins the run's words: the guards read those as
+ * what the user said.
  */
 export function nameHint(apps = []) {
   return "App and site names are often misheard. Names the user may say: " + withBuiltinNames(["Edge", "Chrome", ...apps]).join(", ") + ". " +

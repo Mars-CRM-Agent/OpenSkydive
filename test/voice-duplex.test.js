@@ -93,3 +93,19 @@ test("a take judged talk ends at once; an instruction judged before the release 
   assert.equal(early.out.some((v) => v.type === "end"), false, "the brain's last subtitle still comes");
   h.s.close(); early.s.close();
 });
+
+test("the brain and the judge get the names to listen for; the run's own words do not", async () => {
+  const { nameHint } = await import("../src/voice/names.js");
+  const h = harness(); let judgeNames, words;
+  const start = h.s.runs.start, make = h.s.makeListener;
+  h.s.runs.start = (text, o) => { words = text; return start(text, o); };
+  h.s.makeListener = (o) => { judgeNames = o.names; return make(o); };
+  h.s.runs.rt.apps = { known: [{ name: "Zed", running: true }, { name: "Secret Diary", running: false }] };
+  h.s.start(); h.s.message(loud());
+  assert.match(judgeNames, /Temu/); assert.match(judgeNames, /Zed/);
+  assert.doesNotMatch(judgeNames, /Secret Diary/, "only running apps, which the model is told of anyway");
+  assert.equal(h.run.brain.nameNote, judgeNames);
+  assert.doesNotMatch(words, /Temu/, "the guards read the run's words as the user's");
+  assert.match(nameHint(), /Leave every other word as said/);
+  h.s.close();
+});

@@ -60,7 +60,7 @@ export class RealtimeBrain {
     this.onLive = null; // every Live message, for the voice route (input transcription)
     this.onCancel = null; // Live cancelled the calls whose steps are running (the user spoke)
     this.onVoice = null; // every Live message, for the spoken feedback (voiceout.js)
-    this.names = null; // a note of app and site names for a session that hears the user (voice/names.js nameHint)
+    this.nameNote = null; // a note of app and site names for a session that hears the user (voice/names.js nameHint)
     this.listen = false; // voice-direct.js: the first turn waits for the user's speech instead of asking with text
   }
 
@@ -125,7 +125,7 @@ export class RealtimeBrain {
     await whenOpen(ws, this.name);
     this.onOpen?.(); // runs.js logs each live session opened (the live gate's evidence, live-gate.js)
     const base = messages.find((m) => m.role === "system")?.content;
-    const system = base && [this.modality === "AUDIO" ? spokenBase(base) : base, this.video && VIDEO_NOTE, this.modality === "AUDIO" && [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" "), this.names].filter(Boolean).join("\n\n");
+    const system = base && [this.modality === "AUDIO" ? spokenBase(base) : base, this.video && VIDEO_NOTE, this.modality === "AUDIO" && [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" ")].filter(Boolean).join("\n\n");
     const setup = {
       model: this.model,
       generationConfig: { responseModalities: [this.modality], ...(this.modality === "AUDIO" && speechConfig(this.speech)) },
@@ -186,13 +186,15 @@ export class RealtimeBrain {
     const parts = fresh.filter((m) => (m.role === "user" && (reconnect || m.meta?.kind !== "voice")) || (reconnect && m.role === "tool"))
       .flatMap((m) => (m.role === "tool" ? [{ text: `Tool result: ${m.content}` }] : toParts(m.content)));
     if (this.video && this.frameAt && responses.length && !parts.length) parts.push({ text: VIDEO_TURN });
+    // Listening (voice-direct.js): the run's text is context only; the user's speech completes the turn. The names go right
+    // beside it: at either end of the long system instruction the model still heard "Temu" as 积木 (bench brain.js).
+    const hear = this.listen && reconnect; // once: a session reopened later in the run goes on as usual
+    this.listen = false;
+    if (hear && this.nameNote) parts.push({ text: this.nameNote });
     // The newest frame rides in the user turn itself: realtimeInput is not ordered against client
     // content, and a turn sent after a frame took it in only 3 to 5 times in 10 (TextEdit code word).
     if (parts.length && this.frameAt) { parts.push({ inlineData: this.frame }); this.frameAt = null; }
     if (responses.length) this.ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
-    // Listening (voice-direct.js): the run's text is context only; the user's speech completes the turn.
-    const hear = this.listen && reconnect; // once: a session reopened later in the run goes on as usual
-    this.listen = false;
     if (parts.length) this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts }], turnComplete: !hear } }));
     if (process.env.OPENSKYDIVE_LIVE_TRACE === "1") this.onTrace?.(`sent ${responses.length} tool responses, user turn: ${JSON.stringify(parts.map((p) => p.text ?? "[frame]")).slice(0, 600)}`);
     let out = "";

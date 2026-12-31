@@ -1882,10 +1882,10 @@
         }
       ],
       "terms": [
-        "闲鱼|goofish"
+        "闲鱼|goofish|2\\.taobao"
       ],
       "done": {
-        "tool_args": "闲鱼|goofish"
+        "tool_args": "闲鱼|goofish|2\\.taobao"
       }
     },
     {
@@ -2090,10 +2090,10 @@
         }
       ],
       "terms": [
-        "题目"
+        "题目|notepad|记事本"
       ],
       "done": {
-        "tool_args": "题目"
+        "tool_args": "题目|notepad|记事本"
       }
     },
     {

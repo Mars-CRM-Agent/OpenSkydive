@@ -9,6 +9,7 @@
 import { DirectSession } from "./voice-direct.js";
 import { Listener } from "./listener.js";
 import { liveCredits } from "./live-cost.js";
+import { nameHint } from "../voice/names.js";
 
 export const VERDICT_WAIT_MS = 8000; // after the take ended, no verdict: talk
 export const TALK = "the user was not talking to the computer: do nothing and say nothing";
@@ -23,13 +24,15 @@ export class DuplexSession extends DirectSession {
   judge(pcm) {
     if (!this.listener) {
       this.t0 = this.now();
-      this.listener = this.makeListener({ runs: this.runs, ptt: false, hosted: true, // no "always meant for the computer" note: judging that is its job
+      const names = nameHint((this.runs.rt?.apps?.known ?? []).filter((a) => a.running && !a.agent).map((a) => a.name).slice(0, 20));
+      this.listener = this.makeListener({ runs: this.runs, ptt: false, hosted: true, names, // no "always meant for the computer" note: judging that is its job
         judgeOnly: (v) => this.verdict(v),
         send: () => {}, onLive: () => {}, onFail: (e) => { this.log(`voice duplex: judge failed (${e.message})`); this.verdict({ name: "failed" }); } });
       this.listener.start().catch((e) => { this.log(`voice duplex: judge did not open (${e.message})`); this.verdict({ name: "failed" }); });
       this.open();
       if (this.run) {
         // What the brain's generations cost, talk or task, for the log (live-cost.js prices them as the relay does).
+        this.run.brain.nameNote = names;
         const brain = this.run.brain, before = brain.onUsage, run = this.run;
         let credits = 0, n = 0;
         brain.onUsage = (u, turns) => { const c = liveCredits(u); if (c) { credits += c.credits; n++; } before?.(u, turns); };

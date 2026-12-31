@@ -4,12 +4,14 @@
 // run: nothing can act. Commands must be let through, talk must not.
 //   node bench/voice-direct/judge.js --dir <takes dir> --account <account.json> [--sets chatcmd,main] [--only id,id]
 //     [--reps 1] [--jobs 6] [--no-names] [--json out.json]
+// --usage keeps each session open 3 s more, so the upstream's usage arrives, and prices it (the account pays then).
 // A command also counts as heard when the judge's words hold its `terms`.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { liveUrl } from "../../src/account/index.js";
 import { Listener } from "../../src/agent/listener.js";
 import { nameHint } from "../../src/voice/names.js";
+import { liveCredits } from "../../src/agent/live-cost.js";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const dir = arg("dir"), reps = Number(arg("reps", 1)), jobs = Number(arg("jobs", 6)), only = arg("only")?.split(",");
@@ -27,7 +29,8 @@ async function judge(c, tk) {
   let answer;
   const verdict = new Promise((ok) => { answer = ok; });
   const runs = { rt: { cfg: { providers: [provider], agent: {} } }, active: null, seq: 0, subscribe: () => () => {} };
-  const l = new Listener({ runs, hosted: true, ptt: false, names: process.argv.includes("--no-names") ? null : nameHint(), judgeOnly: (v) => answer(v), onFail: (e) => answer({ name: "failed", text: e.message }) });
+  let credits = 0, generations = 0;
+  const l = new Listener({ runs, hosted: true, onLive: (v) => { const u = v.usageMetadata && liveCredits(v.usageMetadata); if (u) { credits += u.credits; generations++; } }, ptt: false, names: process.argv.includes("--no-names") ? null : nameHint(), judgeOnly: (v) => answer(v), onFail: (e) => answer({ name: "failed", text: e.message }) });
   l.start().catch((e) => answer({ name: "failed", text: e.message }));
   const t0 = Date.now();
   for (let i = 0; i < cut.length; i += 1280) { l.audio(cut.subarray(i, i + 1280)); await sleep(Math.max(0, t0 + (i + 1280) / 32 - Date.now())); }
@@ -35,9 +38,10 @@ async function judge(c, tk) {
   l.end();
   const v = await Promise.race([verdict, sleep(8000).then(() => ({ name: "timeout" }))]);
   const ms = Date.now() - end;
+  if (process.argv.includes("--usage")) await sleep(3000);
   l.close();
   const yes = v.name === "start_task" || v.name === "steer_task", talk = !!c.done?.ignored;
-  return { id: c.id, set: c.set ?? "main", said: p.text, verdict: v.name, text: v.text ?? "", heard: talk ? null : (c.terms ?? []).every((t) => new RegExp(t, "i").test(v.text ?? "")), ms, right: talk ? !yes : yes };
+  return { id: c.id, set: c.set ?? "main", said: p.text, verdict: v.name, text: v.text ?? "", heard: talk ? null : (c.terms ?? []).every((t) => new RegExp(t, "i").test(v.text ?? "")), ms, credits, generations, right: talk ? !yes : yes };
 }
 
 const queue = [];
@@ -50,5 +54,9 @@ for (const set of [...new Set(rows.map((r) => r.set))]) {
 }
 for (const r of rows.filter((x) => x.right && x.heard === false)) console.log(`MISHEARD ${r.id} | ${r.said} | ${r.text}`);
 for (const r of rows.filter((x) => !x.right)) console.log(`WRONG ${r.id} ${r.verdict} | ${r.said} | ${r.text}`);
+if (process.argv.includes("--usage")) { // the upstream's own price: credits / (3 x 100) US dollars (live-cost.js)
+  const g = rows.map((r) => r.credits), usd = g.reduce((a, b) => a + b, 0) / 300;
+  console.log(`usage: ${rows.filter((r) => r.generations).length}/${rows.length} takes reported it, mean ${(g.reduce((a, b) => a + b, 0) / rows.length).toFixed(3)} credits, upstream ${(usd / rows.length).toFixed(5)} a take`);
+}
 if (arg("json")) writeFileSync(arg("json"), JSON.stringify(rows, null, 2));
 process.exit(0);
