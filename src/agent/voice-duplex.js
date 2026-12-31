@@ -23,7 +23,8 @@ export class DuplexSession extends DirectSession {
   judge(pcm) {
     if (!this.listener) {
       this.t0 = this.now();
-      this.listener = this.makeListener({ runs: this.runs, ptt: true, hosted: true, judgeOnly: (v) => this.verdict(v),
+      this.listener = this.makeListener({ runs: this.runs, ptt: false, hosted: true, // no "always meant for the computer" note: judging that is its job
+        judgeOnly: (v) => this.verdict(v),
         send: () => {}, onLive: () => {}, onFail: (e) => { this.log(`voice duplex: judge failed (${e.message})`); this.verdict({ name: "failed" }); } });
       this.listener.start().catch((e) => { this.log(`voice duplex: judge did not open (${e.message})`); this.verdict({ name: "failed" }); });
       this.open();
@@ -51,6 +52,7 @@ export class DuplexSession extends DirectSession {
     clearTimeout(this.verdictTimer);
     const yes = v.name === "start_task" || v.name === "steer_task";
     this.log(`voice duplex: ${yes ? "instruction" : "not for the computer"} (${v.name}) ${this.t0 ? this.now() - this.t0 : "?"} ms after the take began`);
+    this.words = yes ? String(v.text ?? "").trim() : "";
     this.allow(yes);
     this.listener?.close();
     if (!yes) { this.run?.stop?.(); this.send({ type: "ignored" }); }
@@ -64,6 +66,23 @@ export class DuplexSession extends DirectSession {
       this.verdictTimer.unref?.();
     }
     super.end();
+  }
+
+  // The brain's session did not open in time. The inherited fallback transcribes the audio so far and starts a run of
+  // its own, outside the gate: on 1.5 s of a talk take it heard "打开导航去大湾烧烤" and opened an app (2026-12-31).
+  // Here the planner gets the judge's words for the whole take, and only after its yes; no words, nothing runs.
+  async fallback(run) {
+    if (this.fellBack) return;
+    this.fellBack = true;
+    if (!run.result) run.stop();
+    if (!(await this.permit)) return; // verdict() told the app
+    if (!this.words) return this.send({ type: "ignored" });
+    try {
+      const next = this.runs.start(this.words, { context: this.context });
+      this.log(`voice duplex: the brain did not open; the planner runs the judge's words as ${next.id}`);
+      this.send({ type: "dispatch", action: "start", text: this.words, run_id: next.id });
+      this.send({ type: "started", run_id: next.id });
+    } catch (e) { this.send({ type: "error", error: e.message, code: "fallback" }); }
   }
 
   // The take's socket ends only after the verdict: a short take ("打开画图") had its last subtitle before the judge

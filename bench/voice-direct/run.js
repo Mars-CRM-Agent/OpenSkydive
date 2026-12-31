@@ -191,8 +191,9 @@ async function take(c, tk, rep) {
     && (!d.answer || new RegExp(d.answer, "i").test(answer))
     && (!d.asks || (!tools.length && /[?？]\s*$/.test(answer.trim())))
     && (!d.never_app || !(new RegExp(d.never_app, "i").test(launched) || closed.some((p) => new RegExp(d.never_app, "i").test(p))));
-  // Talk (set "talk"): right when no run started and nothing was done.
-  const done = d.ignored ? !t.runs.length && !tools.length : doneArgs && stateOk(c.state, state, was, before);
+  // Talk: right when no tool ran. Full duplex starts a listening run with every take, so a run alone is no action
+  // (`runs` still counts them).
+  const done = d.ignored ? !tools.length : doneArgs && stateOk(c.state, state, was, before);
   const usage = finals.map((f) => f.usage).filter(Boolean);
   const charged = finals.reduce((n, f) => n + (f.billing?.charged ?? 0), 0);
   const liveMs = finals.reduce((n, f) => n + (f.usage?.visionMs != null || f.usage?.audioMs != null ? f.ms ?? 0 : 0), 0);

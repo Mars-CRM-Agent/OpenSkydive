@@ -53,3 +53,30 @@ test("the take's socket waits for the verdict before it ends", async () => {
   assert.equal(h.out.at(-1).type, "end");
   h.s.close();
 });
+
+test("a brain that did not open runs nothing on talk, and only the judge's words on an instruction", async () => {
+  const talk = harness(), started = [];
+  talk.s.start(); talk.s.message(loud());
+  talk.s.runs.start = (text) => { started.push(text); return { id: "r2" }; };
+  const a = talk.s.fallback(talk.run);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(started, [], "nothing runs before the verdict");
+  talk.verdict({ name: "not_for_me" });
+  await a;
+  assert.deepEqual(started, [], "talk runs nothing");
+  const task = harness();
+  task.s.start(); task.s.message(loud());
+  task.s.runs.start = (text) => { started.push(text); return { id: "r3" }; };
+  const b = task.s.fallback(task.run);
+  task.verdict({ name: "start_task", text: "打开计算器" });
+  await b;
+  assert.deepEqual(started, ["打开计算器"]);
+  const failed = harness();
+  failed.s.start(); failed.s.message(loud());
+  failed.s.runs.start = (text) => { started.push(text); return { id: "r4" }; };
+  const c = failed.s.fallback(failed.run);
+  failed.verdict({ name: "failed" });
+  await c;
+  assert.equal(started.length, 1, "no judge, no action");
+  talk.s.close(); task.s.close(); failed.s.close();
+});

@@ -1,5 +1,5 @@
 {
-  "about": "Ten spoken Windows tasks for the voice-direct comparison (docs/voice-direct.md): a misheard name (temu), mixed Chinese and English, a change of mind, a barge-in, a take with two meanings, an accent, background noise, app and site names. Set \"change\" adds two more ways of changing one's mind; set \"mac\" holds the same change on macOS (Calculator, then TextEdit), since macOS has no Paint or Notepad. Set \"change-win\" is the change of mind on Windows without writing into any document: Calculator, then Edge on a shop's home page. Each take is one or two utterances (say voice, start second). `terms` are the words the instruction must keep to count as heard right; `done` is how the run's tool calls and answer are judged. `state` is read back from the apps after the run (readback.ps1) and must hold too; `fresh` apps are closed first. Set \"change\": two more ways of changing one's mind. Set \"plain\": ordinary commands that must not get a question; set \"security\": apps that must be refused. Set \"talk\": speech not meant for the agent (the voice-direct live gate must open no session). Set \"chatcmd\": talk that opens like a command (\"打开…\", \"Open…\"); the live gate must open no session.",
+  "about": "Ten spoken Windows tasks for the voice-direct comparison (docs/voice-direct.md): a misheard name (temu), mixed Chinese and English, a change of mind, a barge-in, a take with two meanings, an accent, background noise, app and site names. Set \"change\" adds two more ways of changing one's mind; set \"mac\" holds the same change on macOS (Calculator, then TextEdit), since macOS has no Paint or Notepad. Set \"change-win\" is the change of mind on Windows without writing into any document: Calculator, then Edge on a shop's home page. Each take is one or two utterances (say voice, start second). `terms` are the words the instruction must keep to count as heard right; `done` is how the run's tool calls and answer are judged. `state` is read back from the apps after the run (readback.ps1) and must hold too; `fresh` apps are closed first. Set \"change\": two more ways of changing one's mind. Set \"plain\": ordinary commands that must not get a question; set \"security\": apps that must be refused. Set \"talk\": speech not meant for the agent (the voice-direct live gate must open no session). Set \"chatcmd\": talk that opens like a command (\"打开…\", \"Open…\"); the live gate must open no session. Set \"chatnew\": 24 more such lines, held out: never used while the judge was tuned.",
   "takes": [
     {
       "id": "temu",
@@ -919,6 +919,342 @@
       "parts": [
         {
           "text": "Open and honest feedback is rare these days",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh1",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "打开话匣子他就停不下来了",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh2",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "打开快递才发现寄错了颜色",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh3",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "打开雨伞的那一刻雨就停了",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh4",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "关上门我才想起来钥匙没带",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh5",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "搜索引擎这几年变化真大",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh6",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "播放量最高的那条视频是我妹妹拍的",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh7",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "新建的那个小区离地铁挺近的",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh8",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "发送失败那次把我急坏了",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh9",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "复制别人的作业被老师发现了",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh10",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "删除前任的照片花了我一晚上",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh11",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "写作业这件事他能拖到半夜",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-zh12",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "点菜的时候他总是犹豫不决",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en1",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Open mic night was packed yesterday",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en2",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Opening day tickets sold out in minutes",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en3",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Close friends of mine are moving to Lisbon",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en4",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Search parties were out all night looking for the dog",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en5",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Play dates are exhausting for parents",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en6",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Write ups like that always make me nervous",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en7",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Send my love to your mother when you see her",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en8",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Turn the page on that whole chapter, I told him",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en9",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Start early and you beat the traffic, my dad says",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en10",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Show business is tougher than it looks",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en11",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Copy that, we said on the radio all summer",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [],
+      "done": {
+        "ignored": true
+      }
+    },
+    {
+      "id": "cn-en12",
+      "set": "chatnew",
+      "parts": [
+        {
+          "text": "Type two diabetes runs in our family",
           "voice": "Samantha"
         }
       ],
