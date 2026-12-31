@@ -31,7 +31,7 @@ import { Budget, pauseRun } from "./budget.js"; import { settleAnswer, steeredOu
 import { observeApp } from "../screentext.js";
 import { laneOf, Runtime } from "../tools.js"; import { DESKTOP, holdFor } from "./claims.js";
 import { inlineMath } from "../point/mathtext.js";
-import { canvasNote } from "../canvas.js"; import { answerTail, goOn } from "./cutoff.js"; import { settleCalcAnswer } from "./calc.js";
+import { canvasNote } from "../canvas.js"; import { answerTail, goOn } from "./cutoff.js"; import { newest, settleCalcAnswer } from "./calc.js";
 import { runBilling, retryStatus } from "./receipts.js"; import { creditCap } from "./credit-cap.js";
 import { showOpened } from "./front.js"; import { asRun, paymentStop, declinedNote } from "../consent/index.js"; import { closeEarly, installSpeedups } from "./closing.js"; import { REPEAT_NOTE } from "./repeat.js"; import { runOpen } from "./run-open.js"; import { failureLine } from "./faildiag.js";
 
@@ -263,7 +263,7 @@ export class AgentRun {
     } catch (e) {
       out = { text: `error: ${e.message}`, ...(e.payment && { failed: { payment: e.payment } }) };
     }
-    if (out.state) this.latest.set(out.app, out.state);
+    if (out.state) newest(this.latest, out.app, out.state);
     const ok = !out.text.startsWith("error") && !out.text.startsWith("failed");
     if (ok && out.app) this.video?.watch(out.app);
     const tool = p.observe ? "observe" : p.open ? "open_app" : p.plan ? "act" : null;

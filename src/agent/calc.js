@@ -64,6 +64,12 @@ export async function calcPrecedenceRefusal(aim, app, id, text) {
   return `Windows Calculator is in Standard mode, which evaluates left-to-right without operator precedence (typing "${text}" gives the wrong answer). Either switch Calculator to Scientific mode (open the navigation menu and choose Scientific) or enter higher-precedence operations first (for example, multiply or divide before adding)`;
 }
 
+/**
+ * Keeps `latest` (app -> newest state) in the order the states were read. One app can be in it under two names: a run
+ * looked at "Calculator", typed under its app id, and the check below read the older "0" (test PC, 2027-01-01).
+ */
+export function newest(latest, app, state) { latest.delete(app); latest.set(app, state); }
+
 const cleanNum = (raw) => {
   const s = String(raw ?? "").replace(/[,\s\u200e\u200f\u00a0]/g, "").replace(/[−–]/g, "-");
   return /^-?\d+(?:\.\d+)?$/.test(s) ? s : null;
@@ -96,7 +102,7 @@ const hasDisplayNumber = (text, num) => {
  */
 export function settleCalcAnswer(run, text) {
   if (!run?.latest?.size) return null;
-  let state = null;
+  let state = null; // the one read last, whichever name it was read under
   for (const [app, s] of run.latest) if (isCalculator(app)) state = s;
   const displayed = readCalculatorDisplay(state);
   if (displayed == null) return null;
