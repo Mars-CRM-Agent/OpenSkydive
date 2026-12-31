@@ -17,6 +17,11 @@ test("a site that is not the word the judge heard is asked about", () => {
   }
 });
 
+test("the subtitle counts too, unless its word only spells the same sound", () => {
+  assert.match(unclearName(["打开 Temu 后台", "打开 Turn 后台。"], ...open("https://kuajing.temu.com/")) ?? "", /"Turn"/);
+  for (const sub of ["打开 Tim 。", "打开题目后台。", "Open Temu in the browser.", undefined]) assert.equal(unclearName(["打开 Temu", sub], ...open("https://www.temu.com/")), null, sub);
+});
+
 test("names that fit, known sites, Chinese names and other tools go ahead", () => {
   for (const [w, c] of [["打开 Temu 后台", open("https://seller.temu.com/")], ["打开 Temu 后台", open("https://seller.kuajingmaihuo.com")], ["打开 Turn 后台", find("Turn 后台")], ["打开 Turn 后台", open("https://turn.com/login")],
     ["打开 gmail", open("https://mail.google.com")], ["打开积木后台", open("https://seller.temu.com/")], ["在浏览器里打开拼多多", open("pinduoduo.com")], ["在 Edge 里搜一下 Shopee Seller Centre", find("Shopee Seller Centre")],

@@ -50,7 +50,7 @@ export class DuplexSession extends DirectSession {
         const prev = this.run.gate;
         this.run.gate = async (name, args, signal) => {
           if (!(await this.permit)) return TALK;
-          if (!run.refusal && run.heardOnce && (run.refusal = unclearName(this.words, name, args))) this.log("voice duplex: the two hearings name different sites; the brain asks");
+          if (!run.refusal && run.heardOnce && (run.refusal = unclearName([this.words, run.said?.[1]], name, args))) this.log("voice duplex: the hearings name different sites; the brain asks");
           return run.refusal ?? (prev ? prev(name, args, signal) : null);
         };
       }

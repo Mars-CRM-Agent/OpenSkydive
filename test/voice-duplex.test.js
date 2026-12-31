@@ -129,7 +129,8 @@ test("the two hearings name different sites: every call is refused with a questi
   const h = harness();
   h.s.start(); h.s.message(loud());
   const pending = h.run.gate("open_app", { app: "browser", url: "https://seller.temu.com/" });
-  h.verdict({ name: "start_task", text: "打开 Turn 后台" });
+  h.run.said.push("(placeholder)", "打开 Turn 后台。"); // the subtitle, in before the call
+  h.verdict({ name: "start_task", text: "打开 Temu 后台" });
   assert.match(await pending, /Ask the user one short question/);
   assert.match(await h.run.gate("open_app", { app: "Notepad.exe" }), /not heard clearly/, "nothing else instead");
   h.s.bind(h.run, "steer");
