@@ -28,9 +28,6 @@ sealed partial class MagnifierSource
     [StructLayout(LayoutKind.Sequential)]
     struct BITMAPINFOHEADER { public int Size, Width, Height; public short Planes, BitCount; public int Compression, SizeImage, XPels, YPels, ClrUsed, ClrImportant; }
 
-    /// <summary>The desktop under the bar window just before this show's magnifier appears (null until a resume).</summary>
-    byte[]? preshow;
-
     /// <summary>
     /// Takes a <see cref="ResumeGate.Cols"/> x <see cref="ResumeGate.Rows"/> thumbnail of the screen under the bar window
     /// while it still shows nothing (its region stays empty until the first frame) and the magnifier is hidden, for
@@ -38,27 +35,32 @@ sealed partial class MagnifierSource
     /// </summary>
     bool Preshow()
     {
-        preshow = null;
-        Volatile.Write(ref shownAt, long.MaxValue); // nothing is drawn until Resume says from when
+        Volatile.Write(ref shownAt, long.MaxValue); // nothing is drawn before the thumbnail is there to check it against
+        byte[]? desktop = null;
         var p = new POINT();
-        if (!ClientToScreen(target.Hwnd, ref p) || !GetClientRect(target.Hwnd, out var rc) || rc.R <= 0 || rc.B <= 0) return true;
+        if (!ClientToScreen(target.Hwnd, ref p) || !GetClientRect(target.Hwnd, out var rc) || rc.R <= 0 || rc.B <= 0) return true; // Follow draws nothing then either
         nint screen = GetDC(0), mem = CreateCompatibleDC(screen), bmp = CreateCompatibleBitmap(screen, ResumeGate.Cols, ResumeGate.Rows);
         try
         {
             var old = SelectObject(mem, bmp);
             SetStretchBltMode(mem, 4); // HALFTONE
-            StretchBlt(mem, 0, 0, ResumeGate.Cols, ResumeGate.Rows, screen, p.X, p.Y, rc.R, rc.B, 0x40CC0020); // SRCCOPY | CAPTUREBLT
+            StretchBlt(mem, 0, 0, ResumeGate.Cols, ResumeGate.Rows, screen, p.X, p.Y, rc.R, rc.B, 0x00CC0020); // SRCCOPY
             SelectObject(mem, old);
             var info = new BITMAPINFOHEADER { Size = 40, Width = ResumeGate.Cols, Height = -ResumeGate.Rows, Planes = 1, BitCount = 32 };
             var bits = new byte[ResumeGate.Cols * ResumeGate.Rows * 4];
-            if (GetDIBits(mem, bmp, 0, ResumeGate.Rows, bits, ref info, 0) == ResumeGate.Rows) preshow = bits;
+            if (GetDIBits(mem, bmp, 0, ResumeGate.Rows, bits, ref info, 0) == ResumeGate.Rows) desktop = bits;
         }
         finally { DeleteObject(bmp); DeleteDC(mem); ReleaseDC(0, screen); }
+        if (desktop is not null) gate.ArmExpect(desktop);
+        // With the gate armed, frames count from here: one that matches the desktop shows the bar at once, without
+        // waiting for the rest of the resume. Without a thumbnail Resume opens it, after the magnifier has repainted.
+        if (desktop is not null) Volatile.Write(ref shownAt, SystemNow());
         return true;
     }
 
-    /// <summary>When this show resumed a parked session (system-relative, 100 ns ticks); frames stamped earlier are stale.</summary>
+    /// <summary>When this show began to resume a parked session (system-relative, 100 ns ticks); frames stamped earlier are stale.</summary>
     long shownAt;
+    (int W, int H) resumedSize;
 
     /// <summary>Now on the clock of <c>Direct3D11CaptureFrame.SystemRelativeTime</c> (QueryPerformanceCounter, 100 ns ticks).</summary>
     static long SystemNow() => (long)(Stopwatch.GetTimestamp() * (10_000_000.0 / Stopwatch.Frequency));
@@ -68,16 +70,18 @@ sealed partial class MagnifierSource
         !active || frame.SystemRelativeTime.Ticks < Volatile.Read(ref shownAt);
 
     /// <summary>
-    /// Shows the parked session again (after <see cref="Follow"/> moved and showed the magnifier): the magnifier paints at
-    /// its new place now, so every frame stamped from here on shows it.
+    /// Finishes showing the parked session again (after <see cref="Follow"/> moved and showed the magnifier): the
+    /// magnifier paints at its new place now. Frames are already accepted, each checked by <see cref="Preshow"/>'s gate.
     /// </summary>
     void Resume()
     {
-        // The pool still has the size of the last show (or of the hidden 1 px window when prewarmed).
-        if (placed.W > 0) lock (captureGate) pool?.Recreate(device, Windows.Graphics.DirectX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, new Windows.Graphics.SizeInt32 { Width = placed.W, Height = placed.H });
+        // The pool still has the size of the last show (or of the hidden 1 px window when prewarmed). Not recreated for the
+        // same size, which would throw away the frames already on their way; one grown since is matched in DrawFrame.
+        var size = (placed.W, placed.H);
+        if (placed.W > 0 && size != resumedSize) lock (captureGate) pool?.Recreate(device, Windows.Graphics.DirectX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, new Windows.Graphics.SizeInt32 { Width = placed.W, Height = placed.H });
+        resumedSize = size;
         UpdateWindow(mag);
-        if (preshow is { } desktop) gate.ArmExpect(desktop);
-        Volatile.Write(ref shownAt, SystemNow());
+        if (Volatile.Read(ref shownAt) == long.MaxValue) Volatile.Write(ref shownAt, SystemNow());
         LiquidGlass.Trace("magnifier capture resumed");
     }
 
