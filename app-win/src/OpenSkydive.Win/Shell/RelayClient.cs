@@ -50,6 +50,9 @@ public sealed class RelaySetResult
 {
     [JsonPropertyName("ok")] public bool? Ok { get; set; }
     [JsonPropertyName("error")] public string? Error { get; set; }
+    /// <summary>A refused input's code and the values it names (src/providers.js ProviderInputError), worded by RelayParts.InputError.</summary>
+    [JsonPropertyName("code")] public string? Code { get; set; }
+    [JsonPropertyName("params")] public Dictionary<string, string>? Params { get; set; }
     [JsonPropertyName("test")] public RelayTest? Test { get; set; }
     [JsonPropertyName("switched")] public string? Switched { get; set; }
 }

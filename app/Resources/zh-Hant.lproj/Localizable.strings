@@ -1121,3 +1121,14 @@
 "Say the amount, or click Pay" = "說出金額，或點「付款」";
 "Could not find the file to save" = "找不到要儲存的檔案";
 "Milk, eggs, oats" = "牛奶、雞蛋、燕麥";
+
+/* Relay input errors (src/providers.js ProviderInputError, issue #442) */
+"The name can use only English letters, digits, “.”, “_” and “-”, up to 48, and must start with a letter or digit." = "名稱只能使用英文字母、數字、「.」、「_」和「-」，最多 48 個，並且以字母或數字開頭。";
+"“%@” is reserved for the hosted model. Pick another name." = "「%@」是託管模型的保留名稱，請換一個名稱。";
+"“%@” is too close to the existing “%@”. Pick another name." = "「%1$@」與現有的「%2$@」太接近，請換一個名稱。";
+"The fallback must be a list of saved names." = "備用項必須是已儲存名稱的清單。";
+"It cannot fall back to itself. Pick another one under “If it fails, use”." = "不能把自己設為備用。請在「失敗時改用」中另選一個。";
+"The fallback “%@” is not saved here. Pick another one under “If it fails, use”." = "備用項「%@」未在這裡儲存。請在「失敗時改用」中另選一個。";
+"Enter the full Base URL, such as https://relay.example.com/v1." = "請輸入完整的 Base URL，例如 https://relay.example.com/v1。";
+"The Base URL must start with http:// or https://." = "Base URL 必須以 http:// 或 https:// 開頭。";
+"Enter a Base URL and a model to add it." = "請填寫 Base URL 和模型後再新增。";

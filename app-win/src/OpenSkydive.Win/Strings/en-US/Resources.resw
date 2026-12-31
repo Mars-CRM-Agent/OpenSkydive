@@ -682,6 +682,15 @@
   <data name="Relay_Edit" xml:space="preserve"><value>Edit</value></data>
   <data name="Relay_Use" xml:space="preserve"><value>Use</value></data>
   <data name="Relay_Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="Relay_Err_name_invalid" xml:space="preserve"><value>The name can use only English letters, digits, “.”, “_” and “-”, up to 48, and must start with a letter or digit.</value></data>
+  <data name="Relay_Err_name_reserved" xml:space="preserve"><value>“{0}” is reserved for the hosted model. Pick another name.</value></data>
+  <data name="Relay_Err_name_too_close" xml:space="preserve"><value>“{0}” is too close to the existing “{1}”. Pick another name.</value></data>
+  <data name="Relay_Err_fallbacks_not_list" xml:space="preserve"><value>The fallback must be a list of saved names.</value></data>
+  <data name="Relay_Err_fallback_self" xml:space="preserve"><value>It cannot fall back to itself. Pick another one under “If it fails, use”.</value></data>
+  <data name="Relay_Err_fallback_unknown" xml:space="preserve"><value>The fallback “{0}” is not saved here. Pick another one under “If it fails, use”.</value></data>
+  <data name="Relay_Err_base_url_invalid" xml:space="preserve"><value>Enter the full Base URL, such as https://relay.example.com/v1.</value></data>
+  <data name="Relay_Err_base_url_scheme" xml:space="preserve"><value>The Base URL must start with http:// or https://.</value></data>
+  <data name="Relay_Err_needs_url_model" xml:space="preserve"><value>Enter a Base URL and a model to add it.</value></data>
   <data name="Relay_NoAnswer" xml:space="preserve"><value>The OpenSkydive service did not answer.</value></data>
   <data name="Relay_NotListed" xml:space="preserve"><value>This relay does not list {0}. It lists: {1}</value></data>
   <data name="Relay_Fail_key" xml:space="preserve"><value>The API key was refused. Check the key, and that it may use this model.</value></data>
