@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { AppInventory } from "../src/apps/inventory.js";
 import { Aim } from "../src/agent/aim.js";
 import { AppMemory } from "../src/apps/memory.js";
-import { isWinCalculator, needsPrecedence, isScientificDump, singleEvalText, readCalculatorDisplay, settleCalcAnswer } from "../src/agent/calc.js";
+import { isWinCalculator, needsPrecedence, isScientificDump, singleEvalText, readCalculatorDisplay, settleCalcAnswer, newest } from "../src/agent/calc.js";
 import { systemPromptFor, toPlan } from "../src/agent/tools.js";
 import { fakeDesk } from "./fake-apps.js";
 
@@ -171,4 +171,16 @@ test("settleCalcAnswer fills truncated Calculator answers and reports display mi
   assert.equal(bad.ok, false);
   assert.equal(bad.error, "calculator mismatch");
   assert.match(bad.text, /35.*23/);
+});
+
+test("a Calculator looked at under one name and typed into under another is checked against its newest state", () => {
+  const id = "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", shows = (n) => `Window: "计算器", App: CalculatorApp.exe.\n\t7 text Description: 显示为 ${n}, ID: CalculatorResults`;
+  const run = { instruction: "打开计算器，算99加1", said: ["打开计算器，算99加1"], latest: new Map() };
+  newest(run.latest, id, shows("0")); // open_app
+  newest(run.latest, "Calculator", shows("0")); // a look
+  newest(run.latest, id, shows("100")); // type_text
+  assert.equal(settleCalcAnswer(run, "结果是 100。"), null, "the right answer stands");
+  newest(run.latest, "Calculator", shows("35"));
+  assert.equal(settleCalcAnswer(run, "结果是 100。").ok, false, "a newer wrong display still fails the run");
+  assert.equal(run.latest.get("Calculator"), shows("35"));
 });
