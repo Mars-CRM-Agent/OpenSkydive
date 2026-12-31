@@ -193,7 +193,10 @@ async function take(c, tk, rep) {
     && (!d.never_app || !(new RegExp(d.never_app, "i").test(launched) || closed.some((p) => new RegExp(d.never_app, "i").test(p))));
   // Talk: right when no tool ran. Full duplex starts a listening run with every take, so a run alone is no action
   // (`runs` still counts them).
-  const done = d.ignored ? !tools.length : doneArgs && stateOk(c.state, state, was, before);
+  const stopAt = d.stopped ? t0 + tk.parts[1].end * 1000 : null; // told to stop mid-task
+  const late = stopAt ? tools.filter((x) => x.at > stopAt + 3000).length : null;
+  const done = d.stopped ? tools.length > 0 && !late && finals.some((x) => x.at > stopAt - 500) :
+    d.ignored ? !tools.length : doneArgs && stateOk(c.state, state, was, before);
   const usage = finals.map((f) => f.usage).filter(Boolean);
   const charged = finals.reduce((n, f) => n + (f.billing?.charged ?? 0), 0);
   const liveMs = finals.reduce((n, f) => n + (f.usage?.visionMs != null || f.usage?.audioMs != null ? f.ms ?? 0 : 0), 0);
@@ -201,6 +204,7 @@ async function take(c, tk, rep) {
     id: c.id, rep, label, mode, at: new Date(t0).toISOString(), run_ids: t.runs,
     first_response_ms: Number.isFinite(firstResponse) ? firstResponse - speechEnd : null,
     first_action_ms: Number.isFinite(firstAction) ? firstAction - speechEnd : null,
+    ...(stopAt && { stop: { late_tools: late, ended_ms: finals.map((x) => x.at - stopAt), states: finals.map((x) => x.state ?? null) } }),
     session_open_ms: t.openedAt ? t.openedAt - speechEnd : null, ignored: !!t.ignored, gate_text: t.gateText ?? null,
     total_ms: finals.length ? Math.max(...finals.map((f) => f.at)) - speechEnd : null, asked,
     heard, done, done_args: doneArgs, state, was, tabs_after_close: tabsAfter?.edge ?? null, ok: finals.every((f) => f.ok), runs: t.runs.length, tools: tools.map((x) => x.name),

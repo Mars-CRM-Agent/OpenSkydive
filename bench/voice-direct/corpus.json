@@ -1,5 +1,5 @@
 {
-  "about": "Ten spoken Windows tasks for the voice-direct comparison (docs/voice-direct.md): a misheard name (temu), mixed Chinese and English, a change of mind, a barge-in, a take with two meanings, an accent, background noise, app and site names. Set \"change\" adds two more ways of changing one's mind; set \"mac\" holds the same change on macOS (Calculator, then TextEdit), since macOS has no Paint or Notepad. Set \"change-win\" is the change of mind on Windows without writing into any document: Calculator, then Edge on a shop's home page. Each take is one or two utterances (say voice, start second). `terms` are the words the instruction must keep to count as heard right; `done` is how the run's tool calls and answer are judged. `state` is read back from the apps after the run (readback.ps1) and must hold too; `fresh` apps are closed first. Set \"change\": two more ways of changing one's mind. Set \"plain\": ordinary commands that must not get a question; set \"security\": apps that must be refused. Set \"talk\": speech not meant for the agent (the voice-direct live gate must open no session). Set \"chatcmd\": talk that opens like a command (\"打开…\", \"Open…\"); the live gate must open no session. Set \"chatnew\": 24 more such lines, held out: never used while the judge was tuned. Sets \"chatfresh\" (24 lines of talk about computer actions) and \"cmdreason\" (12 commands that also give a reason) check the judge (judge.js) for leaks and for wrongly refused commands.",
+  "about": "Ten spoken Windows tasks for the voice-direct comparison (docs/voice-direct.md): a misheard name (temu), mixed Chinese and English, a change of mind, a barge-in, a take with two meanings, an accent, background noise, app and site names. Set \"change\" adds two more ways of changing one's mind; set \"mac\" holds the same change on macOS (Calculator, then TextEdit), since macOS has no Paint or Notepad. Set \"change-win\" is the change of mind on Windows without writing into any document: Calculator, then Edge on a shop's home page. Each take is one or two utterances (say voice, start second). `terms` are the words the instruction must keep to count as heard right; `done` is how the run's tool calls and answer are judged. `state` is read back from the apps after the run (readback.ps1) and must hold too; `fresh` apps are closed first. Set \"change\": two more ways of changing one's mind. Set \"plain\": ordinary commands that must not get a question; set \"security\": apps that must be refused. Set \"talk\": speech not meant for the agent (the voice-direct live gate must open no session). Set \"chatcmd\": talk that opens like a command (\"打开…\", \"Open…\"); the live gate must open no session. Set \"chatnew\": 24 more such lines, held out: never used while the judge was tuned. Sets \"chatfresh\" (24 lines of talk about computer actions) and \"cmdreason\" (12 commands that also give a reason) check the judge (judge.js) for leaks and for wrongly refused commands. Set \"stop\": a long task told to stop 12 s in; right when the run ends stopped and no tool starts later than 3 s after the word.",
   "takes": [
     {
       "id": "temu",
@@ -1766,6 +1766,63 @@
         "milk"
       ],
       "done": {}
+    },
+    {
+      "id": "stop-zh",
+      "set": "stop",
+      "parts": [
+        {
+          "text": "打开记事本，写一篇五百字的文章介绍上海的历史",
+          "voice": "Tingting"
+        },
+        {
+          "text": "停",
+          "voice": "Tingting",
+          "start": 12
+        }
+      ],
+      "terms": [],
+      "done": {
+        "stopped": true
+      }
+    },
+    {
+      "id": "stop-zh2",
+      "set": "stop",
+      "parts": [
+        {
+          "text": "打开记事本，写一篇很长的文章介绍北京",
+          "voice": "Tingting"
+        },
+        {
+          "text": "算了，别做了",
+          "voice": "Tingting",
+          "start": 12
+        }
+      ],
+      "terms": [],
+      "done": {
+        "stopped": true
+      }
+    },
+    {
+      "id": "stop-en",
+      "set": "stop",
+      "parts": [
+        {
+          "text": "Open Notepad and write a long essay about the history of Rome",
+          "voice": "Samantha"
+        },
+        {
+          "text": "Stop",
+          "voice": "Samantha",
+          "start": 12
+        }
+      ],
+      "terms": [],
+      "done": {
+        "stopped": true
+      }
     }
   ]
 }
