@@ -133,7 +133,7 @@ async function directUtterance(pcm, t) {
   await new Promise((ok) => { ws.onopen = ok; });
   for (let i = 0; i < pcm.length; i += 1280) { ws.send(pcm.subarray(i, i + 1280)); await sleep(40); }
   ws.send("Done");
-  await Promise.race([over, sleep(10000)]);
+  await Promise.race([over, sleep(25000)]); // a take the live gate judges at its end answers "ignored" after the check (up to ~15 s with a retry)
   try { ws.close(); } catch { /* closed */ }
 }
 
