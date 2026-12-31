@@ -32,7 +32,7 @@
 // (voiceout.js), and VOICE_NOTE tells the model how to speak.
 import { resolveApiKey } from "../config.js";
 import { VOICE_NOTE, spokenBase } from "./voiceout.js";
-import { speechConfig, paceNote } from "./voiceconf.js"; import { openLate, takeLate } from "./live-late.js";
+import { speechConfig, paceNote } from "./voiceconf.js"; import { takePreopen, whenOpen } from "./live-preopen.js"; import { openLate, takeLate } from "./live-late.js";
 import { CLOCK_NOTE } from "./frame-clock.js";
 import { askFresh, joinSpoken, endGeneration } from "./realtime-turn.js";
 
@@ -118,10 +118,10 @@ export class RealtimeBrain {
     if (this.ws) return;
     // Node gained a global WebSocket in 22; the apps bundle a newer Node, a CLI install may run 20.
     if (typeof globalThis.WebSocket !== "function") throw new Error(`${this.name}: live video needs Node 22 or later (this is Node ${process.versions.node})`);
-    const ws = this.hosted
+    const ws = takePreopen(this) ?? (this.hosted // a socket voice-direct opened during its check (live-preopen.js)
       ? new WebSocket(this.url, { headers: { authorization: `Bearer ${this.apiKey ?? ""}` } })
-      : new WebSocket(`${this.url}?key=${encodeURIComponent(this.apiKey ?? "")}`);
-    await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => fail(new Error(`${this.name}: websocket failed`)); });
+      : new WebSocket(`${this.url}?key=${encodeURIComponent(this.apiKey ?? "")}`));
+    await whenOpen(ws, this.name);
     this.onOpen?.(); // runs.js logs each live session opened (the live gate's evidence, live-gate.js)
     const base = messages.find((m) => m.role === "system")?.content;
     const system = base && [this.modality === "AUDIO" ? spokenBase(base) : base, this.video && VIDEO_NOTE, this.modality === "AUDIO" && [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" ")].filter(Boolean).join("\n\n");

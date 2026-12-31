@@ -221,3 +221,33 @@ test("words steady at a comma while the user goes on speaking open nothing ahead
   assert.equal(h.started.length, 0);
   assert.equal(h.out.at(-2).type, "ignored");
 });
+
+test("after the take ends, a final sent after that end settles the words without waiting for the end of the stream", async () => {
+  const { DirectGate, SETTLE_MS } = await import("../src/agent/voice-direct-gate.js");
+  let onResult;
+  const g = new DirectGate({ runs: { rt: {} }, provider: {}, deps: {
+    hear: async (o) => { onResult = o.onResult; return { feed() {}, done() {}, close() {} }; }, // no end-of-stream at all
+    models: () => [{ model: "ember" }], judge: async () => ({ instruction: true, by: "model" }) } });
+  await g.start();
+  onResult({ text: "打开计算器", is_final: true }); // before the end: not enough on its own
+  const t0 = Date.now();
+  const ending = g.end();
+  onResult({ text: "，算一下 128 乘 46", is_final: true });
+  const v = await ending;
+  assert.equal(v.words, "打开计算器，算一下 128 乘 46");
+  assert.ok(Date.now() - t0 < 1500, `settled in ${Date.now() - t0} ms, not the 4 s end-of-stream wait`);
+  assert.ok(Date.now() - t0 >= SETTLE_MS - 20);
+});
+
+test("a preopened Mars-Live socket is taken once while usable; a closed one is dropped; other providers get none", async () => {
+  const { preopenLive, takePreopen, whenOpen } = await import("../src/agent/live-preopen.js");
+  assert.equal(preopenLive({ name: "gemini-live", realtime: "gemini-live", baseUrl: "wss://x" }), null);
+  const open = { readyState: 1 }, closed = { readyState: 3, close() { this.dropped = true; } };
+  const b = { preopen: open };
+  assert.equal(takePreopen(b), open);
+  assert.equal(takePreopen(b), null, "taken once");
+  b.preopen = closed;
+  assert.equal(takePreopen(b), null);
+  assert.equal(closed.dropped, true);
+  await whenOpen(open, "t");
+});

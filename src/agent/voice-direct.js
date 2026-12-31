@@ -21,6 +21,7 @@ import { Gain } from "../voice/gain.js";
 import { tidy } from "../voice/live.js";
 import { transcribe, toFloat } from "./voice-direct-fallback.js";
 import { DirectGate } from "./voice-direct-gate.js";
+import { preopenLive } from "./live-preopen.js";
 import { agentSettings } from "./settings.js";
 
 const OPEN_MS = 3000; // a session not open by then counts as failed: the take goes the usual way
@@ -150,6 +151,7 @@ export class DirectSession {
   // Before any session: the take goes to the gate, and its audio is kept (this.take) for the session to hear.
   judge(pcm) {
     if (!this.gate) {
+      this.pre = this.gateDeps ? null : preopenLive(this.provider); // the socket only, no setup: nothing billed (live-preopen.js)
       this.gate = new DirectGate({ runs: this.runs, provider: this.provider, mainland: this.mainland, voice: this.voice, log: this.log,
         onPartial: (text) => this.send({ type: "transcript", text, final: false }), onYes: () => this.open(), lastLoud: () => this.quietSince, now: this.now, deps: this.gateDeps });
       this.gate.start().then((ok) => { if (!ok) this.refuse(this.mainland ? NO_GATE_CN : this.gate.error?.message ?? "no recognizer"); });
@@ -162,6 +164,7 @@ export class DirectSession {
     if (this.run || this.closed) return;
     this.gateWords = this.gate?.text() ?? "";
     try { this.attach(); } catch (e) { return this.refuse(e.message); } // never takes the service down
+    if (this.run?.brain && this.pre) { this.run.brain.preopen = this.pre; this.pre = null; }
     this.gate?.close();
     this.buffer = [...this.take]; this.buffered = this.takeMs;
     this.flush();
@@ -204,7 +207,7 @@ export class DirectSession {
     try { v = await this.gate.end(); } catch (e) { return this.refuse(this.mainland ? NO_GATE_CN : e.message); }
     this.wholeWords = v.words; // the take's final words: the only gate text the fallback may run as the task
     if (!this.run) {
-      if (!v.instruction) { this.log(`voice direct: not an instruction (${v.by}); no live session opened`); this.send({ type: "ignored" }); return this.finish(); }
+      if (!v.instruction) { try { this.pre?.close(); } catch { /* gone */ } this.pre = null; this.log(`voice direct: not an instruction (${v.by}); no live session opened`); this.send({ type: "ignored" }); return this.finish(); }
       this.open();
       if (!this.run) return;
     }
@@ -252,7 +255,7 @@ export class DirectSession {
     }
   }
 
-  close() { this.gate?.close(); clearTimeout(this.openTimer); clearInterval(this.pump); this.closed = true; if (this.run?.brain) this.run.brain.onLive = null; }
+  close() { try { this.pre?.close(); } catch { /* gone */ } this.pre = null; this.gate?.close(); clearTimeout(this.openTimer); clearInterval(this.pump); this.closed = true; if (this.run?.brain) this.run.brain.onLive = null; }
 }
 
 export { rms };

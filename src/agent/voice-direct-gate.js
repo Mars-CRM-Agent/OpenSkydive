@@ -27,6 +27,9 @@ export const MIN_AHEAD_CHARS = 4;
 export const QUIET_MS = 700;
 const MAX_ASKS = 3;
 const FINAL_WAIT_MS = 4000; // the recognizer's last words after the take ended
+// Once the take ended, a final the recognizer sends after that end, unchanged this long, is the take's words: its
+// end-of-stream came about 1.4 s after the end of speech on the test PC, the longest part of the check (2026-12-31).
+export const SETTLE_MS = 350;
 const norm = (s) => String(s ?? "").toLowerCase().replace(/[\p{P}\p{S}\s]+/gu, "");
 
 export class DirectGate {
@@ -61,6 +64,8 @@ export class DirectGate {
     if (x.type === "error") return this.over?.();
     if (x.text) {
       if (x.is_final) { this.finals.push(x.text); this.partial = ""; } else this.partial = x.text;
+      this.lastResult = this.now();
+      if (x.is_final) this.lastFinal = this.lastResult;
       this.onPartial(this.text());
       this.steady();
     }
@@ -109,8 +114,20 @@ export class DirectGate {
     this.timers.clearTimeout(this.timer);
     if (this.error) throw this.error;
     const over = new Promise((ok) => { this.over = ok; });
+    const endAt = this.now();
     this.stream?.done();
-    await Promise.race([over, new Promise((ok) => this.timers.setTimeout(ok, FINAL_WAIT_MS))]);
+    const now = this.text();
+    if (norm(now)) this.ask(now); // asked while the recognizer finishes: the same final words reuse this answer
+    const settled = new Promise((ok) => {
+      const check = () => {
+        // A final the recognizer sent after the take ended: it has heard the end (a final from before may be half).
+        if (this.finals.length && !this.partial && this.lastFinal >= endAt && this.now() - this.lastResult >= SETTLE_MS) return ok();
+        this.settleTimer = this.timers.setTimeout(check, 50);
+      };
+      check();
+    });
+    await Promise.race([over, settled, new Promise((ok) => this.timers.setTimeout(ok, FINAL_WAIT_MS))]);
+    this.timers.clearTimeout(this.settleTimer);
     this.stream?.close?.();
     const words = this.text();
     if (!norm(words)) return { instruction: false, by: "empty", words };
@@ -119,5 +136,5 @@ export class DirectGate {
     return { ...v, words };
   }
 
-  close() { this.timers.clearTimeout(this.timer); this.stream?.close?.(); }
+  close() { this.timers.clearTimeout(this.timer); this.timers.clearTimeout(this.settleTimer); this.stream?.close?.(); }
 }
