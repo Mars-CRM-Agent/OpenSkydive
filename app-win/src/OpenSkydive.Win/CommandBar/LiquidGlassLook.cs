@@ -126,8 +126,12 @@ static class LiquidGlassLook
 
     static string? tune = Environment.GetEnvironmentVariable("OPENSKYDIVE_GLASS_TUNE");
 
-    /// <summary>The thin XAML rim drawn over the glass as well as the shader's own (tune <c>XamlRim=0</c> drops it).</summary>
-    public static bool XamlRim => !(tune ?? "").Contains("XamlRim=0", StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// Whether a thin XAML rim is drawn over the glass as well as the shader's own (tune <c>XamlRim=1</c>). Off: the XAML
+    /// rim sits on the element's bounds while the shader's glass ends one pixel inside them, so the two read as a double
+    /// outline with a dark gap, and half the XAML rim lay outside the glass as a grey ring (ROG captures, 2026-12-31).
+    /// </summary>
+    public static bool XamlRim => (tune ?? "").Contains("XamlRim=1", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Applies <c>OPENSKYDIVE_GLASS_TUNE</c> (diagnostics only). A name prefixed <c>Bar.</c> or <c>Reading.</c> tunes only

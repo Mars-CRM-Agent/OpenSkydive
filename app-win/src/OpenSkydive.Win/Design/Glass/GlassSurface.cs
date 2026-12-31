@@ -42,12 +42,19 @@ public sealed partial class GlassSurface : Grid
 
     /// <summary>
     /// A XAML brush that draws the whole glass body (the command bar's refractive liquid glass) in place of the
-    /// Composition fill; the rim, sheen and shadow layers stay on top.
+    /// Composition fill; the sheen and shadow layers stay on top. The rim layers (hairline, inset, side rim) hide while it
+    /// is set: that brush draws its own rim, one pixel inside the bounds where these sit, and the two read as a double
+    /// outline with a grey ring outside the glass.
     /// </summary>
     public Brush? BodyBrush
     {
         get => backdropHost.Background;
-        set { backdropHost.Background = value; backdrop.IsVisible = value is null; }
+        set
+        {
+            backdropHost.Background = value;
+            backdrop.IsVisible = value is null;
+            foreach (var rim in new[] { inset, hairline, sideRim }) rim.Opacity = value is null ? 1 : 0;
+        }
     }
 
     public bool Interactive

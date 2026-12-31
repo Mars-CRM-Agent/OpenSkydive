@@ -61,8 +61,9 @@ public sealed partial class HudView : Grid
         this.onOpenSettings = onOpenSettings;
         this.onLayoutChanged = onLayoutChanged;
         RequestedTheme = ElementTheme.Dark;
-        // 1% black fill so clicks in gaps between capsules still reach the panel.
-        Background = new SolidColorBrush(Color.FromArgb(3, 0, 0, 0));
+        // Clear but hit-testable, so clicks in gaps between capsules still reach the panel. Not a faint black: 3/255 black
+        // darkened the whole window by about 1 %, which showed as a box around the bar on a light desktop.
+        Background = new SolidColorBrush(Colors.Transparent);
         Padding = new Thickness(14);
         Width = 600;
 
