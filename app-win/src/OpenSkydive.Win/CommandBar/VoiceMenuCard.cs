@@ -8,9 +8,9 @@ namespace OpenSkydive.CommandBar;
 /// <summary>
 /// The Voice capsule's dropdown card, as the macOS VoiceMenu.swift: picks, with checkmarks, the voice input model
 /// (Windows speech on this PC, Mars Voice in the account's cloud, Doubao streaming ASR 2.0 on Volcengine, or a local
-/// model downloaded in Settings) and, for Windows speech and Mars Voice, the recognition language. Picking Doubao without an App ID and Access Token, or asking for more
-/// local models, opens Settings &gt; Voice, where each model is set up; picking Mars Voice while the account does not
-/// include it opens Settings &gt; Account. Below the input models, "Voice output" picks the live model's voice.
+/// model downloaded in Settings) and, for Windows speech and Mars Voice, the recognition language. Doubao is offered only
+/// once its App ID and Access Token are set (founder 2026-12-31); Settings &gt; Voice sets them up, as it does more local
+/// models. Picking Mars Voice while the account does not include it opens Settings &gt; Account. Below the input models, "Voice output" picks the live model's voice.
 /// </summary>
 public sealed partial class VoiceMenuCard : Grid
 {
@@ -51,11 +51,7 @@ public sealed partial class VoiceMenuCard : Grid
             if (mars) Set(MarsVoice.Engine);
             else { onClose(); openAccountSettings(); }
         }, Loc.T(mars ? "VoiceMenu_PlanCredits" : "VoiceMenu_SignIn")));
-        rows.Children.Add(MenuRows.Row(Loc.T("VoiceMenu_Doubao"), engine == "doubao", () =>
-        {
-            Set("doubao");
-            if (!doubaoReady) openVoiceSettings();
-        }, doubaoReady ? null : Loc.T("VoiceMenu_SetUp")));
+        if (doubaoReady) rows.Children.Add(Pick(Loc.T("VoiceMenu_Doubao"), "doubao"));
         foreach (var m in LocalVoiceModels.Shared.Installed)
             rows.Children.Add(Pick(m.DisplayName, LocalVoiceModels.Prefix + m.Id, Loc.T("Voice_Local")));
         rows.Children.Add(MenuRows.Row(Loc.T("VoiceMenu_Download"), false, () => { onClose(); openVoiceSettings(); }));

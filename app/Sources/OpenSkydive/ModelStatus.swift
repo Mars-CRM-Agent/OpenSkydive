@@ -96,6 +96,8 @@ struct DeciderStatus: Decodable, Equatable {
     /// Live video on, and the service it runs on (or would turn on with); optional for older services.
     var realtime: Bool?
     var live_provider: String?
+    /// A Gemini Live key is set, so the Voice menu offers realtime audio; optional for older services.
+    var live_audio: Bool?
     var claude_model: String?
     /// Claude Code decider's effort and the choices for the menu (applied when the session next starts).
     var claude_effort: String?
