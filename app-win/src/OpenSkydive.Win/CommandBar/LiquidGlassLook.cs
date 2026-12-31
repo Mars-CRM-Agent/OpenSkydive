@@ -129,7 +129,7 @@ static class LiquidGlassLook
     /// <summary>
     /// Whether a thin XAML rim is drawn over the glass as well as the shader's own (tune <c>XamlRim=1</c>). Off: the XAML
     /// rim sits on the element's bounds while the shader's glass ends one pixel inside them, so the two read as a double
-    /// outline with a dark gap, and half the XAML rim lay outside the glass as a grey ring (ROG captures, 2026-12-31).
+    /// outline with a dark gap, and half the XAML rim lay outside the glass as a grey ring (Windows test PC captures, 2026-12-31).
     /// </summary>
     public static bool XamlRim => (tune ?? "").Contains("XamlRim=1", StringComparison.OrdinalIgnoreCase);
 
