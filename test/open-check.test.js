@@ -73,3 +73,22 @@ test("what counts as saying it is done", () => {
   for (const a of [CLAIMED, "已在 Edge 中搜索“今天的新闻”。", "Temu 卖家中心。", "The page is open.", "网页打开了，内容没有加载完。"]) assert.equal(saysDone(a), true, a);
   for (const a of ["", "没有打开。", "要打开哪一个？", "Not done: it did not load."]) assert.equal(saysDone(a), false, a);
 });
+
+// v0.1.79 on a Mac: www.pinduoduo.com went on to en.pinduoduo.com in Safari, the run looked at it, and still ended not done.
+const mac = (app, title, url) => `Window: "${title}", App: ${app}.\n\t1 toolbar\n\t\t2 text field Smart Search field, Value: ${url}\n\t3 HTML content ${title}, ID: RootWebArea, Value: ${url}`;
+const PDD = ["Pinduoduo - Together, More Savings, More Fun", "https://en.pinduoduo.com/"];
+
+test("a look at the same browser settles it under either of its names; a look at another browser does not", async () => {
+  const after = async (opened, looked) => { const c = new OpenCheck(); c.note([{ ...noPage("https://www.pinduoduo.com", opened, PDD[0]), app: opened }]); c.note([res("observe", { app: looked }, "ok: state follows", { app: looked, state: mac(looked, ...PDD) })]); return (await c.review("已打开拼多多。", ["打开拼多多"])) === null; };
+  for (const [a, b] of [["Safari", "com.apple.Safari"], ["Arc", "company.thebrowser.Browser"], ["Brave Browser", "com.brave.Browser"], ["Google Chrome", "com.google.Chrome"], ["msedge.exe", "Microsoft Edge"], ["Microsoft Edge", "com.microsoft.edgemac"], ["Firefox", "org.mozilla.firefox"], ["ChatGPT Atlas", "com.openai.atlas"], ["Safari", "browser"]]) assert.equal(await after(a, b), true, `${a}, ${b}`);
+  for (const [a, b] of [["Safari", "com.google.Chrome"], ["msedge.exe", "chrome.exe"], ["Safari", "Notes"], ["msedge.exe", "Notepad.exe"]]) assert.equal(await after(a, b), false, `${a}, ${b}`);
+});
+
+test("a page sent on to another address of the same site counts when the browser is read again", async () => {
+  const read = (title, url, want) => readPage({ ax: async () => mac("Safari", title, url) }, "Safari", webTarget("Safari", { url: want }), "darwin");
+  assert.equal(await read(...PDD, "https://www.pinduoduo.com"), true);
+  assert.equal(await read("商城", "https://m.shop.com.cn/home", "https://www.shop.com.cn"), true);
+  assert.equal(await read("别家", "https://www.other.com.cn/", "https://www.shop.com.cn"), false, "com.cn is no site of its own");
+  assert.equal(await read(...PDD, "https://www.temu.com"), false);
+  assert.equal(await read("en.pinduoduo.com", "https://en.pinduoduo.com/", "https://www.pinduoduo.com"), false, "still loading: the title is the address");
+});
