@@ -93,7 +93,7 @@ test("HudBackdrop keeps the drag mask current at rest and routes drags", () => {
   assert.match(card, /following = onDragStarted\(pressInWindow\);/, "the output card's drag starts from its press, not from the 5 DIP threshold");
 
   const feed = win("CommandBar/DesktopFeed.cs");
-  assert.match(feed, /SetActive\(!t\.Paused && IsWindowVisible\(t\.Hwnd\)\)/);
+  assert.match(feed, /SetActive\(!t\.Paused && IsWindowVisible\(t\.Hwnd\), park: !t\.Paused\)/);
   const glass = win("CommandBar/HudGlass.cs");
   assert.match(glass, /static Brush DragFill\(\) => new SolidColorBrush\(Color\.FromArgb\(0,/, "the XAML fill only clears the refraction");
   assert.match(backdrop, /CreateEffectFactory\(tinted, \["tint\.Color"\]\)/, "the live blur carries an animatable tint");
@@ -126,8 +126,8 @@ test("FeedHeartbeat never leaves the magnifier tinted or paints a faint box arou
 test("a resume after a drag draws no frame from the old place, and changes nothing on screen (ROG runs b10, b11)", () => {
   const mag = win("CommandBar/MagnifierSource.cs");
   const active = between(mag, "public void SetActive(", "void StartFrameWatchdog()");
-  assert.match(active, /if \(afterMove\) gate\.Arm\(\);\s*Follow\(\);[\s\S]*StartCapture\(\);/, "armed before frames flow");
-  assert.match(active, /StopCapture\(\);\s*gate\.Reset\(\);/);
+  assert.match(active, /if \(afterMove\) gate\.Arm\(\);[\s\S]*Follow\(\);[\s\S]*StartCapture\(\);/, "armed before frames flow");
+  assert.match(active, /StopCapture\(\);[^\n]*\s*gate\.Reset\(\);/);
   assert.doesNotMatch(mag, /MagSetColorEffect|ResumeMarker/, "no tint marks the frame: it showed on screen (b11)");
   const follow = between(mag, "void Follow()", "void StartCapture()");
   assert.match(follow, /target\.Paused/, "a paused feed keeps its source at the place of the last frame drawn");

@@ -254,6 +254,13 @@ sealed partial class MagnifierSource : IDisposable
 
     void StartCapture()
     {
+        if (starting) return; // a show while Prewarm's calls pump messages: that session is the one it needs
+        starting = true;
+        try { StartSession(); } finally { starting = false; }
+    }
+
+    void StartSession()
+    {
         var item = CaptureItem();
         var newPool = Direct3D11CaptureFramePool.CreateFreeThreaded(device, WinDX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, placed.W > 0 ? new Windows.Graphics.SizeInt32 { Width = placed.W, Height = placed.H } : item.Size);
         var newSession = newPool.CreateCaptureSession(item);

@@ -61,6 +61,7 @@ sealed partial class MagnifierSource
     /// <summary>When this show began to resume a parked session (system-relative, 100 ns ticks); frames stamped earlier are stale.</summary>
     long shownAt;
     (int W, int H) resumedSize;
+    bool starting;
 
     /// <summary>Now on the clock of <c>Direct3D11CaptureFrame.SystemRelativeTime</c> (QueryPerformanceCounter, 100 ns ticks).</summary>
     static long SystemNow() => (long)(Stopwatch.GetTimestamp() * (10_000_000.0 / Stopwatch.Frequency));
