@@ -12,8 +12,7 @@ using Windows.UI;
 namespace OpenSkydive.CommandBar;
 
 /// <summary>
-/// Command bar layout matching the macOS HUD: 560x56 dark liquid-glass capsule (input, level meter,
-/// mic/stop control), 40 DIP status row (Voice &amp; Agent capsules + Settings gear), and TaskBoard rows.
+/// Compact command bar with an optional toolbar and contextual task rows.
 /// The run's result floats separately in <see cref="OutputFloat"/>.
 /// </summary>
 public sealed partial class HudView : Grid
@@ -28,7 +27,7 @@ public sealed partial class HudView : Grid
     readonly VoiceGlow voiceGlow;
     readonly Button actionBtn;
     readonly Grid micGlyph, stopGlyph;
-    readonly Grid statusIdleRow;
+    readonly Grid barHost, statusLayer;
     readonly Grid idleCapsules;
     readonly AgentMenuCard agentMenuCard;
     readonly GlassBlob agentBlob = new(), voiceBlob = new();
@@ -54,24 +53,23 @@ public sealed partial class HudView : Grid
     public event Action<int>? ScaleRequested;
     public event Action? EscapeRequested;
 
-    public HudView(HudModel model, TaskBoard board, Action onOpenSettings, Action onLayoutChanged)
+    public HudView(HudModel model, TaskBoard board, Action onOpenSettings, Action onLayoutChanged, Func<bool> barVisible)
     {
         this.model = model;
         this.board = board;
         this.onOpenSettings = onOpenSettings;
         this.onLayoutChanged = onLayoutChanged;
         RequestedTheme = ElementTheme.Dark;
-        // 1% black fill so clicks in gaps between capsules still reach the panel.
-        Background = new SolidColorBrush(Color.FromArgb(3, 0, 0, 0));
+        // Keep gaps hit-testable without tinting the desktop outside the capsules.
+        Background = new SolidColorBrush(Colors.Transparent);
         Padding = new Thickness(14);
-        Width = 600;
+        Width = HostWidth;
 
         var rootStack = new StackPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
 
-        // 560 x 56 dark liquid-glass capsule
-        var barHost = new Grid
+        barHost = new Grid
         {
-            Width = 560,
+            HorizontalAlignment = HorizontalAlignment.Center,
             Height = 56,
             CornerRadius = new CornerRadius(28),
             // Clear but hit-testable: the glass under it takes no input, so without a brush a press on the capsule's
@@ -114,7 +112,7 @@ public sealed partial class HudView : Grid
             PlaceholderForeground = new SolidColorBrush(BarInk.Placeholder),
             Background = new SolidColorBrush(Colors.Transparent),
             BorderThickness = new Thickness(0),
-            Padding = new Thickness(0, 2, 0, 2),
+            Padding = new Thickness(0, 6, 0, 2),
             VerticalAlignment = VerticalAlignment.Center,
             Style = null,
         };
@@ -210,19 +208,7 @@ public sealed partial class HudView : Grid
         barHost.Children.Add(barBacking); // HudView.Consent.cs: the question's dark backing in the light theme
         barHost.Children.Add(voiceGlow);
         barHost.Children.Add(barRow);
-        // The drag follows the captured pointer and ends when the button comes up (HudWindow.Drag.cs).
-        var dragging = false;
-        barHost.PointerPressed += (_, e) =>
-        {
-            if (!e.GetCurrentPoint(barHost).Properties.IsLeftButtonPressed || e.OriginalSource is TextBox) return;
-            if (model.IsListening) InputPressed?.Invoke(); // inputBox is hidden while listening: clicking the bar still takes keyboard so Esc works
-            dragging = BarDragStarting?.Invoke(e.GetCurrentPoint(null).Position) == true && barHost.CapturePointer(e.Pointer);
-            if (dragging) e.Handled = true;
-        };
-        barHost.PointerMoved += (_, _) => { if (dragging) BarDragMoved?.Invoke(); };
-        void EndDrag() { if (!dragging) return; dragging = false; barHost.ReleasePointerCaptures(); BarDragEnded?.Invoke(); }
-        barHost.PointerReleased += (_, _) => EndDrag();
-        barHost.PointerCaptureLost += (_, _) => EndDrag();
+        SetUpBarPointer();
 
         // Status row (idle pills + settings gear, or output card)
         // Voice (auto) | Agent (fills to the gear, as macOS HUDView.status): every gap in the row is 8 DIP.
@@ -239,7 +225,7 @@ public sealed partial class HudView : Grid
         gearBtn.Click += (_, _) => this.onOpenSettings();
         HoverTip.Attach(gearBtn, Loc.T("Bar_Settings"));
 
-        statusIdleRow = new Grid { Width = 560, Height = 40, ColumnSpacing = 8 };
+        var statusIdleRow = new Grid { Width = 560, Height = 40, ColumnSpacing = 8 };
         statusIdleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         statusIdleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         statusIdleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -262,6 +248,11 @@ public sealed partial class HudView : Grid
         // The status row and its two cards share one cell: a card grows out of its capsule (DropdownMorph), drawn
         // over the row, with the merged glass (GlassBlob) under it so the capsule label stays on top.
         var statusLayer = new Grid { Width = 560 };
+        this.statusLayer = statusLayer;
+        statusLayer.RenderTransform = toolbarTransform;
+        creditsSlot.RenderTransform = creditsOffset;
+        taskRows.RenderTransform = tasksOffset;
+        barHost.RenderTransform = barOffset;
         statusIdleRow.VerticalAlignment = VerticalAlignment.Top;
         var voiceCard = CreateVoiceMenu();
         statusLayer.Children.Add(voiceBlob.Host);
@@ -276,7 +267,13 @@ public sealed partial class HudView : Grid
         rootStack.Children.Add(taskRows);
         Children.Add(rootStack);
 
-        model.StateChanged += () => { Refresh(); onLayoutChanged(); };
+        model.StateChanged += () =>
+        {
+            // The run badge consumes streamed progress while the bar is away. Show refreshes it before measuring.
+            if (!barVisible() && model.Phase == HudPhase.Running && !model.IsListening && model.Consent is null) return;
+            Refresh();
+            onLayoutChanged();
+        };
         model.LevelsChanged += () =>
         {
             levelMeter.UpdateLevels(model.Levels);

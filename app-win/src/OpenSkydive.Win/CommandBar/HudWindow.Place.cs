@@ -39,8 +39,7 @@ public sealed partial class HudWindow
         if (visible && !flight.IsFlying)
         {
             var (wPx, hPx) = PixelSize(dpi, Model.Expanded);
-            HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, x, y, wPx, hPx, HudWin32.SWP_NOACTIVATE);
-            backdrop.Follow();
+            ApplyHostFrame(wPx, hPx, dpi);
             UpdateBackdropShapes();
         }
         runBadge.Moved();
@@ -48,10 +47,14 @@ public sealed partial class HudWindow
     }
 
     /// <summary>After a new width (a new scale), the bar at the edge of its screen stays whole.</summary>
-    void KeepOnScreen()
+    void FitBarToScreen(int newWidth)
     {
+        var (x, y) = (placedX, placedY);
         var dpi = Math.Max(96u, HudWin32.GetDpiForWindow(hwnd));
         var (w, h) = PixelSize(dpi, expanded: false);
         (placedX, placedY) = BarMove.Clamped(placedX, placedY, w, h, HudPlacement.Work(placedX + w / 2, placedY));
+        // Start the expansion where the compact bar was, even when the wider window has to move inward.
+        if (newWidth > placedW)
+            view.OffsetToolbarStart((x - placedX) / (scale * dpi / 96), (y - placedY) / (scale * dpi / 96));
     }
 }

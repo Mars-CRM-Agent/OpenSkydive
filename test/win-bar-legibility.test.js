@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 // window behind as pure white (ddagrab on the ROG), so white labels and icons had no contrast at all.
 // The app has no .NET test project, so this reads the source, as the other app-win tests do: it takes the glass
 // constants, mirrors LiquidGlassLook.TintOver, and checks every text colour of the bar over glass on any desktop grey.
-const win = (p) => readFileSync(new URL(`../app-win/src/OpenSkydive.Win/CommandBar/${p}`, import.meta.url), "utf8");
+const win = (p) => readFileSync(new URL(`../app-win/src/OpenSkydive.Win/CommandBar/${p}`, import.meta.url), "utf8").replaceAll("\r\n", "\n");
 const look = win("LiquidGlassLook.cs");
 const num = (name) => {
   const m = look.match(new RegExp(`const double ${name} = ([\\d./ ]+);`));

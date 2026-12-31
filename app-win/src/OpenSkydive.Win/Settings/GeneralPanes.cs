@@ -102,15 +102,22 @@ internal static class GeneralPanes
 
         var resetPlace = WindowChrome.MakeMacButton(Loc.T("General_BarReset"), () => OpenSkydive.CommandBar.HudPlacement.Move(OpenSkydive.CommandBar.BarMove.Default));
         var lockSwitch = WindowChrome.MakeMacSwitch(prefs.BarLocked, on => { prefs.BarLocked = on; prefs.Save(); });
+        var barTools = WindowChrome.MakeMacSwitch(prefs.ShowBarTools, on => { prefs.ShowBarTools = on; prefs.Save(); });
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(barTools, Loc.T("General_BarTools"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(resetPlace, Loc.T("General_BarReset"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(lockSwitch, Loc.T("General_BarLock"));
-        // Asking the command bar to lock or unlock itself flips the switch of an open window too.
-        void OnPrefs() => lockSwitch.DispatcherQueue.TryEnqueue(() => lockSwitch.Show(prefs.BarLocked));
+        // The bar menu can change both switches while Settings is open.
+        void OnPrefs() => lockSwitch.DispatcherQueue.TryEnqueue(() =>
+        {
+            lockSwitch.Show(prefs.BarLocked);
+            barTools.Show(prefs.ShowBarTools);
+        });
         lockSwitch.Loaded += (_, _) => { prefs.Changed -= OnPrefs; prefs.Changed += OnPrefs; OnPrefs(); };
         lockSwitch.Unloaded += (_, _) => prefs.Changed -= OnPrefs;
 
         root.Children.Add(WindowChrome.MakeGroupedCard([
             WindowChrome.MakeLabeledRow(Loc.T("General_BarSize"), scaleRow, Loc.T("General_BarSizeHint")),
+            WindowChrome.MakeLabeledRow(Loc.T("General_BarTools"), barTools),
             WindowChrome.MakeLabeledRow(Loc.T("General_BarPosition"), resetPlace),
             WindowChrome.MakeLabeledRow(Loc.T("General_BarLock"), lockSwitch, Loc.T("General_BarLockHint")),
             WindowChrome.MakeLabeledRow(Loc.T("General_MessageSeconds"), secondsRow, Loc.T("General_MessageSecondsHint")),

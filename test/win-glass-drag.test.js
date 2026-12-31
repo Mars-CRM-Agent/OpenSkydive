@@ -87,7 +87,7 @@ test("HudBackdrop keeps the drag mask current at rest and routes drags", () => {
   assert.match(onScreen, /HudWin32\.ClientToScreen\(hwnd, ref p\)[\s\S]*press\.X \* scale[\s\S]*return inside \? p : now;/);
   assert.match(drag, /backdrop\.DragEnded \+= GlassDragEnded;/);
   assert.match(between(drag, "void GlassDragEnded(", "void FollowDrag("), /Settle\(\);/);
-  assert.match(win("CommandBar/HudView.cs"), /BarDragStarting\?\.Invoke\(e\.GetCurrentPoint\(null\)\.Position\)/);
+  assert.match(win("CommandBar/HudView.Pointer.cs"), /BarDragStarting\?\.Invoke\(e\.GetCurrentPoint\(null\)\.Position\)/);
   const card = win("CommandBar/OutputCard.Drag.cs");
   assert.match(card, /pressInWindow = e\.GetCurrentPoint\(null\)\.Position;/);
   assert.match(card, /following = onDragStarted\(pressInWindow\);/, "the output card's drag starts from its press, not from the 5 DIP threshold");

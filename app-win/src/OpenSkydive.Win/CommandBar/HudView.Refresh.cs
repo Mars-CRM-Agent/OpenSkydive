@@ -61,7 +61,7 @@ public sealed partial class HudView
             listenText.Foreground = new SolidColorBrush(hasTake ? Colors.White : BarInk.Secondary);
         }
 
-        statusIdleRow.Visibility = Visibility.Visible;
+        RefreshBarLayout();
         RefreshIdleCapsules();
         RefreshConsent();
         if (agentMenuOpen) agentMenuCard.Update(model.Health?.Decider);
@@ -172,23 +172,6 @@ public sealed partial class HudView
         row.Children.Add(chevron);
         host.Children.Add(row);
         return host;
-    }
-
-    void RefreshTasks()
-    {
-        var items = board.Items;
-        var now = DateTime.UtcNow;
-        var show = Math.Min(items.Count, TaskBoard.MaxRows);
-        var key = string.Join("\u001f", items.Take(show).Select(i => $"{i.Agent}|{i.Line}|{TaskElapsed(i, now)}"))
-            + "\u001f" + items.Count + Loc.T("Bar_Done");
-        if (key == tasksKey) return;
-        tasksKey = key;
-        taskRows.Children.Clear();
-        taskRows.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        for (var i = 0; i < show; i++)
-            taskRows.Children.Add(MakeTaskRow(items[i], now));
-        if (items.Count > TaskBoard.MaxRows)
-            taskRows.Children.Add(MakePill("\uE712", Loc.Format("Bar_MoreRunning", items.Count - TaskBoard.MaxRows), maxWidth: 560));
     }
 
     static Grid MakeTaskRow(TaskBoard.Item item, DateTime now)

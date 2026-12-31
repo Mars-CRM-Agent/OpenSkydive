@@ -68,6 +68,7 @@
   <data name="Lang_System" xml:space="preserve"><value>跟随系统</value></data>
   <data name="General_BehaviorSection" xml:space="preserve"><value>工作时</value></data>
   <data name="General_BarSize" xml:space="preserve"><value>命令栏大小</value></data>
+  <data name="General_BarTools" xml:space="preserve"><value>显示命令栏下方的工具栏</value></data>
   <data name="General_BarSizeDetail" xml:space="preserve"><value>文字与布局按同一比例缩放（70% 至 160%）。</value></data>
   <data name="General_BarSizeHint" xml:space="preserve"><value>文字与尺寸一起缩放。在命令栏按 Ctrl+- 缩小、Ctrl+= 放大、Ctrl+0 还原，或说“把命令栏变小一点”。</value></data>
   <data name="General_BarPosition" xml:space="preserve"><value>命令栏位置</value></data>
@@ -237,6 +238,12 @@
   <data name="Bar_Placeholder" xml:space="preserve"><value>告诉 OpenSkydive 要做什么</value></data>
   <data name="Bar_Ears" xml:space="preserve"><value>我在听…</value></data>
   <data name="Bar_Settings" xml:space="preserve"><value>设置</value></data>
+  <data name="Bar_ShowTools" xml:space="preserve"><value>显示工具栏</value></data>
+  <data name="Bar_HideTools" xml:space="preserve"><value>隐藏工具栏</value></data>
+  <data name="Bar_Unlock" xml:space="preserve"><value>解锁位置</value></data>
+  <data name="Bar_Cut" xml:space="preserve"><value>剪切</value></data>
+  <data name="Bar_Paste" xml:space="preserve"><value>粘贴</value></data>
+  <data name="Bar_SelectAll" xml:space="preserve"><value>全选</value></data>
   <data name="Bar_CaptionSteer" xml:space="preserve"><value>正在纠正运行中的任务</value></data>
   <data name="Bar_CaptionContinue" xml:space="preserve"><value>继续上一个任务 · Ctrl+N 新建任务</value></data>
   <data name="Bar_CaptionNewReplaces" xml:space="preserve"><value>新任务 · 将替换运行中的任务</value></data>

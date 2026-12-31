@@ -80,7 +80,7 @@ test("macOS: plain Esc in HUDPanel calls onCancel before the text field editor c
 });
 
 test("Windows: clicking the bar while listening takes keyboard focus so Esc reaches HudView", () => {
-  const win = src(`${WIN}HudView.cs`);
+  const win = src(`${WIN}HudView.cs`) + src(`${WIN}HudView.Pointer.cs`);
   assert.match(win, /barHost\.PointerPressed \+= \(_, e\) =>[\s\S]*?if \(model\.IsListening\) InputPressed\?\.Invoke\(\);/);
   assert.match(win, /FocusInput\(\) => typingStack\.Visibility == Visibility\.Visible \? inputBox\.Focus\(FocusState\.Programmatic\) : actionBtn\.Focus\(FocusState\.Pointer\);/);
 });
