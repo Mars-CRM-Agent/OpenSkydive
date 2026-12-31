@@ -25,11 +25,21 @@ export function fallbackRecognizer({ voice, mainland, account }) {
   return local ? { kind: "local", id: local } : null;
 }
 
-/** The take's text ("" when nothing was heard); rejects with NO_LOCAL_MODEL when no recognizer may hear it. */
-export async function transcribe({ voice, mainland, pcm, account, log = () => {}, timeoutMs = 15000 }) {
+/**
+ * A streaming recognizer for a take (voice-direct-gate.js, and the fallback below): {feed(Float32Array), done(),
+ * close()}; onResult gets {text, is_final} partials, {is_eof} at the end, {type: "error"}. Rejects with NO_LOCAL_MODEL
+ * when no recognizer may hear it.
+ */
+export async function openHearer({ voice, mainland, account, onResult, log = () => {} }) {
   const r = fallbackRecognizer({ voice, mainland, account });
   if (!r) throw new Error(NO_LOCAL_MODEL);
-  log(`voice direct fallback: ${r.kind === "local" ? r.id : "Mars Voice"} hears the take`);
+  log(`voice direct: ${r.kind === "local" ? r.id : "Mars Voice"} hears the take`);
+  const params = new URLSearchParams({ phrases: phrasesWithNames(""), locale: mainland ? "zh-CN" : "" });
+  return r.kind === "local" ? voice.open(r.id, onResult, { hotwords: params.get("phrases") }) : openMarsVoice(account, params, onResult, log);
+}
+
+/** The take's text ("" when nothing was heard); rejects with NO_LOCAL_MODEL when no recognizer may hear it. */
+export async function transcribe({ voice, mainland, pcm, account, log = () => {}, timeoutMs = 15000 }) {
   const finals = [];
   let done;
   const over = new Promise((ok) => { done = ok; });
@@ -38,8 +48,7 @@ export async function transcribe({ voice, mainland, pcm, account, log = () => {}
     if (x.is_final && x.text) finals.push(x.text);
     if (x.is_eof) done();
   };
-  const params = new URLSearchParams({ phrases: phrasesWithNames(""), locale: mainland ? "zh-CN" : "" });
-  const stream = r.kind === "local" ? await voice.open(r.id, onResult, { hotwords: params.get("phrases") }) : await openMarsVoice(account, params, onResult, log);
+  const stream = await openHearer({ voice, mainland, account, onResult, log });
   stream.feed(toFloat(pcm));
   stream.done();
   await Promise.race([over, new Promise((ok) => setTimeout(ok, timeoutMs))]);

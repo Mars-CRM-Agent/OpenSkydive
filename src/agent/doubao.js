@@ -23,7 +23,8 @@ import { cuePcm } from "./doubao-cue.js";
 import { asksAboutSelf } from "./identity.js";
 import { VIDEO_NOTE } from "./realtime.js";
 import { VOICE_NOTE, spokenBase } from "./voiceout.js";
-import { BUILTIN_NAMES } from "../voice/names.js";
+import { LISTEN_NOTE, sendDirect, endDirect } from "./doubao-direct.js";
+export { LISTEN_NOTE };
 import { paceNote, realtimeSpeaker } from "./voiceconf.js";
 
 const URL_BASE = "wss://openspeech.bytedance.com/api/v3/realtime";
@@ -48,11 +49,6 @@ export const SELF_NOTE = "The newest user message (\"Act on this now\") is a que
   "of the question, whatever language that phrase is in";
 const selfAsk = (messages) => { const m = messages.at(-1), q = m?.role === "user" ? textOf(m.content).split("\n").at(-1) : ""; return asksAboutSelf(q) ? q : ""; };
 const selfNote = (q) => `${SELF_NOTE}: ${/\p{Script=Han}/u.test(q) ? "answer in Chinese (用中文回答)" : "answer in English, not in Chinese"}.`;
-// Voice-direct (voice-direct.js): the user's own microphone is the trigger, so no cue is spoken and the run's text is context.
-export const LISTEN_NOTE = "The user talks to you directly by voice; the text above is context. Act on what they say: " +
-  "call the next tool, or, when the task is done, give the final answer in one or two sentences in the language they speak, " +
-  "stating the result itself. If what they said could mean two different things, ask one short question first. " +
-  `Speech recognition often mishears product names; when a heard word sounds like one of these, the user most likely means it: ${BUILTIN_NAMES.join(", ")}.`;
 
 export class DoubaoBrain {
   // deps (tests): WebSocket, cue() -> PCM Buffer, pace (ms between audio packets).
@@ -79,22 +75,8 @@ export class DoubaoBrain {
     this.onLive = null; // direct: every message, for the subtitles (input transcription)
   }
 
-  // Microphone audio (base64 PCM16, 16 kHz mono) into the session, in the API's 20 ms packets; false without one.
-  sendAudio(data) {
-    if (!this.ws || this.ws.readyState !== 1) return false;
-    if (this.muted) { this.ws.send(JSON.stringify({ type: "input_audio_unmute.commit" })); this.muted = false; }
-    const pcm = Buffer.from(data, "base64");
-    for (let i = 0; i < pcm.length; i += PACKET) this.ws.send(JSON.stringify({ type: "input_audio_buffer.append", audio: pcm.subarray(i, i + PACKET).toString("base64") }));
-    return true;
-  }
-
-  // The take ended: close the utterance now and mute (the upstream needs a mute rather than silence that stops).
-  endAudio() {
-    if (!this.ws || this.ws.readyState !== 1 || this.muted) return;
-    this.ws.send(JSON.stringify({ type: "input_audio_buffer.commit" }));
-    this.ws.send(JSON.stringify({ type: "input_audio_mute.commit" }));
-    this.muted = true;
-  }
+  sendAudio(data) { return sendDirect(this, data, PACKET); } // doubao-direct.js
+  endAudio() { endDirect(this); }
 
   addUsage(u) {
     const d = u?.duration_details;

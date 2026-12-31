@@ -1,7 +1,8 @@
 # Voice-direct (prototype, off by default)
 
-The voice key's audio goes straight into a realtime session that hears the user, answers and calls the tools. Nothing
-is transcribed first: the session's own input transcription is a subtitle only, never the text a run acts on.
+The voice key's audio goes into a realtime session that hears the user, answers and calls the tools. A take that
+would open a new session is checked first (below); the session then hears the whole take as audio, and its own
+input transcription is a subtitle only, never the text a run acts on.
 
 ## Turn it on
 
@@ -29,8 +30,18 @@ Mainland China never uses Google: no Gemini Live, no Mars Voice (Chirp) fallback
 
 ## Behaviour
 
-- **Start:** a key press opens the session at once; speech said while it connects (about 1 s) is buffered and sent.
-- **Barge-in and additions:** speaking while the run works goes into the same session. Gemini Live cancels the
+- **Check before a session opens:** a live session is billed per generation, so a take that would open one is first
+  judged by the same small chat model as the text route's live gate (`src/agent/voice-direct-gate.js`, using
+  `live-gate.js`): the account's Mars-1.8 Ember, then Mars-2.0 Flare; else the user's own chat model; with no model at
+  all the take passes. A recognizer hears the take for this check only (Mars Voice; in mainland China only a voice
+  model on this computer, and with none there the take is refused with a message). The check runs while the user
+  speaks: words that held still 0.5 s are judged, and a "yes" for the take's current words opens the session at once.
+  Clear short commands ("打开计算器", "停") pass without a model. Talk opens nothing. Push-to-talk takes are checked
+  too: in this mode a key press would otherwise open a billed session.
+- **Start:** the take's audio is kept from its first word while it is checked and the session connects, then sent
+  in order (up to 30 s).
+- **Barge-in and additions:** speaking while the run works goes into the same session, unchecked (no new session
+  is billed, and a "stop" must not wait). Gemini Live cancels the
   running tool calls; Doubao cuts its reply. The words join the run as heard (kind `voice`), never re-sent as text.
 - **Guards:** tools run through the same loop as a typed task (app approvals, high-risk app refusals, `hand_to_user`).
 - **Session does not open (3 s) or fails before any tool ran:** the take's audio (up to 30 s) is transcribed and
@@ -44,9 +55,5 @@ Mainland China never uses Google: no Gemini Live, no Mars Voice (Chirp) fallback
   ([price page](https://www.volcengine.com/docs/6561/1359370)).
 - Gemini Live: per modality and token ([pricing](https://ai.google.dev/gemini-api/docs/pricing)).
 
-## Windows live frames
-
-The Windows helper now answers a `frame` with `stream: true` as a JPEG at most `max_width` wide (`native-win`
-`raster.rs` `fit_width`, `jpeg_base64`) instead of a full-size PNG, and does not record that frame's size for pixel
-input. Before this, Doubao (JPEG only) received no frames at all on Windows; with frames flowing, a Doubao run with
-live video is billed at the video rate.
+Each check costs about 0.05 credits on Ember (PR #267 bench), against roughly 8 to 11 credits for one Mars-Live
+instruction.

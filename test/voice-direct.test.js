@@ -1,7 +1,8 @@
 // Voice-direct: the voice key's audio goes straight into a realtime run (voice-direct.js); the subtitle is only shown.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DirectSession, DIRECT_INSTRUCTION, directConfig, directProvider, inMainland } from "../src/agent/voice-direct.js";
+import { STEADY_MS } from "../src/agent/voice-direct-gate.js";
+import { DirectSession, NO_GATE_CN, DIRECT_INSTRUCTION, directConfig, directProvider, inMainland } from "../src/agent/voice-direct.js";
 import { DoubaoBrain, LISTEN_NOTE } from "../src/agent/doubao.js";
 import { fallbackRecognizer, toFloat, NO_LOCAL_MODEL } from "../src/agent/voice-direct-fallback.js";
 
@@ -24,27 +25,42 @@ test("off by default; mainland China picks Doubao and never Google", () => {
 });
 
 // A run manager whose runs have a brain that opens when told; ws collects what the app would get.
-function harness({ open = false } = {}) {
+function harness({ open = false, verdict = () => true, judgeFails = false, hearFails = false } = {}) {
   const out = [], sentAudio = [], started = [];
   const brain = { ws: { readyState: open ? 1 : 0 }, sendAudio(d) { if (this.ws.readyState !== 1) return false; sentAudio.push(d); return true; }, endAudio() { this.ended = true; } };
   const run = { id: "r1", brain, stats: { tool_calls: 0 }, said: [], thread: { push: (...a) => run.pushed = a }, stop() { this.stopped = true; } };
   let resolveClosed; run.closed = new Promise((r) => { resolveClosed = r; });
   const runs = { rt: { cfg: { agent: { voiceDirect: { enabled: true, region: "cn" } }, providers: PROVIDERS } }, active: null, start: (instruction, opts) => { started.push([instruction, opts]); runs.active = run; return run; }, intent: async (t) => ({ instruction: true, text: t }) };
   const ws = { send: (m) => out.push(JSON.parse(m)), close() { this.closed = true; } };
-  const s = new DirectSession({ runs, ws, voice: null });
-  return { s, out, sentAudio, started, run, brain, end: (r) => { run.result = r; resolveClosed(); } };
+  // The gate's recognizer and judge (voice-direct-gate.js): say() is what the recognizer hears.
+  let onResult = null; const asked = [];
+  const gateDeps = {
+    hear: async (o) => { if (hearFails) throw new Error("no recognizer"); onResult = o.onResult; return { feed() {}, done() { setImmediate(() => onResult({ is_eof: true })); }, close() {} }; },
+    models: () => [{ model: "mars-1.8-ember" }],
+    judge: async (m, t) => { asked.push(t); if (judgeFails) return { instruction: false, by: "gate" }; return { instruction: verdict(t), by: "model" }; },
+  };
+  const s = new DirectSession({ runs, ws, voice: null, gateDeps });
+  const say = (text, final = true) => onResult?.({ text, is_final: final });
+  return { s, out, sentAudio, started, run, brain, runs, asked, say, end: (r) => { run.result = r; resolveClosed(); } };
 }
 const loud = () => { const b = Buffer.alloc(1280); for (let i = 0; i < 640; i++) b.writeInt16LE(i % 2 ? 12000 : -12000, i * 2); return b; };
 
-test("a take starts a listening Doubao run at once; speech said while it connects is sent once it opens, in order", async () => {
+const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+// A take judged an instruction: the session opens (STEADY_MS after the recognizer's words held still).
+async function opened(h) { h.s.start(); h.s.message(loud()); await tick(); h.say("帮我在 temu 后台看一下订单"); await tick(STEADY_MS + 50); }
+
+test("a take judged an instruction starts a listening Doubao run; all of its speech goes in once it opens, in order", async () => {
   const h = harness();
   h.s.start();
   assert.deepEqual(h.out[0], { type: "ready", route: "brain" });
   h.s.message(loud()); h.s.message(loud());
+  assert.equal(h.started.length, 0, "nothing opens before the take is judged");
+  await tick(); h.say("帮我在 temu 后台看一下订单"); await tick(STEADY_MS + 50);
+  assert.deepEqual(h.asked, ["帮我在 temu 后台看一下订单"]);
   assert.equal(h.started.length, 1);
   assert.deepEqual(h.started[0], [DIRECT_INSTRUCTION, { provider: "doubao-live", context: null }]);
   assert.equal(h.run.direct, true); assert.equal(h.brain.listen, true); assert.equal(h.run.fallback, null);
-  assert.deepEqual(h.out.slice(1).map((v) => v.type), ["dispatch", "started"]);
+  assert.deepEqual(h.out.slice(1).map((v) => v.type), ["transcript", "dispatch", "started"]);
   assert.equal(h.sentAudio.length, 0, "buffered while connecting");
   h.brain.ws.readyState = 1;
   await new Promise((r) => setTimeout(r, 80));
@@ -54,11 +70,11 @@ test("a take starts a listening Doubao run at once; speech said while it connect
 
 test("the session's own transcription is only a subtitle, joined to the run's words as heard (kind voice)", async () => {
   const h = harness({ open: true });
-  h.s.start(); h.s.message(loud());
+  await opened(h);
   h.brain.onLive({ type: "conversation.item.input_audio_transcription.delta", delta: "打开 temu" });
   h.brain.onLive({ type: "conversation.item.input_audio_transcription.completed", transcript: "打开Temu后台" });
   const subs = h.out.filter((v) => v.type === "transcript");
-  assert.deepEqual(subs.map((v) => [v.text, v.final]), [["打开 temu", false], ["打开Temu后台", true]]);
+  assert.deepEqual(subs.map((v) => [v.text, v.final]), [["帮我在 temu 后台看一下订单", false], ["打开 temu", false], ["打开Temu后台", true]], "the gate's words first, then the session's");
   assert.deepEqual(h.run.said, ["打开Temu后台"]);
   assert.deepEqual(h.run.pushed[1], { kind: "voice", run: "r1" });
   h.s.message("Done");
@@ -70,13 +86,13 @@ test("a session that failed after a tool ran is never replayed", async () => {
   const h = harness({ open: true });
   let fell = false;
   h.s.fallback = async () => { fell = true; };
-  h.s.start(); h.s.message(loud());
+  await opened(h);
   h.end({ ok: false, state: "error", text: "Error: doubao-live: session closed (1006 )", tool_calls: 2 });
   await new Promise((r) => setImmediate(r));
   assert.equal(fell, false);
   const g = harness({ open: true });
   g.s.fallback = async () => { fell = true; };
-  g.s.start(); g.s.message(loud());
+  await opened(g);
   g.end({ ok: false, state: "error", text: "Error: doubao-live: websocket failed (HTTP 401 …)", tool_calls: 0 });
   await new Promise((r) => setImmediate(r));
   assert.equal(fell, true, "nothing ran yet: the take goes the usual way");
@@ -107,4 +123,55 @@ test("Doubao in direct mode: a first turn with no speech ends instead of speakin
   const b = new DoubaoBrain({ name: "db", apiKey: "k", idleMs: 30 }, { WebSocket: Sock, cue: async () => { throw new Error("no cue"); }, pace: 0 });
   b.direct = true;
   await assert.rejects(b.turn({ messages: [{ role: "system", content: "S" }, { role: "user", content: DIRECT_INSTRUCTION }], tools: [] }), /no speech heard/);
+});
+
+// The live gate (founder 2026-12-26): Ember judges a take before any live session opens (voice-direct-gate.js).
+test("talk opens no session and no run: the app hears it was ignored", async () => {
+  const h = harness({ verdict: () => false });
+  h.s.start(); h.s.message(loud()); await tick(); h.say("好的好的，那就明天上午十点见");
+  h.s.message("Done");
+  await tick(20);
+  assert.equal(h.started.length, 0);
+  assert.deepEqual(h.asked, ["好的好的，那就明天上午十点见"]);
+  assert.deepEqual(h.out.slice(-2).map((v) => v.type), ["ignored", "end"]);
+});
+
+test("a take ended before its verdict came opens the session after a yes, sends all of it, then ends the audio", async () => {
+  const h = harness({ open: true });
+  h.s.start(); h.s.message(loud()); h.s.message(loud()); await tick(); h.say("把这页翻译成英文");
+  h.s.message("Done");
+  await tick(20);
+  assert.equal(h.started.length, 1);
+  assert.equal(h.sentAudio.length, 2, "the whole take, from its first word");
+  assert.equal(h.brain.ended, true);
+  h.s.close();
+});
+
+test("a judge that fails twice opens nothing; a clear short command needs no model", async () => {
+  const h = harness({ judgeFails: true });
+  h.s.start(); h.s.message(loud()); await tick(); h.say("帮我看看这个表格哪里不对"); h.s.message("Done"); await tick(20);
+  assert.equal(h.started.length, 0);
+  assert.equal(h.out.at(-2).type, "ignored");
+  const q = harness({ judgeFails: true });
+  q.s.start(); q.s.message(loud()); await tick(); q.say("打开计算器"); await tick(STEADY_MS + 50);
+  assert.deepEqual(q.asked, [], "no model call");
+  assert.equal(q.started.length, 1);
+  q.s.close();
+});
+
+test("a take into a run whose session is open is not judged; no recognizer in mainland China refuses the take", async () => {
+  const h = harness({ open: true });
+  await opened(h);
+  const s2 = new DirectSession({ runs: h.runs, ws: { send() {}, close() {} }, gateDeps: { hear: async () => { throw new Error("must not hear"); } } });
+  h.run.direct = true;
+  s2.start(); s2.message(loud());
+  assert.equal(h.started.length, 1, "no second run");
+  assert.equal(h.sentAudio.length >= 2, true, "heard by the open session");
+  const m = harness({ hearFails: true }), errs = [];
+  m.s.ws.send = (x) => errs.push(JSON.parse(x));
+  m.s.start(); m.s.message(loud()); await tick(5);
+  assert.equal(m.started.length, 0);
+  assert.equal(errs.at(-1).type, "error");
+  assert.equal(errs.at(-1).error, NO_GATE_CN);
+  h.s.close(); s2.close();
 });

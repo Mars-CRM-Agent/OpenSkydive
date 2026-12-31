@@ -1,13 +1,14 @@
 // Voice-direct (prototype, off by default): the voice key's audio goes straight into a realtime session that
-// hears the user, answers and calls the tools itself. Nothing is transcribed first: the session's own input
-// transcription is only a subtitle, never what a run acts on. Turn it on in config.json:
+// hears the user, answers and calls the tools itself. A take that would open a new session is first judged
+// (voice-direct-gate.js: a recognizer's words, the account's Ember) and opens one only as an instruction; the session
+// then hears the whole take as audio, and its own transcription is only a subtitle. Turn it on in config.json:
 //   "agent": { "voiceDirect": { "enabled": true, "region": "auto" | "cn" | "global" } }
 // The apps then use their realtime audio client (WS /agent/audio, src/agent/audio.js protocol), which hands the
 // socket to DirectSession instead of the Gemini Live listener.
 //   - Mainland China ("cn"; "auto" reads the system time zone) uses Doubao Seed-Realtime ("realtime": "doubao"),
 //     never Google: no Gemini Live, no Mars Voice (Chirp). Elsewhere the Gemini Live provider ("gemini-live", or
 //     the account's hosted "mars-live").
-//   - A key press opens the session at once; the speech said while it connects (about 1 s) is buffered and sent.
+//   - The take's audio is kept from its first word while it is judged and the session connects, then sent in order.
 //   - The user speaking while the run works goes into the same session (a barge-in): Live cancels the running
 //     tool calls, Doubao cuts its reply; what they said is heard, not re-typed.
 //   - Tools go through the same run loop as a typed task: app approvals, high-risk app refusals and every other
@@ -18,13 +19,15 @@
 import { heardByRun, rms } from "./audio.js";
 import { Gain } from "../voice/gain.js";
 import { tidy } from "../voice/live.js";
-import { transcribe } from "./voice-direct-fallback.js";
+import { transcribe, toFloat } from "./voice-direct-fallback.js";
+import { DirectGate } from "./voice-direct-gate.js";
 
 const OPEN_MS = 3000; // a session not open by then counts as failed: the take goes the usual way
 const TAKE_MS = 30_000; // audio kept for that fallback
 
+export const NO_GATE_CN = "Voice-direct in mainland China checks each take with a voice model on this computer before a live session opens, and none is installed. Install one under Settings > Voice, or type the task.";
 export const DIRECT_INSTRUCTION = "(The user is telling you the task by voice right now. Listen and do what they say.)";
-const BUFFER_MS = 10_000; // speech kept while the session connects
+const BUFFER_MS = TAKE_MS; // speech kept while the take is judged and the session connects
 const ONSET_GAP_MS = 600;
 const CN_ZONES = /^Asia\/(?:Shanghai|Urumqi|Chongqing|Chungking|Harbin|Kashgar)$|^PRC$/;
 
@@ -51,8 +54,8 @@ export function directProvider(providers = [], mainland) {
 
 // A take spoken into a run of ours: the run's realtime session hears it, or a new run starts listening.
 export class DirectSession {
-  constructor({ runs, ws, log = () => {}, voice = null, mainland, providers, now = Date.now }) {
-    Object.assign(this, { runs, ws, log, voice, now });
+  constructor({ runs, ws, log = () => {}, voice = null, mainland, providers, now = Date.now, gateDeps }) {
+    Object.assign(this, { runs, ws, log, voice, now, gateDeps });
     const cfg = runs.rt?.cfg;
     this.mainland = mainland ?? inMainland(directConfig(cfg).region);
     this.provider = directProvider(providers ?? cfg?.providers ?? [], this.mainland);
@@ -70,7 +73,7 @@ export class DirectSession {
     this.log(`voice direct: ${this.provider.name} (${this.mainland ? "mainland China" : "global"})`);
   }
 
-  refuse(error) { this.log(`voice direct refused: ${error}`); this.send({ type: "error", error }); this.ws.close(); }
+  refuse(error) { if (this.refused) return; this.refused = true; this.log(`voice direct refused: ${error}`); this.send({ type: "error", error }); this.ws.close(); }
 
   message(m) {
     if (this.closed) return;
@@ -121,13 +124,35 @@ export class DirectSession {
     if (this.takeMs < TAKE_MS) { this.take.push(Buffer.from(pcm)); this.takeMs += pcm.length / 32; }
     if (this.gain.loud) { if (!this.quietSince || this.now() - this.quietSince > ONSET_GAP_MS) this.onset(); this.quietSince = this.now(); }
     if (!this.run) {
-      if (!this.gain.loud && !this.buffer.length) return;
-      try { this.attach(); } catch (e) { return this.refuse(e.message); } // never takes the service down
+      if (!this.gain.loud && !this.gate) return;
+      const a = this.runs.active;
+      if (!(a && !a.result && a.direct && typeof a.brain?.sendAudio === "function")) return this.judge(pcm);
+      this.bind(a, "steer"); // its session is open already: nothing new is billed, and a "stop" must not wait
     }
     const b64 = Buffer.from(pcm).toString("base64");
     if (!this.buffer.length && this.run.brain.sendAudio(b64)) return;
     this.buffer.push(pcm); this.buffered += pcm.length / 32; // ms of 16 kHz PCM16
     while (this.buffered > BUFFER_MS && this.buffer.length) this.buffered -= this.buffer.shift().length / 32;
+    this.flush();
+  }
+
+  // Before any session: the take goes to the gate, and its audio is kept (this.take) for the session to hear.
+  judge(pcm) {
+    if (!this.gate) {
+      this.gate = new DirectGate({ runs: this.runs, provider: this.provider, mainland: this.mainland, voice: this.voice, log: this.log,
+        onPartial: (text) => this.send({ type: "transcript", text, final: false }), onYes: () => this.open(), deps: this.gateDeps });
+      this.gate.start().then((ok) => { if (!ok) this.refuse(this.mainland ? NO_GATE_CN : this.gate.error?.message ?? "no recognizer"); });
+    }
+    this.gate.feed(toFloat([pcm]));
+  }
+
+  // The take was judged an instruction: the session opens and hears it all, from the first word.
+  open() {
+    if (this.run || this.closed) return;
+    try { this.attach(); } catch (e) { return this.refuse(e.message); } // never takes the service down
+    this.gateWords = this.gate?.text() ?? "";
+    this.gate?.close();
+    this.buffer = [...this.take]; this.buffered = this.takeMs;
     this.flush();
   }
 
@@ -159,6 +184,22 @@ export class DirectSession {
   end() {
     if (this.ending) return;
     this.ending = true;
+    if (!this.run && this.gate) return this.endJudged();
+    this.endOpen();
+  }
+
+  async endJudged() {
+    let v;
+    try { v = await this.gate.end(); } catch (e) { return this.refuse(this.mainland ? NO_GATE_CN : e.message); }
+    if (!this.run) {
+      if (!v.instruction) { this.log(`voice direct: not an instruction (${v.by}); no live session opened`); this.send({ type: "ignored" }); return this.finish(); }
+      this.open();
+      if (!this.run) return;
+    }
+    this.endOpen();
+  }
+
+  endOpen() {
     this.flush();
     if (!this.buffer.length) this.run?.brain.endAudio?.(); // else once the buffer is in (pump)
     if (!this.run) return this.finish();
@@ -183,7 +224,7 @@ export class DirectSession {
     this.fellBack = true;
     if (!run.result) run.stop();
     try {
-      const text = await transcribe({ voice: this.voice, mainland: this.mainland, pcm: this.take, account: this.runs.rt?.account, log: this.log });
+      const text = this.gateWords || await transcribe({ voice: this.voice, mainland: this.mainland, pcm: this.take, account: this.runs.rt?.account, log: this.log });
       if (!text) return this.send({ type: "ignored" });
       const verdict = await this.runs.intent(text, { rewrite: true });
       if (verdict.instruction === false) return this.send({ type: "ignored" });
@@ -198,7 +239,7 @@ export class DirectSession {
     }
   }
 
-  close() { clearTimeout(this.openTimer); clearInterval(this.pump); this.closed = true; if (this.run?.brain) this.run.brain.onLive = null; }
+  close() { this.gate?.close(); clearTimeout(this.openTimer); clearInterval(this.pump); this.closed = true; if (this.run?.brain) this.run.brain.onLive = null; }
 }
 
 export { rms };
