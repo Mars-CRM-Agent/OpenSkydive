@@ -108,7 +108,7 @@ test("Doubao in direct mode: the user's audio unmutes and streams in 20 ms packe
   const b = new DoubaoBrain({ name: "db", apiKey: "k", idleMs: 5000 }, { WebSocket: Sock, cue: async () => { throw new Error("no cue in direct mode"); }, pace: 0 });
   b.direct = true; b.listen = true;
   const turn = b.turn({ messages: [{ role: "system", content: "SYS" }, { role: "user", content: DIRECT_INSTRUCTION }], tools: [] });
-  await new Promise((r) => setTimeout(r, 10));
+  for (let i = 0; i < 500 && b.ws?.readyState !== 1; i++) await new Promise((r) => setTimeout(r, 10)); // until it is open: a fixed 10 ms was too short on a busy CI machine
   assert.ok(sent[0].session.instructions.endsWith(LISTEN_NOTE));
   assert.ok(!/Act on this now/.test(sent[0].session.instructions));
   assert.equal(b.sendAudio(Buffer.alloc(1280).toString("base64")), true);
