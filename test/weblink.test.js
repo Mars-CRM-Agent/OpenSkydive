@@ -187,3 +187,12 @@ test("a title in a different window neither confirms nor hides the requested nav
   assert.equal((await result(1)).title, old);
   assert.equal((await result(3)).title, old);
 });
+
+test("localized loading titles and Edge tab counters cannot confirm navigation", async () => {
+  const edge = (name, n) => name + " 和另外 " + n + " 个页面 - 个人 - Microsoft\u200b Edge";
+  for (const title of ["无标题 - Google Chrome", edge("无标题", 1), edge("127.0.0.1", 4), "無標題 - Google Chrome"]) {
+    assert.equal(landedTitle([], [title], { ...site, bar: site.host }), null);
+  }
+  assert.equal(landedTitle([edge(cn, 1)], [edge(cn, 2)], { ...site, bar: site.host }), null);
+  assert.match(await attempt([chrome("无标题", site.host), chrome(cn, site.host)]), /^error:/);
+});

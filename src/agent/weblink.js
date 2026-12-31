@@ -25,7 +25,7 @@ const BROWSER = /chrome|chromium|safari|edge|msedge|firefox|brave|opera|vivaldi|
 export const isBrowser = (app) => BROWSER.test(String(app ?? ""));
 
 // A new tab's own title: not a loaded page.
-const BLANK = /^(new tab|untitled|about:blank|start page|favorites|新标签页|新分頁|新索引標籤|起始页|起始頁|個人收藏|个人收藏)?$/i;
+const BLANK = /^(new tab|untitled|无标题|無標題|正在加载[.…]*|正在載入[.…]*|loading[.…]*|about:blank|start page|favorites|新标签页|新分頁|新索引標籤|起始页|起始頁|個人收藏|个人收藏)?$/i;
 
 // The search page of a query in this browser: Edge's own engine is Bing, every other browser's is Google.
 export function searchUrl(app, query) {
@@ -77,7 +77,9 @@ export async function browserTitles(app, os = platform.name) {
 // Chrome and Edge can include a profile and a zero-width space in the window suffix.
 const SUFFIX = /\s*[-–—]\s*(google chrome|safari|microsoft.? edge|mozilla firefox|brave)\s*$/i;
 const squash = (s) => s.toLowerCase().replace(/[\s\p{P}]+/gu, "");
-const bare = (title) => title.replace(/\s+[-–—]\s+[^–—-]+(?=\s+[-–—]\s+microsoft.? edge$)/i, "").replace(SUFFIX, "").trim();
+// Edge appends a changing tab count before the profile name. Neither belongs to the page.
+const bare = (title) => title.replace(/\s+[-–—]\s+[^–—-]+(?=\s+[-–—]\s+microsoft.? edge$)/i, "").replace(SUFFIX, "")
+  .replace(/\s+(?:和另外\s*\d+\s*个页面|和其他\s*\d+\s*個頁面|and \d+ (?:more |other )?(?:pages?|tabs?))$/i, "").trim();
 const loading = (t) => /^(https?:\/\/)?(?:localhost|[\w-]+(?:\.[\w-]+)+)(:\d+)?([/?#]\S*)?$/i.test(t);
 const failure = /^(?:privacy error|this site can.t be reached|problem loading page|server not found|safari can.t open the page|无法访问此网站|无法访问该网页|隐私设置错误|無法連上這個網站|無法開啟網頁)/i;
 
@@ -115,14 +117,14 @@ function snapshot(state) {
     documentDepth = /^\t*\d+ (?:document|html content)\b/.test(line) ? depth : Infinity;
     return documentDepth === Infinity;
   }).join("\n");
-  const tabs = chrome.split("\n").filter((l) => /^\t*\d+ (?:tab item\b|tab .*?\b(?:TabBarTab\?|close tab))/i.test(l) &&
-    l.includes(bare(title))).length;
+  const rows = chrome.split("\n").filter((l) => /^\t*\d+ (?:tab item\b|tab .*?\b(?:TabBarTab\?|close tab))/i.test(l));
+  const tabs = rows.filter((l) => l.includes(bare(title))).length;
   const busy = /^\t*\d+ button (?:Stop loading|停止载入|停止加载|停止載入)/mi.test(chrome);
-  return { title, bar: document ?? barValue(chrome), tabs, busy };
+  return { title, bar: document ?? barValue(chrome), tabs, total: rows.length, busy };
 }
 
 export function landedTitle(before, after, { query, host, url, bar, moved = false } = {}) {
-  const count = (list, t) => list.filter((x) => x === t).length;
+  const count = (list, t) => list.filter((x) => bare(x) === bare(t)).length;
   const verified = matches(bar, { query, host, url });
   if (bar && host && !verified) return null;
   return after.find((t) => {
@@ -155,16 +157,21 @@ export async function awaitPage(app, before, { query, host, url, read, prior, ti
     const after = current?.bar ? [current.title] : await titles(app);
     let title;
     if (current?.bar) {
+      if (/^chrome-error:/.test(current.bar) && prior?.bar !== current.bar) return { title: null, titles: after };
       const here = matches(current.bar, target);
       // A title already visible in another window must neither mask a fresh tab
       // nor count as one just because the user switched to that window.
       const known = current.id != null && prior?.windows?.length;
       const previous = known ? prior.windows.filter((w) => w.window === current.id).map((w) => w.title)
         : prior ? [...before, prior.title] : before;
-      const same = prior && current.id === prior.id && prior.title === current.title;
-      if (here && prior && !prior.busy && current.busy) reloading = true;
-      const fresh = same && (current.tabs > prior.tabs || (prior.bar && !matches(prior.bar, target)) || (reloading && !current.busy));
-      title = landedTitle(previous, after, { ...target, bar: current.bar, moved: fresh });
+      const sameWindow = prior && current.id === prior.id;
+      const alreadyHere = sameWindow && matches(prior.bar, target);
+      if (here && sameWindow && !prior.busy && current.busy) reloading = true;
+      const added = sameWindow && current.total > prior.total && current.tabs > 0 &&
+        (bare(prior.title) !== bare(current.title) || current.tabs > prior.tabs);
+      // An existing tab can finish loading or retitle itself even if the open did nothing.
+      const fresh = added || (sameWindow && reloading && !current.busy) || (sameWindow && prior.bar && !alreadyHere && bare(prior.title) === bare(current.title));
+      if (!alreadyHere || fresh) title = landedTitle(previous, after, { ...target, bar: current.bar, moved: fresh });
     } else {
       moved ||= movedTitles(before, after, target);
       title = landedTitle(before, after, { ...target, moved: moved && after.length === 1 });
