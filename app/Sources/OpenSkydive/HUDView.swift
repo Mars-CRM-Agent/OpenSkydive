@@ -165,7 +165,7 @@ struct HUDView: View {
     private var status: some View {
         HStack(spacing: Pill.gap) {
             // The Voice capsule keeps its full text; the longer Agent name is the one that truncates.
-            VoiceMenu(model: model, openSettings: openSettings)
+            VoiceMenu(model: model, liveKey: supervisor.health?.decider?.live_audio == true, openSettings: openSettings)
                 .help("Click to pick the voice input model. Set each one up in Settings > Voice.")
                 .layoutPriority(1)
             // The Agent capsule stretches to the speaker, so its left and right outer gaps are both Pill.gap.

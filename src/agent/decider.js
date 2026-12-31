@@ -31,6 +31,13 @@ export const LIVE_SERVICES = [
 ];
 const liveLabel = (p) => p.name === LIVE_PROVIDER ? p.model : LIVE_SERVICES.find((x) => x.realtime === p.realtime)?.label;
 
+// Realtime audio in the Voice menu (src/agent/listener.js, voice/live.js liveProvider) has a Gemini Live key to run on:
+// the menu offers it only then (founder 2026-12-31). The key is looked up, never fetched: no key command runs here.
+const liveAudio = (all, s) => {
+  const live = all.filter((p) => p.realtime === "gemini-live");
+  return ready(live.find((p) => p.name === s.provider) ?? live[0] ?? { name: "gemini-live", apiKeyEnv: "GEMINI_API_KEY" });
+};
+
 export const sourceOf = (p) => p.realtime ? "live" : isCloud(p.name) ? "cloud" : isLocal(p) ? "local" : "key";
 
 export function deciderInfo(runs) {
@@ -50,6 +57,7 @@ export function deciderInfo(runs) {
     provider: runs.plannerName(s),
     realtime: !!live,
     live_provider: live ?? livePick(s, all) ?? "",
+    live_audio: liveAudio(all, s),
     claude_model: s.claudeModel ?? "",
     claude_effort: s.claudeEffort ?? DEFAULT_CLAUDE_EFFORT,
     claude_models: CLAUDE_MODELS,

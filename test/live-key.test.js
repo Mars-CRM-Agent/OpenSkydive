@@ -63,3 +63,20 @@ test("a key failure of a live service tells the apps it was live video; other pl
     assert.deepEqual(fin.fallback, want);
   }
 });
+
+test("realtime audio in the Voice menu is offered only with a Gemini Live key (decider.live_audio)", () => {
+  const LIVE = { name: "gemini-live", realtime: "gemini-live", model: "gemini-3.1-flash-live-preview", baseUrl: "" };
+  const saved = process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  try {
+    assert.equal(manager([OWN, CLOUD]).deciderInfo().live_audio, false, "no entry, no key");
+    assert.equal(manager([OWN, CLOUD, LIVE]).deciderInfo().live_audio, false, "an entry with no key");
+    assert.equal(manager([OWN, CLOUD, { ...LIVE, apiKey: "gk" }]).deciderInfo().live_audio, true);
+    process.env.GEMINI_API_KEY = "from-the-environment";
+    assert.equal(manager([OWN, CLOUD]).deciderInfo().live_audio, true, "the environment key the listener falls back to");
+    delete process.env.GEMINI_API_KEY;
+    process.env.OPENSKYDIVE_KEY_GEMINI_LIVE = "from-the-keychain";
+    try { assert.equal(manager([OWN, CLOUD, LIVE]).deciderInfo().live_audio, true, "a key the app passes"); }
+    finally { delete process.env.OPENSKYDIVE_KEY_GEMINI_LIVE; }
+  } finally { if (saved === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = saved; }
+});
