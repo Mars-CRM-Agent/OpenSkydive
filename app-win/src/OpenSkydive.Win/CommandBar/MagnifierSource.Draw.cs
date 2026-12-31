@@ -67,6 +67,7 @@ sealed partial class MagnifierSource
     {
         using var frame = sender.TryGetNextFrame();
         if (frame is null || FeedHeartbeat.Dropping) return;
+        if (target.Frames == 0) SummonTiming.Mark("frame-arrived");
         using var bitmap = CanvasBitmap.CreateFromDirect3D11Surface(device, frame.Surface);
         var (w, h) = (frame.ContentSize.Width, frame.ContentSize.Height);
         if (w <= 0 || h <= 0) return;

@@ -148,6 +148,7 @@ sealed partial class MagnifierSource : IDisposable
             this.active = true;
             try
             {
+                SummonTiming.Mark("feed-start");
                 target.Frames = 0;
                 blankFrames = 0;
                 // A new show starts with nothing current on the surface: the last frame is from where the window was before and
@@ -160,6 +161,7 @@ sealed partial class MagnifierSource : IDisposable
                 Follow();
                 if (disposed || !this.active) return;
                 StartCapture();
+                SummonTiming.Mark("capture-started");
                 if (disposed || !this.active) { StopCapture(); return; }
                 tick.Start();
                 StartFrameWatchdog();
