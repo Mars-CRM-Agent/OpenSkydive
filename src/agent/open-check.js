@@ -11,7 +11,7 @@ import { unfinished } from "./repeat.js";
 import { saysDone } from "./speechtext.js";
 import { browserOf } from "../executor/browsers.js";
 import { knownHighRisk } from "../executor/highrisk.js";
-import { isBrowser, pageHost, pageLoaded, pageShown, webTarget, winImage } from "./weblink.js";
+import { isBrowser, pageLoaded, pageShown, webTarget, winImage } from "./weblink.js";
 
 const OPENS = new Set(["open_app", "activate_app"]);
 // A step that was tried and did not work: an open (weblink.js, win32.js, darwin.js, tools.js notOpened) or an action. A call
@@ -29,14 +29,11 @@ const keyOf = (app) => (isBrowser(app) ? "browser" : appKey(app) || String(app ?
 const idOf = (app) => browserOf(knownHighRisk(app))?.id ?? null;
 const oneBrowser = (a, b) => { const x = idOf(a), y = idOf(b); return isGenericBrowser(a) || isGenericBrowser(b) || (x && y ? x === y : !y || isBrowser(a)); };
 
-// The site a host belongs to: pinduoduo.com for www. and en.pinduoduo.com, a.com.cn for www.a.com.cn.
-const site = (host) => { const l = String(host ?? "").toLowerCase().split("."); return l.slice(/^(?:com|co|net|org|gov|edu|ac)$/.test(l.at(-2)) && l.at(-1).length === 2 ? -3 : -2).join("."); };
-
 /** Reads the browser's window now: does it show the target, or the page of the same site it was sent on to? x: the executor, or null. */
 export async function readPage(x, app, target, os = platform.name) {
   if (!x?.ax) return false;
   const image = os === "win32" ? `${winImage(app)}.exe` : app;
-  try { if (os === "win32") x.unbind?.(image); const state = await x.ax(image); return pageShown(state, target) || (pageLoaded(state) && site(pageHost(state)) === site(target.host)); } catch { return false; }
+  try { if (os === "win32") x.unbind?.(image); const state = await x.ax(image); return pageShown(state, target); } catch { return false; }
 }
 
 export const OPEN_PUSH = (f) => `The last ${f.name} on "${f.app}" failed, and nothing since shows that it worked: ${f.text.slice(0, 400)}\n` +
