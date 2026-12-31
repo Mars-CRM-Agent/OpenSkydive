@@ -7,12 +7,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { RunManager } from "../src/agent/runs.js";
 import { ClaudeDecider } from "../src/agent/claude-decider.js";
-import { HOLD_MS, HOLD_MAX_MS } from "../src/agent/agent-decider.js";
+import { HOLD_MS, HOLD_MAX_MS, LIMIT_HOLD_MS } from "../src/agent/agent-decider.js";
 
-const LIMIT = "openskydive claude: claude start-up failed: You've hit your weekly limit";
+const TRANSIENT = "openskydive claude: claude start-up failed: API Error: 503 overloaded";
+const LIMIT = "openskydive claude: claude start-up failed: You've hit your weekly limit · resets Jan 3 at 3am (Asia/Singapore) · out of usage credits";
+const LOGIN_ERR = "openskydive claude: claude start-up failed: not signed in";
 const flare = { name: "openskydive-cloud", baseUrl: "https://g/v1", model: "Mars-2.0 Flare" };
 
-function setup() {
+function setup(line = TRANSIENT) {
   const dir = mkdtempSync(join(tmpdir(), "osd-backoff-"));
   const agent = { decider: "mcp" };
   writeFileSync(join(dir, "config.json"), JSON.stringify({ providers: [flare], agent }));
@@ -27,7 +29,7 @@ function setup() {
     child.stderr = new EventEmitter();
     child.stderr.setEncoding = () => {};
     spawned.push(child);
-    setTimeout(() => child.stderr.emit("data", LIMIT + "\\n"), 5);
+    setTimeout(() => child.stderr.emit("data", line + "\n"), 5);
     return child;
   };
   runs.claude = new ClaudeDecider({ channel: runs.channel, spawnFn, ready: async () => ({ ok: true }), now: () => clock.at });
@@ -43,7 +45,7 @@ test("status reads do not restart a failed start-up until the hold ends; the hol
   for (let i = 0; i < 50; i++) runs.channel.delegates(settings);
   assert.equal(d.starting, null);
   assert.equal(spawned.length, 1);
-  assert.match((await d.ensure({ auto: true })).error, /weekly limit/);
+  assert.match((await d.ensure({ auto: true })).error, /503 overloaded/);
   clock.at += HOLD_MS;
   await d.ensure({ auto: true });
   assert.equal(spawned.length, 2);
@@ -52,6 +54,21 @@ test("status reads do not restart a failed start-up until the hold ends; the hol
   assert.equal(spawned.length, 2, "the second hold is twice as long");
   for (let i = 0; i < 8; i++) { clock.at += HOLD_MAX_MS; await d.ensure({ auto: true }); }
   assert.equal(d.held.ms, HOLD_MAX_MS);
+});
+
+test("usage-limit and login failures hold automatic retries for LIMIT_HOLD_MS instead of every 15 min", async () => {
+  for (const line of [LIMIT, LOGIN_ERR]) {
+    const { d, spawned, clock } = setup(line);
+    await d.ensure({ auto: true });
+    assert.equal(spawned.length, 1);
+    assert.equal(d.held.ms, LIMIT_HOLD_MS);
+    clock.at += HOLD_MAX_MS * 4;
+    await d.ensure({ auto: true });
+    assert.equal(spawned.length, 1, "still held past an hour of status reads");
+    clock.at += LIMIT_HOLD_MS;
+    await d.ensure({ auto: true });
+    assert.equal(spawned.length, 2, "retries once the 6 h hold expires");
+  }
 });
 
 test("asking for the agent starts it at once, held or not", async () => {

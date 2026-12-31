@@ -18,8 +18,13 @@ export const ATTACH_MS = 120_000;
 const RESUME_MS = 30000; // a new session: start-up turn plus attach, about 4 s; more on a cold start
 export const HOLD_MS = 60_000; // after a failed start; doubles per failure in a row, up to HOLD_MAX_MS
 export const HOLD_MAX_MS = 15 * 60_000;
+// A usage-limit or login failure will not clear in 15 min: hold automatic status-read retries for 6 h
+// (explicit user requests without auto still start at once).
+export const LIMIT_HOLD_MS = 6 * 60 * 60_000;
 // Words of a failed start-up that mean the agent is not signed in.
 const LOGIN = /not (signed|logged) in|sign in|log ?in|authenticat|unauthori[sz]ed|credential|oauth|\b401\b/i;
+// Words of a failed start-up that mean the account hit a usage or quota limit.
+const LIMIT = /hit your (?:weekly |daily |5-hour |monthly )?limit|usage limit|out of usage credits|quota exceeded/i;
 
 export class AgentDecider {
   // name: what the user calls it; isBridge(b): its bridge; ready(): {ok} or {missing}; launch: the openskydive args.
@@ -48,7 +53,8 @@ export class AgentDecider {
 
   settle(r) {
     if (r.bridge) { this.held = null; return r; }
-    const ms = this.held ? Math.min(this.held.ms * 2, HOLD_MAX_MS) : HOLD_MS;
+    const persistent = r.missing === "login" || LIMIT.test(r.error ?? "");
+    const ms = persistent ? LIMIT_HOLD_MS : (this.held ? Math.min(this.held.ms * 2, HOLD_MAX_MS) : HOLD_MS);
     this.held = { result: r, ms, until: this.now() + ms };
     this.log(`${this.tag} decider: not started again by itself for ${ms / 1000} s`);
     return r;

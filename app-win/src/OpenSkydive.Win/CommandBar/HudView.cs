@@ -103,6 +103,7 @@ public sealed partial class HudView : Grid
             FontSize = 11,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Foreground = new SolidColorBrush(BarInk.Secondary),
+            Margin = new Thickness(0, 1, 0, -1), // 13 DIP over the caption and 4 between the two lines, as on macOS
             Visibility = Visibility.Collapsed,
         };
         inputBox = new TextBox
@@ -115,7 +116,8 @@ public sealed partial class HudView : Grid
             PlaceholderForeground = new SolidColorBrush(BarInk.Placeholder),
             Background = new SolidColorBrush(Colors.Transparent),
             BorderThickness = new Thickness(0),
-            Padding = new Thickness(0, 2, 0, 2),
+            Padding = new Thickness(0),
+            MinHeight = 0,
             VerticalAlignment = VerticalAlignment.Center,
             Style = null,
         };
@@ -130,6 +132,7 @@ public sealed partial class HudView : Grid
         inputBox.Resources["TextControlPlaceholderForegroundFocused"] = inputBox.PlaceholderForeground;
         inputBox.Resources["TextControlPlaceholderForegroundPointerOver"] = inputBox.PlaceholderForeground;
         inputBox.GotFocus += (_, _) => SummonTiming.Mark("focus");
+        BarText.Fit(inputBox);
         inputBox.TextChanged += (_, _) => { if (!updatingText) model.Text = inputBox.Text; };
         inputBox.PreviewKeyDown += OnInputKeyDown;
         PreviewKeyDown += (_, e) => { if (!e.Handled && e.Key == VirtualKey.Escape) { e.Handled = true; EscapeRequested?.Invoke(); } }; // the whole bar: the text box is hidden while listening
