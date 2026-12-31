@@ -60,6 +60,7 @@ export class RealtimeBrain {
     this.onLive = null; // every Live message, for the voice route (input transcription)
     this.onCancel = null; // Live cancelled the calls whose steps are running (the user spoke)
     this.onVoice = null; // every Live message, for the spoken feedback (voiceout.js)
+    this.names = null; // a note of app and site names for a session that hears the user (voice/names.js nameHint)
     this.listen = false; // voice-direct.js: the first turn waits for the user's speech instead of asking with text
   }
 
@@ -124,7 +125,7 @@ export class RealtimeBrain {
     await whenOpen(ws, this.name);
     this.onOpen?.(); // runs.js logs each live session opened (the live gate's evidence, live-gate.js)
     const base = messages.find((m) => m.role === "system")?.content;
-    const system = base && [this.modality === "AUDIO" ? spokenBase(base) : base, this.video && VIDEO_NOTE, this.modality === "AUDIO" && [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" ")].filter(Boolean).join("\n\n");
+    const system = base && [this.modality === "AUDIO" ? spokenBase(base) : base, this.video && VIDEO_NOTE, this.modality === "AUDIO" && [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" "), this.names].filter(Boolean).join("\n\n");
     const setup = {
       model: this.model,
       generationConfig: { responseModalities: [this.modality], ...(this.modality === "AUDIO" && speechConfig(this.speech)) },

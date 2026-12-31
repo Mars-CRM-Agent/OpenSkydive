@@ -43,9 +43,9 @@ export class Listener {
   // send(v): a message to the app. onLive(v): every Live message (transcripts). open (tests): in place of openLive.
   // onAnswer(): a tool call was acted on (each spoken turn ends in exactly one).
   // hosted: listen on the account's Mars-Live (voice-direct, full duplex) rather than the user's own Gemini key.
-  constructor({ runs, send = () => {}, onLive = () => {}, onFail = () => {}, onAnswer = () => {}, ptt = false, context = null, open = openLive, hosted = false, brainMode = "planner", judgeOnly = null }) {
+  constructor({ runs, send = () => {}, onLive = () => {}, onFail = () => {}, onAnswer = () => {}, ptt = false, context = null, open = openLive, hosted = false, brainMode = "planner", judgeOnly = null, names = null }) {
     // judgeOnly(verdict): only judge the take ({name, text}); the task itself already runs (voice-duplex.js).
-    Object.assign(this, { runs, send, onLive, onFail, onAnswer, ptt, context, open, hosted, brainMode, judgeOnly });
+    Object.assign(this, { runs, send, onLive, onFail, onAnswer, ptt, context, open, hosted, brainMode, judgeOnly, names });
     this.session = null;
     this.pending = [];
     this.pendingBytes = 0;
@@ -91,7 +91,7 @@ export class Listener {
   async connect() {
     const s = await this.open({
       provider: this.provider, apiKey: this.apiKey, tools: LISTENER_TOOLS,
-      system: `${LISTENER_PROMPT}${this.judgeOnly ? JUDGE_NOTE : ""}${this.ptt ? PTT_NOTE : ""}\n\n${this.state()}`,
+      system: `${LISTENER_PROMPT}${this.judgeOnly ? JUDGE_NOTE : ""}${this.ptt ? PTT_NOTE : ""}${this.names ? `\n${this.names}` : ""}\n\n${this.state()}`,
       onMessage: (v) => this.message(v),
       onClose: () => this.reopen(),
     });

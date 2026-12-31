@@ -3,11 +3,13 @@
 // judge-only listener on the signed-in account's Mars-Live, several takes at once. No service, no desktop and no
 // run: nothing can act. Commands must be let through, talk must not.
 //   node bench/voice-direct/judge.js --dir <takes dir> --account <account.json> [--sets chatcmd,main] [--only id,id]
-//     [--reps 1] [--jobs 6] [--json out.json]
+//     [--reps 1] [--jobs 6] [--no-names] [--json out.json]
+// A command also counts as heard when the judge's words hold its `terms`.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { liveUrl } from "../../src/account/index.js";
 import { Listener } from "../../src/agent/listener.js";
+import { nameHint } from "../../src/voice/names.js";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const dir = arg("dir"), reps = Number(arg("reps", 1)), jobs = Number(arg("jobs", 6)), only = arg("only")?.split(",");
@@ -25,7 +27,7 @@ async function judge(c, tk) {
   let answer;
   const verdict = new Promise((ok) => { answer = ok; });
   const runs = { rt: { cfg: { providers: [provider], agent: {} } }, active: null, seq: 0, subscribe: () => () => {} };
-  const l = new Listener({ runs, hosted: true, ptt: false, judgeOnly: (v) => answer(v), onFail: (e) => answer({ name: "failed", text: e.message }) });
+  const l = new Listener({ runs, hosted: true, ptt: false, names: process.argv.includes("--no-names") ? null : nameHint(), judgeOnly: (v) => answer(v), onFail: (e) => answer({ name: "failed", text: e.message }) });
   l.start().catch((e) => answer({ name: "failed", text: e.message }));
   const t0 = Date.now();
   for (let i = 0; i < cut.length; i += 1280) { l.audio(cut.subarray(i, i + 1280)); await sleep(Math.max(0, t0 + (i + 1280) / 32 - Date.now())); }
@@ -35,7 +37,7 @@ async function judge(c, tk) {
   const ms = Date.now() - end;
   l.close();
   const yes = v.name === "start_task" || v.name === "steer_task", talk = !!c.done?.ignored;
-  return { id: c.id, set: c.set ?? "main", said: p.text, verdict: v.name, text: v.text ?? "", ms, right: talk ? !yes : yes };
+  return { id: c.id, set: c.set ?? "main", said: p.text, verdict: v.name, text: v.text ?? "", heard: talk ? null : (c.terms ?? []).every((t) => new RegExp(t, "i").test(v.text ?? "")), ms, right: talk ? !yes : yes };
 }
 
 const queue = [];
@@ -44,8 +46,9 @@ const total = queue.length, rows = [];
 await Promise.all(Array.from({ length: jobs }, async () => { for (let q; (q = queue.shift());) { rows.push(await judge(...q)); if (rows.length % 20 === 0) console.log(`第 ${rows.length}/${total} 步`); } }));
 for (const set of [...new Set(rows.map((r) => r.set))]) {
   const g = rows.filter((r) => r.set === set), ms = g.map((r) => r.ms).sort((a, b) => a - b);
-  console.log(`${set}: ${g.filter((r) => r.right).length}/${g.length} right, median ${ms[Math.floor((ms.length - 1) / 2)]} ms after release, no verdict ${g.filter((r) => ["timeout", "failed"].includes(r.verdict)).length}`);
+  console.log(`${set}: ${g.filter((r) => r.right).length}/${g.length} right${g.some((r) => r.heard !== null) ? `, heard ${g.filter((r) => r.heard).length}/${g.length}` : ""}, median ${ms[Math.floor((ms.length - 1) / 2)]} ms after release, no verdict ${g.filter((r) => ["timeout", "failed"].includes(r.verdict)).length}`);
 }
+for (const r of rows.filter((x) => x.right && x.heard === false)) console.log(`MISHEARD ${r.id} | ${r.said} | ${r.text}`);
 for (const r of rows.filter((x) => !x.right)) console.log(`WRONG ${r.id} ${r.verdict} | ${r.said} | ${r.text}`);
 if (arg("json")) writeFileSync(arg("json"), JSON.stringify(rows, null, 2));
 process.exit(0);

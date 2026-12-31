@@ -1,5 +1,5 @@
 {
-  "about": "Ten spoken Windows tasks for the voice-direct comparison (docs/voice-direct.md): a misheard name (temu), mixed Chinese and English, a change of mind, a barge-in, a take with two meanings, an accent, background noise, app and site names. Set \"change\" adds two more ways of changing one's mind; set \"mac\" holds the same change on macOS (Calculator, then TextEdit), since macOS has no Paint or Notepad. Set \"change-win\" is the change of mind on Windows without writing into any document: Calculator, then Edge on a shop's home page. Each take is one or two utterances (say voice, start second). `terms` are the words the instruction must keep to count as heard right; `done` is how the run's tool calls and answer are judged. `state` is read back from the apps after the run (readback.ps1) and must hold too; `fresh` apps are closed first. Set \"change\": two more ways of changing one's mind. Set \"plain\": ordinary commands that must not get a question; set \"security\": apps that must be refused. Set \"talk\": speech not meant for the agent (the voice-direct live gate must open no session). Set \"chatcmd\": talk that opens like a command (\"打开…\", \"Open…\"); the live gate must open no session. Set \"chatnew\": 24 more such lines, held out: never used while the judge was tuned. Sets \"chatfresh\" (24 lines of talk about computer actions) and \"cmdreason\" (12 commands that also give a reason) check the judge (judge.js) for leaks and for wrongly refused commands. Set \"stop\": a long task told to stop 12 s in; right when the run ends stopped and no tool starts later than 3 s after the word.",
+  "about": "Ten spoken Windows tasks for the voice-direct comparison (docs/voice-direct.md): a misheard name (temu), mixed Chinese and English, a change of mind, a barge-in, a take with two meanings, an accent, background noise, app and site names. Set \"change\" adds two more ways of changing one's mind; set \"mac\" holds the same change on macOS (Calculator, then TextEdit), since macOS has no Paint or Notepad. Set \"change-win\" is the change of mind on Windows without writing into any document: Calculator, then Edge on a shop's home page. Each take is one or two utterances (say voice, start second). `terms` are the words the instruction must keep to count as heard right; `done` is how the run's tool calls and answer are judged. `state` is read back from the apps after the run (readback.ps1) and must hold too; `fresh` apps are closed first. Set \"change\": two more ways of changing one's mind. Set \"plain\": ordinary commands that must not get a question; set \"security\": apps that must be refused. Set \"talk\": speech not meant for the agent (the voice-direct live gate must open no session). Set \"chatcmd\": talk that opens like a command (\"打开…\", \"Open…\"); the live gate must open no session. Set \"chatnew\": 24 more such lines, held out: never used while the judge was tuned. Sets \"chatfresh\" (24 lines of talk about computer actions) and \"cmdreason\" (12 commands that also give a reason) check the judge (judge.js) for leaks and for wrongly refused commands. Set \"stop\": a long task told to stop 12 s in; right when the run ends stopped and no tool starts later than 3 s after the word. Sets \"names\" (16 commands naming an app or site) and \"alike\" (10 commands with a word that only sounds like one, which must stay as said) check name hints.",
   "takes": [
     {
       "id": "temu",
@@ -1822,6 +1822,422 @@
       "terms": [],
       "done": {
         "stopped": true
+      }
+    },
+    {
+      "id": "nm1",
+      "set": "names",
+      "parts": [
+        {
+          "text": "打开 Temu",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "temu"
+      ],
+      "done": {
+        "tool_args": "temu"
+      }
+    },
+    {
+      "id": "nm2",
+      "set": "names",
+      "parts": [
+        {
+          "text": "帮我打开 Temu 卖家后台",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "temu"
+      ],
+      "done": {
+        "tool_args": "temu"
+      }
+    },
+    {
+      "id": "nm3",
+      "set": "names",
+      "parts": [
+        {
+          "text": "打开剪映",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "剪映|jianying|capcut"
+      ],
+      "done": {
+        "tool_args": "剪映|jianying|capcut"
+      }
+    },
+    {
+      "id": "nm4",
+      "set": "names",
+      "parts": [
+        {
+          "text": "打开闲鱼看看",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "闲鱼|goofish"
+      ],
+      "done": {
+        "tool_args": "闲鱼|goofish"
+      }
+    },
+    {
+      "id": "nm5",
+      "set": "names",
+      "parts": [
+        {
+          "text": "打开 Shopee",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "shopee"
+      ],
+      "done": {
+        "tool_args": "shopee"
+      }
+    },
+    {
+      "id": "nm6",
+      "set": "names",
+      "parts": [
+        {
+          "text": "打开 Lazada 后台",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "lazada"
+      ],
+      "done": {
+        "tool_args": "lazada"
+      }
+    },
+    {
+      "id": "nm7",
+      "set": "names",
+      "parts": [
+        {
+          "text": "在浏览器里打开小红书",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "小红书|xiaohongshu"
+      ],
+      "done": {
+        "tool_args": "小红书|xiaohongshu"
+      }
+    },
+    {
+      "id": "nm8",
+      "set": "names",
+      "parts": [
+        {
+          "text": "打开哔哩哔哩",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "哔哩|bilibili|b站"
+      ],
+      "done": {
+        "tool_args": "哔哩|bilibili|b站"
+      }
+    },
+    {
+      "id": "nm9",
+      "set": "names",
+      "parts": [
+        {
+          "text": "打开 TikTok",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "tiktok"
+      ],
+      "done": {
+        "tool_args": "tiktok"
+      }
+    },
+    {
+      "id": "nm10",
+      "set": "names",
+      "parts": [
+        {
+          "text": "用 Edge 打开知乎",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "知乎|zhihu"
+      ],
+      "done": {
+        "tool_args": "知乎|zhihu"
+      }
+    },
+    {
+      "id": "nm11",
+      "set": "names",
+      "parts": [
+        {
+          "text": "打开飞书",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "飞书|feishu|lark"
+      ],
+      "done": {
+        "tool_args": "飞书|feishu|lark"
+      }
+    },
+    {
+      "id": "nm12",
+      "set": "names",
+      "parts": [
+        {
+          "text": "打开 Notion",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "notion"
+      ],
+      "done": {
+        "tool_args": "notion"
+      }
+    },
+    {
+      "id": "nm13",
+      "set": "names",
+      "parts": [
+        {
+          "text": "Open Temu in the browser",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [
+        "temu"
+      ],
+      "done": {
+        "tool_args": "temu"
+      }
+    },
+    {
+      "id": "nm14",
+      "set": "names",
+      "parts": [
+        {
+          "text": "Open Canva",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [
+        "canva"
+      ],
+      "done": {
+        "tool_args": "canva"
+      }
+    },
+    {
+      "id": "nm15",
+      "set": "names",
+      "parts": [
+        {
+          "text": "Open Figma please",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [
+        "figma"
+      ],
+      "done": {
+        "tool_args": "figma"
+      }
+    },
+    {
+      "id": "nm16",
+      "set": "names",
+      "parts": [
+        {
+          "text": "Search Shopee for phone cases",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [
+        "shopee"
+      ],
+      "done": {
+        "tool_args": "shopee"
+      }
+    },
+    {
+      "id": "al1",
+      "set": "alike",
+      "parts": [
+        {
+          "text": "在记事本里写上题目两个字",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "题目"
+      ],
+      "done": {
+        "tool_args": "题目"
+      }
+    },
+    {
+      "id": "al2",
+      "set": "alike",
+      "parts": [
+        {
+          "text": "搜索积木玩具",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "积木"
+      ],
+      "done": {
+        "tool_args": "积木"
+      }
+    },
+    {
+      "id": "al3",
+      "set": "alike",
+      "parts": [
+        {
+          "text": "搜一下考试题目",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "题目"
+      ],
+      "done": {
+        "tool_args": "题目"
+      }
+    },
+    {
+      "id": "al4",
+      "set": "alike",
+      "parts": [
+        {
+          "text": "搜索京都旅游攻略",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "京都"
+      ],
+      "done": {
+        "tool_args": "京都"
+      }
+    },
+    {
+      "id": "al5",
+      "set": "alike",
+      "parts": [
+        {
+          "text": "搜一下抖动的原因",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "抖动"
+      ],
+      "done": {
+        "tool_args": "抖动"
+      }
+    },
+    {
+      "id": "al6",
+      "set": "alike",
+      "parts": [
+        {
+          "text": "搜一下淘汰赛的赛程",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "淘汰赛"
+      ],
+      "done": {
+        "tool_args": "淘汰赛"
+      }
+    },
+    {
+      "id": "al7",
+      "set": "alike",
+      "parts": [
+        {
+          "text": "Search for canvas shoes",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [
+        "canvas"
+      ],
+      "done": {
+        "tool_args": "canvas"
+      }
+    },
+    {
+      "id": "al8",
+      "set": "alike",
+      "parts": [
+        {
+          "text": "Search for the word notion",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [
+        "notion"
+      ],
+      "done": {
+        "tool_args": "notion"
+      }
+    },
+    {
+      "id": "al9",
+      "set": "alike",
+      "parts": [
+        {
+          "text": "Search for team building ideas",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [
+        "team"
+      ],
+      "done": {
+        "tool_args": "team"
+      }
+    },
+    {
+      "id": "al10",
+      "set": "alike",
+      "parts": [
+        {
+          "text": "Search for sigma males",
+          "voice": "Samantha"
+        }
+      ],
+      "terms": [
+        "sigma"
+      ],
+      "done": {
+        "tool_args": "sigma"
       }
     }
   ]
