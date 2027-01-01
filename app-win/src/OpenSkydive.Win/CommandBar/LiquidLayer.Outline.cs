@@ -5,28 +5,31 @@ using Windows.Foundation;
 
 namespace OpenSkydive.CommandBar;
 
+/// <summary>The desktop copy's outline, and the look of a tray-icon flight (<see cref="PanelFlight"/>).</summary>
 sealed partial class LiquidLayer
 {
     readonly CompositionGeometricClip desktopClip;
     readonly CompositionRoundedRectangleGeometry capsule;
     readonly CompositionPathGeometry group;
-    bool flying;
 
-    // The desktop feed is a separate, opaque visual behind XAML. Its clip is in DIPs,
-    // unlike the HWND region and HudGlass.Shapes, which are in physical pixels.
+    /// <summary>
+    /// Clips the desktop copy to the glass. The copy is opaque and a few frames behind the desktop, so wherever it shows
+    /// outside the glass, a change behind the bar appears late in a band around it. The clip is in DIPs, while the window
+    /// region and <see cref="HudGlass.Shapes"/> are in physical pixels.
+    /// </summary>
     void ClipDesktop(IReadOnlyList<(Rect Rect, float Radius)> shapes, double rasterScale)
     {
         var dip = (float)(1 / rasterScale);
-        // Keep the previous frame out of the anti-aliased outer pixel of the rim.
+        // One pixel past the shape: the live blur under the copy has the shape's own outline, and without this it shows
+        // through the rim's outer pixel as a light line around the glass.
         (Vector2 Offset, Vector2 Size, float Radius) Outline((Rect Rect, float Radius) shape)
         {
             var (r, radius) = shape;
-            var inset = Math.Min(1f, radius / 2);
-            return (new Vector2((float)r.X + inset, (float)r.Y + inset) * dip,
-                new Vector2((float)r.Width - 2 * inset, (float)r.Height - 2 * inset) * dip, (radius - inset) * dip);
+            return (new Vector2((float)r.X - 1, (float)r.Y - 1) * dip,
+                new Vector2((float)r.Width + 2, (float)r.Height + 2) * dip, (radius + 1) * dip);
         }
 
-        // In compact mode resize the same compositor geometry without building a path per frame.
+        // A single shape resizes one geometry instead of building a path per frame.
         if (shapes.Count == 1)
         {
             var (offset, size, radius) = Outline(shapes[0]);
@@ -53,27 +56,26 @@ sealed partial class LiquidLayer
         finally { foreach (var path in paths) path?.Dispose(); }
     }
 
+    /// <summary>
+    /// While the bar flies to or from its tray icon the live blur shows, as in a drag: a copy of the desktop trails a
+    /// moving window. The window has no region then, or the tray glyph, which lies outside every glass shape, is cut off.
+    /// </summary>
     public void SetFlight(bool active)
     {
-        if (reverted || flying == active) return;
-        flying = active;
+        if (reverted || target.Flying == active) return;
+        target.Flying = active;
+        target.Landed = !active;
         if (active)
         {
-            target.Paused = true;
             DragLook?.Invoke();
             sprite.IsVisible = false;
             HudGlass.SetSuspended(content, true);
-            // The tray glyph must stay visible even when there are no glass shapes left.
             regionKey = "flight";
             SetWindowRgn(hwnd, 0, false);
-            DesktopFeed.RequestReconcile();
+            // Stopped here, not only by the reconcile below, so that the end of the flight always brings a new first frame.
+            target.Source?.SetActive(false, park: true);
         }
-        else if (!dragging)
-        {
-            // The last captured frame belongs to the departure point.
-            resuming = true;
-            target.Paused = false;
-            DesktopFeed.RequestReconcile();
-        }
+        else if (!dragging) resuming = true; // the glass comes back with the first frame from the new place
+        DesktopFeed.RequestReconcile();
     }
 }

@@ -36,8 +36,6 @@ sealed partial class LiquidLayer
     readonly Canvas host = new() { IsHitTestVisible = false };
     readonly GlassDrag drag;
     string regionKey = "";
-    public bool MenuMoving { get; set; }
-    bool menuRegion;
     IReadOnlyList<(Rect Rect, float Radius)> lastShapes = [];
     double lastScale = 1, feedScale = 1;
     bool dragging, resuming, reverted, stale;
@@ -47,7 +45,7 @@ sealed partial class LiquidLayer
     /// <summary>Called on each press, before the drag look is on screen: tints the live blur (<see cref="HudBackdrop"/>).</summary>
     public Action? DragLook;
     /// <summary>True from a drag's press until the glass is back on a fresh copy: shapes go to the blur mask then.</summary>
-    public bool UsingBlur => dragging || resuming || flying;
+    public bool UsingBlur => dragging || resuming || target.Flying;
 
     public LiquidLayer(Window window, nint hwnd)
     {
@@ -152,7 +150,7 @@ sealed partial class LiquidLayer
 
     void RestoreLook()
     {
-        resuming = false;
+        resuming = target.Landed = false;
         ScaleFeed(lastScale);
         HudGlass.SetSuspended(content, false, lastScale);
         sprite.IsVisible = true;
@@ -161,8 +159,7 @@ sealed partial class LiquidLayer
     void OnFirstFrame()
     {
         SummonTiming.Mark("first-frame");
-        if (reverted || dragging || flying || target.Paused || target.Frames == 0) return;
-        sprite.IsVisible = true;
+        if (reverted || dragging || target.Flying || target.Frames == 0) return;
         if (resuming)
         {
             stale = false;
@@ -175,25 +172,25 @@ sealed partial class LiquidLayer
     public void RememberShapes(IReadOnlyList<(Rect Rect, float Radius)> shapes, double rasterScale) { lastShapes = shapes; lastScale = rasterScale; }
     public void Follow(bool force = false) { if (!UsingBlur) DesktopFeed.Follow(target, force); }
 
+    /// <summary>Starts the desktop copy for a shown window: nothing polls while every window is hidden.</summary>
     public void OnShown()
     {
-        if (reverted) return;
-        target.Source?.Shown();
-        target.Paused = flying || dragging;
-        DesktopFeed.RequestReconcile();
+        if (!reverted) DesktopFeed.RequestReconcile();
     }
 
-    /// <summary>Keep suspended brushes asleep until the next show has a fresh desktop.</summary>
+    /// <summary>Stops the desktop copy immediately when the window hides instead of waiting for the 250 ms poll.</summary>
     public void OnHidden()
     {
         drag.Cancel();
         stale = false;
-        resuming = UsingBlur;
-        flying = dragging = false;
-        sprite.IsVisible = false;
-        target.Paused = true;
-        target.Source?.SetActive(false);
-        target.Source?.Hidden();
+        if (UsingBlur)
+        {
+            dragging = false;
+            target.Flying = false;
+            target.Paused = false;
+            RestoreLook();
+            SetShapes(lastShapes, lastScale); // a flight left the window without a region: the next show starts empty
+        }
         DesktopFeed.RequestReconcile();
     }
 
@@ -205,6 +202,7 @@ sealed partial class LiquidLayer
         dragging = false;
         resuming = false;
         target.Paused = false;
+        target.Flying = false;
         target.FirstFrame = null;
         target.Stopped = null;
         DesktopFeed.Unsubscribe(target);
@@ -242,19 +240,9 @@ sealed partial class LiquidLayer
         var reach = (int)Math.Round(Reach * Math.Max(rasterScale, 0.5));
         var ready = target.Frames > 0;
         var key = ready ? rasterScale + ":" + string.Join(";", shapes.Select(s => $"{s.Rect.X},{s.Rect.Y},{s.Rect.Width},{s.Rect.Height},{s.Radius}")) : "waiting";
-        // GDI applies a smaller window region before XAML presents the smaller card.
-        // Leave the desktop clipped to the live outline, but defer shrinking the HWND until rest.
-        if (menuRegion != MenuMoving) regionKey = "";
         if (key == regionKey) return;
         regionKey = key;
         if (ready && shapes.Count > 0) ClipDesktop(shapes, rasterScale);
-        if (ready && MenuMoving)
-        {
-            if (!menuRegion) SetWindowRgn(hwnd, 0, false);
-            menuRegion = true;
-            return;
-        }
-        menuRegion = false;
         var region = CreateRectRgn(0, 0, 0, 0);
         foreach (var (r, radius) in ready ? shapes : [])
         {

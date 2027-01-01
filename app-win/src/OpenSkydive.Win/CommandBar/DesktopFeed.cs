@@ -24,6 +24,16 @@ static class DesktopFeed
         public volatile int Frames;
         /// <summary>Paused while the window is being dragged on the blur backdrop: Reconcile must not restart capture.</summary>
         public volatile bool Paused;
+        /// <summary>
+        /// The bar is flying to or from its tray icon on the live blur: no capture, but the session stays parked, so the
+        /// end of the flight (and the next show) resumes it instead of starting a new one.
+        /// </summary>
+        public volatile bool Flying;
+        /// <summary>
+        /// A flight has ended and the live blur covers the bar until the first frame: as after a drag, that frame is checked
+        /// against the last place, not against the screen (which shows the bar), and its delay does not count as a slow show.
+        /// </summary>
+        public volatile bool Landed;
         public MagnifierSource? Source;
         /// <summary>Raised on the window's dispatcher when the first frame of a show is on the surface.</summary>
         public Action? FirstFrame;
@@ -109,9 +119,9 @@ static class DesktopFeed
         {
             try
             {
-                var capture = !t.Paused && IsWindowVisible(t.Hwnd);
-                t.Source?.SetActive(capture, park: !t.Paused);
-                watching |= capture;
+                var shown = IsWindowVisible(t.Hwnd);
+                t.Source?.SetActive(shown && !t.Paused && !t.Flying, afterMove: t.Landed, park: !t.Paused);
+                watching |= shown;
             }
             catch (Exception e)
             {
@@ -120,7 +130,7 @@ static class DesktopFeed
                 LiquidGlass.Disable($"backdrop capture refused: {e.Message}");
             }
         }
-        // Show and drag/flight completion post an explicit wake. No polling in the tray.
+        // Polls only while one of the windows is shown; a show asks for a reconcile itself (LiquidLayer.OnShown).
         if (!watching) timer?.Stop();
         else if (timer is { IsRunning: false }) timer.Start();
     }

@@ -64,7 +64,7 @@ test("LiquidLayer keeps the blur backdrop attached under the copy and only hides
   assert.match(exit, /resuming = true;[\s\S]*SetActive\(false\);\s*window\.DispatcherQueue\.TryEnqueue\([\s\S]*SetActive\(true, afterMove: true\)/,
     "the capture starts again on a later dispatcher turn, never in the call that stopped it");
   const first = between(src, "void OnFirstFrame()", "public void RememberShapes(");
-  assert.match(first, /if \(reverted \|\| dragging \|\| flying \|\| target\.Paused \|\| target\.Frames == 0\) return;/);
+  assert.match(first, /if \(reverted \|\| dragging \|\| target\.Flying \|\| target\.Frames == 0\) return;/);
   assert.match(first, /stale = false;\s*RestoreLook\(\);/);
 });
 
@@ -94,7 +94,7 @@ test("HudBackdrop keeps the drag mask current at rest and routes drags", () => {
   assert.match(card, /following = onDragStarted\(pressInWindow\);/, "the output card's drag starts from its press, not from the 5 DIP threshold");
 
   const feed = win("CommandBar/DesktopFeed.cs");
-  assert.match(feed, /var capture = !t\.Paused && IsWindowVisible\(t\.Hwnd\);\s+t\.Source\?\.SetActive\(capture, park: !t\.Paused\)/);
+  assert.match(feed, /var shown = IsWindowVisible\(t\.Hwnd\);\s+t\.Source\?\.SetActive\(shown && !t\.Paused && !t\.Flying, afterMove: t\.Landed, park: !t\.Paused\)/);
   const glass = win("CommandBar/HudGlass.cs");
   assert.match(glass, /static Brush DragFill\(\) => new SolidColorBrush\(Color\.FromArgb\(0,/, "the XAML fill only clears the refraction");
   assert.match(backdrop, /CreateEffectFactory\(tinted, \["tint\.Color"\]\)/, "the live blur carries an animatable tint");
@@ -141,4 +141,17 @@ test("a resume after a drag draws no frame from the old place, and changes nothi
   const holdFn = between(g, "public bool Hold(", "static void Shrink(");
   assert.match(holdFn, /if \(differs \|\| \(held >= CapFrames && now - firstHeldMs >= CapMs\)\)/, "drawn once it differs, or after the cap");
   assert.match(between(g, "public void Remember(", "public void Arm()"), /armed\) return;/, "held frames never replace the old thumbnail");
+});
+
+test("the desktop copy is clipped to the glass and a tray flight parks the capture", () => {
+  const layer = win("CommandBar/LiquidLayer.cs");
+  const outline = win("CommandBar/LiquidLayer.Outline.cs");
+  assert.match(layer, /if \(ready && shapes\.Count > 0\) ClipDesktop\(shapes, rasterScale\);/, "the copy never fills the window's margin");
+  const flight = outline.slice(outline.indexOf("public void SetFlight("));
+  assert.match(flight, /SetWindowRgn\(hwnd, 0, false\);[\s\S]*SetActive\(false, park: true\);/, "no region, or the tray glyph is cut off; the session stays");
+  assert.match(layer, /RestoreLook\(\);\s*SetShapes\(lastShapes, lastScale\);/, "the region is cut again once the bar has landed");
+  const feed = win("CommandBar/DesktopFeed.cs");
+  assert.match(feed, /if \(!watching\) timer\?\.Stop\(\);/, "nothing polls while every window is hidden");
+  for (const f of ["HudWindow.cs", "OutputFloat.cs", "RunBadge.cs"])
+    assert.match(win("CommandBar/" + f), /SWP_SHOWWINDOW\);[\s\S]{0,80}backdrop\.OnShown\(\);|backdrop\.OnShown\(\);[\s\S]{0,200}SWP_SHOWWINDOW/, f + " wakes the capture on show");
 });

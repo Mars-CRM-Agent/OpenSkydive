@@ -44,7 +44,7 @@ test("MagnifierSource.SetActive guards against re-entering StartCapture while Cr
 test("a hidden bar parks its capture, and a resumed one draws only frames that match the desktop", () => {
   const src = read("MagnifierSource.cs"), park = read("MagnifierSource.Park.cs"), draw = read("MagnifierSource.Draw.cs");
   assert.match(src, /if \(!park\) StopCapture\(\); else lock \(captureGate\) \{ \}/, "a hide keeps the session but waits for a frame being drawn");
-  assert.match(src, /var resumed = session is not null && Preshow\(\);\s+Follow\(\);/, "the desktop is sampled before the magnifier shows");
+  assert.match(src, /var resumed = session is not null && Preshow\(thumbnail: !afterMove\);\s+Follow\(\);/, "the desktop is sampled before the magnifier shows");
   assert.match(park, /shownAt, long\.MaxValue\);[\s\S]*gate\.ArmExpect\(desktop\);[\s\S]*shownAt, SystemNow\(\)\)/, "no frame counts before the gate can check it");
   assert.match(draw, /if \(Stale\(frame\)\) return;[\s\S]*if \(gate\.Hold\(bitmap, w, h\)\) return;/);
   assert.match(src, /if \(starting\) return;/, "a show during the prewarm starts no second session");

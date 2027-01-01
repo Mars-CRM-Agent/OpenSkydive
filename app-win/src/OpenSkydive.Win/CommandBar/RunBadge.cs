@@ -155,6 +155,7 @@ internal sealed class RunBadge : IDisposable
         window.AppWindow.Show(activateWindow: false);
         HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, 0, 0, 0, 0,
             HudWin32.SWP_NOMOVE | HudWin32.SWP_NOSIZE | HudWin32.SWP_NOACTIVATE | HudWin32.SWP_SHOWWINDOW);
+        backdrop.OnShown();
         UpdateBackdropShapes();
     }
 

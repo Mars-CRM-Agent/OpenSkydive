@@ -40,7 +40,6 @@ sealed class HudBackdrop : SystemBackdrop
     IReadOnlyList<(Rect Rect, float Radius)> shapes = [];
     Vector2 size;
     LiquidLayer? liquid;
-    public bool MenuMoving { set { if (liquid is not null) liquid.MenuMoving = value; } }
 
     /// <summary>Raised when a liquid-glass drag that moved the window ends.</summary>
     public event Action? DragEnded;
@@ -150,10 +149,16 @@ sealed class HudBackdrop : SystemBackdrop
     /// <summary>In liquid mode, moves the desktop copy with the window now (call right after moving it).</summary>
     public void Follow(bool force = false) => liquid?.Follow(force);
 
-    /// <summary>Wake capture explicitly after a show, even if layout did not change.</summary>
+    /// <summary>In liquid mode, starts the desktop capture; call after every show.</summary>
     public void OnShown() => liquid?.OnShown();
+
+    /// <summary>In liquid mode, stops the desktop capture as soon as the window hides.</summary>
     public void OnHidden() => liquid?.OnHidden();
 
+    /// <summary>
+    /// One step of a flight to or from the tray icon: shows the live blur while <paramref name="flying"/>, faded with the
+    /// bar (<paramref name="opacity"/>), since the backdrop lies outside the XAML content that fades.
+    /// </summary>
     public void SetFlight(bool flying, double opacity)
     {
         liquid?.SetFlight(flying);

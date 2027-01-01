@@ -27,7 +27,7 @@ public sealed partial class HudWindow
             Visibility = Visibility.Collapsed,
         };
         scaleHost.Children.Add(flightGlyph);
-        // Movement uses the live system blur. A captured desktop frame cannot follow a moving HWND exactly.
+        // The live blur shows during a flight (HudBackdrop.SetFlight): a captured desktop frame trails a moving window.
         return new PanelFlight(FlightLook, (x, y) =>
         {
             HudWin32.SetWindowPos(hwnd, 0, x, y, 0, 0,
@@ -62,7 +62,7 @@ public sealed partial class HudWindow
             Canvas.SetLeft(glyph, w / 2 * this.scale - glyph.Width / 2);
             Canvas.SetTop(glyph, h / 2 * this.scale - glyph.Height / 2);
         }
-        // The system backdrop is outside the XAML subtree, so fade it with the bar, independently of the glyph.
+        // The backdrop is outside the XAML content, so it fades with the bar here, apart from the glyph.
         backdrop.SetFlight(flight.IsLanding || morph < 1 || opacity < 1, view.Opacity * opacity);
         UpdateBackdropShapes();
     }

@@ -17,32 +17,6 @@ sealed partial class MagnifierSource
     int resizeFailures;
     const int ResizeFailureLimit = 3;
 
-    Microsoft.UI.Dispatching.DispatcherQueueTimer? release;
-
-    // Release the large menu surface on the UI thread, outside XAML layout. A brief
-    // hide, drag or heartbeat restart can reuse it without a second resize.
-    public void Hidden()
-    {
-        if (release is null)
-        {
-            release = ui.CreateTimer();
-            release.IsRepeating = false;
-            release.Interval = TimeSpan.FromSeconds(4);
-            release.Tick += (_, _) =>
-            {
-                if (disposed || !target.Paused || IsWindowVisible(target.Hwnd)) return;
-                lock (captureGate)
-                {
-                    if (pool is null && target.Frames == 0 && target.Surface.SizeInt32.Width > 1)
-                        ResizeSurface(1, 1);
-                }
-            };
-        }
-        release.Start();
-    }
-
-    public void Shown() => release?.Stop();
-
     void ClearSurface()
     {
         try { lock (surfaceGate) { using var ds = CanvasComposition.CreateDrawingSession(target.Surface); ds.Clear(Windows.UI.Color.FromArgb(0, 0, 0, 0)); } }
@@ -58,7 +32,7 @@ sealed partial class MagnifierSource
     {
         try
         {
-            if (disposed || (target.Paused && w > 1)) return;
+            if (disposed) return;
             using (PressTiming.Span("ui: surface resize")) lock (surfaceGate) CanvasComposition.Resize(target.Surface, new Size(w, h));
             resizeFailures = 0;
         }
@@ -133,7 +107,6 @@ sealed partial class MagnifierSource
         ui.TryEnqueue(() =>
         {
             if (disposed) return;
-            if (!ReferenceEquals(sender, pool) || target.Paused) return;
             if (verdict.TooSlow) { Fail($"slow backdrop feed: first frame after {verdict.Ms} ms"); return; }
             target.FirstFrame?.Invoke();
         });

@@ -68,7 +68,6 @@ sealed partial class MagnifierSource : IDisposable
     GraphicsCaptureItem? captureItem;
     (int X, int Y, int W, int H) placed;
     long lastFollowMs;
-    bool requested; // UI thread only, unlike active on the magnifier thread
     int lastExcludedVersion = -1, blankFrames;
     bool active, disposed, resumingFromMove;
     readonly FeedPacing pacing = new();
@@ -134,8 +133,6 @@ sealed partial class MagnifierSource : IDisposable
     {
         if (!queue.HasThreadAccess)
         {
-            if (requested == active) return;
-            requested = active;
             // Queued in call order, so a stop then a start from the window's thread stay two turns apart here too.
             queue.TryEnqueue(() =>
             {
@@ -162,7 +159,7 @@ sealed partial class MagnifierSource : IDisposable
                 if (!afterMove) pacing.Shown();
                 heartbeat.Shown();
                 if (afterMove) gate.Arm();
-                var resumed = session is not null && Preshow();
+                var resumed = session is not null && Preshow(thumbnail: !afterMove);
                 Follow();
                 if (disposed || !this.active) return;
                 if (resumed) Resume();
