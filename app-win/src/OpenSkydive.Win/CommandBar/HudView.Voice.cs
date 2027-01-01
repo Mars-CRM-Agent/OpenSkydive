@@ -56,17 +56,18 @@ public sealed partial class HudView
             tipSuppressed = voiceMenuOpen || agentMenuOpen;
             HoverTip.Attach(voicePill, tipSuppressed ? "" : Loc.T("Bar_VoiceHelp"));
         }
-        voiceMorph.SetOpen(voiceMenuOpen, agentMorph);
+        voiceMorph.SetOpen(voiceMenuOpen);
         voiceMorph.Sync();
     }
 
-    /// <summary>Reserve room through the last frame of the closing animation.</summary>
+    /// <summary>A card needs the panel's extra room from before it opens until it has melted back.</summary>
     void Room(string menu, bool needed)
     {
         model.Menu(menu, needed);
         onLayoutChanged();
     }
 
+    /// <summary>The Voice tip is off while a card is open: it would show over the card.</summary>
     bool tipSuppressed;
 
     Button MakeVoicePill()

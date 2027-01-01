@@ -46,7 +46,7 @@ const parse = (expr) => {
 };
 
 // Every text and icon colour in the bar's own windows (capsule, status row, task rows, output card, menus).
-const files = ["HudView.cs", "HudView.Refresh.cs", "HudView.Voice.cs", "HudView.Speaker.cs", "OutputCard.cs", "MenuRows.cs", "RunBadge.cs", "CreditsStrip.cs"];
+const files = ["HudView.cs", "HudView.Refresh.cs", "HudView.MenuPill.cs", "HudView.Voice.cs", "HudView.Speaker.cs", "OutputCard.cs", "MenuRows.cs", "RunBadge.cs", "CreditsStrip.cs"];
 const inks = files.flatMap((f) =>
   [...win(f).matchAll(/(Placeholder)?Foreground = new SolidColorBrush\(([^;\n]*?\)?)\)[,;]/g)].map((m) => ({
     where: `${f}: ${m[0].slice(0, 70)}`, placeholder: !!m[1], color: parse(m[2].trim()),
