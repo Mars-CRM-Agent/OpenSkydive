@@ -20,6 +20,8 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
     private var converter: AVAudioConverter?
     private var pending = [Float]()
     private var finished = false
+    private var connected = false // first receive() success: the handshake is done, sends are safe
+    private var queued: [[Float]] = []
     private var lastSegment = -1
     /// Mars Voice moved to an on-device model: its "…" placeholder would hide the bar's note saying so.
     private var movedOnDevice = false
@@ -44,6 +46,14 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
         task = URLSession.shared.webSocketTask(with: url.url!)
         task.resume()
         receive()
+        // The handshake usually finishes in well under this; sends before it fail with
+        // "Socket is not connected". Flush what piled up once the socket is open.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            guard let self, !self.connected else { return }
+            self.connected = true
+            let flush = self.queued; self.queued = []
+            for chunk in flush { self.send(chunk) }
+        }
     }
 
     func append(_ buffer: AVAudioPCMBuffer) {
@@ -92,6 +102,7 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
     }
 
     private func send(_ samples: [Float]) {
+        if !connected { queued.append(samples); return }
         let data = samples.withUnsafeBufferPointer { Data(buffer: $0) } // Float32, little-endian on every Mac
         task.send(.data(data)) { [weak self] error in
             if let error, self?.finished == false { self?.onError("\(self?.label ?? ""): \(error.localizedDescription)") }
@@ -104,10 +115,15 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
             switch result {
             case .failure(let error):
                 if !self.finished { self.onError("\(self.label): \(error.localizedDescription)") }
-            case .success(.string(let text)):
-                if self.handle(text) { self.receive() }
             case .success:
-                self.receive()
+                if !self.connected {
+                    self.connected = true
+                    let flush = self.queued; self.queued = []
+                    for chunk in flush { self.send(chunk) }
+                }
+                if case .success(.string(let text)) = result {
+                    if self.handle(text) { self.receive() }
+                } else { self.receive() }
             }
         }
     }
