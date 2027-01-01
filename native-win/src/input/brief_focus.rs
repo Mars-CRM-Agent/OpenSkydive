@@ -26,6 +26,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 const HIGH_RISK: &[&str] = &[
     "iexplore.exe",
     "1password.exe", "bitwarden.exe", "keepass.exe", "keepassxc.exe", "dashlane.exe",
+    "icloudpasswords.exe", "stpass.exe", "kpm.exe", "buttercup.exe", "padloc.exe", "pwsafe.exe", "passbolt.exe",
     "cmd.exe", "powershell.exe", "pwsh.exe", "windowsterminal.exe", "wt.exe", "conhost.exe",
     "openconsole.exe", "mintty.exe", "wsl.exe", "bash.exe", "termius.exe",
     "consent.exe", "logonui.exe", "credentialuibroker.exe", "lockapp.exe",
@@ -186,10 +187,10 @@ mod tests {
 
     #[test]
     fn high_risk_blocks_terminals_and_password_managers_not_browsers() {
-        for blocked in ["iexplore.exe", "windowsterminal.exe", "termius.exe", "1password.exe", "keepassxc.exe"] {
+        for blocked in ["iexplore.exe", "windowsterminal.exe", "termius.exe", "1password.exe", "keepassxc.exe", "iCloudPasswords.exe", "stpass.exe", "kpm.exe", "pwsafe.exe"] {
             assert!(is_high_risk(blocked), "{blocked} must be blocked");
         }
-        for allowed in ["code.exe", "cursor.exe", "comfyui.exe", "obsidian.exe", "notion.exe", "chrome.exe", "MSEdge.exe", "C:\\Program Files\\Brave\\brave.exe"] {
+        for allowed in ["code.exe", "cursor.exe", "comfyui.exe", "obsidian.exe", "notion.exe", "iCloudHome.exe", "iCloudDrive.exe", "chrome.exe", "MSEdge.exe", "C:\\Program Files\\Brave\\brave.exe"] {
             assert!(!is_high_risk(allowed), "{allowed} should be allowed");
         }
     }
