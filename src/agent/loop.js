@@ -286,9 +286,10 @@ export class AgentRun {
 
   async plan(plan, signal, slot = 0, skipState = null) {
     const res = await asRun(this, signal, () => this.rt.engine.plan(plan, { signal, onStep: (s) => this.onStep(s, slot), ...(skipState && { skipState }) }));
-    const notes = res.events.map(stepNote).join("; "), text = res.ok ? `ok: ${notes} (${res.total_ms} ms)` : `failed: ${res.failed.error}`;
+    const click = this.verifier.opens.browserClick(plan, res, this.latest.get(plan.app)), pendingClick = click?.pending;
+    const notes = res.events.map((e) => click?.confirmed ? e.note : stepNote(e)).join("; "), text = res.ok && !pendingClick ? `ok: ${notes} (${res.total_ms} ms)` : `failed: ${pendingClick ? notes : res.failed.error}`;
     const f0 = Date.now(), image = await this.shots.fit(plan.app, res.image); if (image) await noteWindow(this, plan.app, image, res.state); // timing: where the act spent its time (bench/speed)
-    return { app: plan.app, text, state: res.state, image, failed: res.failed, timing: { ...res.timing, fit_ms: Date.now() - f0, steps: res.events.map((e) => [/(\w+)/.exec(e.step)?.[1] ?? "?", e.ms]) } };
+    return { app: plan.app, text, ...(pendingClick && { pendingClick }), state: res.state, image, failed: res.failed, timing: { ...res.timing, fit_ms: Date.now() - f0, steps: res.events.map((e) => [/(\w+)/.exec(e.step)?.[1] ?? "?", e.ms]) } };
   }
 
   // HUD step event: target in global screen points, the planner's agent name; calls of one turn may overlap, and a task beside another

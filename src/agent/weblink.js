@@ -142,7 +142,8 @@ export function landedTitle(before, after, { query, host, url, bar, moved = fals
 
 /** Does this browser window (AX text) show a loaded page, and is it the target's? */
 export function pageLoaded(state) { const s = snapshot(String(state ?? "")); return !!s && !/^chrome-error:/.test(s.bar ?? "") && !!landedTitle([], [s.title]); }
-export function pageHost(state) { return address(snapshot(String(state ?? ""))?.bar)?.hostname ?? ""; }
+export function pageUrl(state) { return address(snapshot(String(state ?? ""))?.bar); }
+export function pageHost(state) { return pageUrl(state)?.hostname ?? ""; }
 export function pageShown(state, target) {
   const s = snapshot(String(state ?? ""));
   return !!s?.bar && (redirected(s.bar, target) ? !!landedTitle([], [s.title]) : !!landedTitle([], [s.title], { ...target, bar: s.bar }));
