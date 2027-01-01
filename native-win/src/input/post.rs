@@ -2,15 +2,13 @@
 //! and for text (WM_CHAR) into XAML. Nothing here moves the cursor or the foreground.
 
 use super::coords::pack;
+use super::hold::{post, posted, taken, with_mods};
 use super::keyname::{Key, Mod, Spec};
 use super::surface::client;
 use std::thread::sleep;
 use std::time::Duration;
-use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyboardState, MapVirtualKeyW, SetKeyboardState, VkKeyScanW, MAPVK_VK_TO_VSC,
-};
+use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::Input::KeyboardAndMouse::{MapVirtualKeyW, VkKeyScanW, MAPVK_VK_TO_VSC};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 const MK_LBUTTON: usize = 0x01;
@@ -18,38 +16,6 @@ const MK_RBUTTON: usize = 0x02;
 const MK_SHIFT: usize = 0x04;
 const MK_CONTROL: usize = 0x08;
 const MK_MBUTTON: usize = 0x10;
-
-fn post(h: HWND, m: u32, w: usize, l: isize) -> Result<(), String> {
-    unsafe { PostMessageW(Some(h), m, WPARAM(w), LPARAM(l)) }.map_err(|e| format!("PostMessage: {e}"))
-}
-
-/// Held modifiers for the duration of `f`: the target thread's key state says they are down
-/// (posted messages alone never change GetKeyState), restored afterwards.
-pub fn with_mods<T>(target: HWND, mods: &[Mod], f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
-    if mods.is_empty() {
-        return f();
-    }
-    unsafe {
-        let me = GetCurrentThreadId();
-        let tid = GetWindowThreadProcessId(target, None);
-        AttachThreadInput(me, tid, true).ok().map_err(|_| "needs-focus: cannot share the target's key state".to_string())?;
-        let mut saved = [0u8; 256];
-        let _ = GetKeyboardState(&mut saved);
-        let mut st = saved;
-        for m in mods {
-            st[m.vk() as usize] |= 0x80;
-            let side = match m { Mod::Ctrl => 0xA2, Mod::Shift => 0xA0, Mod::Alt => 0xA4, Mod::Win => 0x5B };
-            st[side] |= 0x80;
-        }
-        let _ = SetKeyboardState(&st);
-        let r = f();
-        // the target reads the state when it processes the posted messages, not when we post them
-        sleep(Duration::from_millis(120));
-        let _ = SetKeyboardState(&saved);
-        let _ = AttachThreadInput(me, tid, false);
-        r
-    }
-}
 
 fn mk_mods(mods: &[Mod]) -> usize {
     mods.iter().map(|m| match m { Mod::Ctrl => MK_CONTROL, Mod::Shift => MK_SHIFT, _ => 0 }).sum()
@@ -108,9 +74,10 @@ pub fn wheel(h: HWND, x: i32, y: i32, direction: &str, notches: u32) -> Result<(
 }
 
 /// Text as WM_CHAR, one per UTF-16 unit (surrogate pairs in order), `\n` and `\t` as keys, each
-/// with the text around it in order (settle).
+/// with the text around it in order (settle). Returns once the target has taken the text, so that a key
+/// chord sent next is not read after its modifiers are gone (hold.rs).
 pub fn text(h: HWND, s: &str) -> Result<(), String> {
-    let mut n = 0;
+    let (mut n, before) = (0, posted());
     for c in s.chars() {
         match c {
             '\n' => keyed(h, 0x0D)?,
@@ -128,6 +95,7 @@ pub fn text(h: HWND, s: &str) -> Result<(), String> {
             sleep(Duration::from_millis(4));
         }
     }
+    taken(h, posted().wrapping_sub(before), Duration::from_secs(5));
     Ok(())
 }
 
@@ -143,17 +111,10 @@ fn keyed(h: HWND, vk: u16) -> Result<(), String> {
     Ok(())
 }
 
-/// Waits for the target's thread to take what was posted to it. A sent message is handled only when
-/// that thread pumps its queue again, so two in a row return after it has dispatched at least the
-/// message that was first in line; the pause covers a loop that only peeks between them. A thread
-/// that does not answer within the timeout is waited for no longer (the text then goes on as before).
+/// Waits up to a second for the target's thread to take what was posted to it; the pause covers a loop
+/// that only peeks between messages.
 fn settle(h: HWND) {
-    for _ in 0..2 {
-        let mut r = 0usize;
-        unsafe {
-            let _ = SendMessageTimeoutW(h, WM_NULL, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG, 500, Some(&mut r));
-        }
-    }
+    taken(h, 0, Duration::from_secs(1));
     sleep(Duration::from_millis(30));
 }
 
