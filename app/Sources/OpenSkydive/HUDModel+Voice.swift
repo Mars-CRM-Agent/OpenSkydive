@@ -159,7 +159,7 @@ extension HUDModel {
             pause: settings.voicePause,
             onPartial: { [weak self] in
                 guard let self else { return }
-                text = Vocabulary.correct($0, extra: fixes)
+                text = Vocabulary.correct($0, extra: fixes); fieldHeard = !text.isEmpty
                 if voice.speechBegan == nil, !$0.isEmpty { voice.speechBegan = Date() }
                 guard consent == nil else { return } // an answer to a payment question starts and corrects nothing
                 SpeechOutput.shared.bargeIn($0) // the user talks over spoken feedback: it stops at once

@@ -24,7 +24,7 @@ public sealed partial class HudWindow
             beforeHold = null;
             if (Model.Consent is not null) { Model.EndVoice(send: false); return; } // a shortcut is no answer to a payment
             if (Model.IsListening) Model.Stop();
-            Model.Text = b.Draft;
+            Model.Text = b.Draft; Model.FieldHeard = false; // what was in the field before the take
             if (!b.WasVisible && !Model.IsBusy) Hide();
         };
         WatchChosenVoiceKey();

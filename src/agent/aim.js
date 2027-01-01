@@ -237,7 +237,7 @@ export class Aim {
       const now = await Promise.resolve(this.full(r.app)).catch(() => null);
       return now?.fills === false ? notFull(r.app, zh) : null;
     }
-    if (!r?.only || !r.app || saysWeb(this.said)) return null;
+    if (!r?.only || !r.app || saysWeb(this.said) || this.run.kept?.mayShow(r.app) === false) return null;
     if (!this.shown) {
       if (this.refused.size && this.run.stats?.tool_calls && !this.missed) this.log("aim: the planner never opened the app asked for");
       const { rt } = this.run;

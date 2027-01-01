@@ -208,7 +208,7 @@ export class Verifier {
       // such a run to open and observe an app, and the planner then typed the formula into Safari (Mac, 2026-12-25).
       if (name === "mark_screen" && ok(r.text)) { this.looked = true; const a = argsOf(r.call); if (a?.look !== true || (Array.isArray(a?.items) && a.items.length)) this.acted = true; continue; }
       const app = r.app ?? appOf(r.call);
-      if (!app) continue;
+      if (!app || r.kept) continue; // kept-apps.js: open for the user, nothing to look at
       // One key per app, whatever name a call gives it ("Word", "winword.exe"; appkey.js); opened keeps the name as said.
       const key = appKey(app) || app.toLowerCase(), low = app.toLowerCase();
       if ((OPENS.has(name) || CHECKS.has(name)) && ok(r.text)) this.opened.set(low, app);

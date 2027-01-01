@@ -106,8 +106,8 @@ export function knownHighRisk(app) {
   return null;
 }
 
-// Terminals (SSH clients included) and password managers are never opened or brought up either (founder 2026-12-23):
-// the built-in agent's open_app and activate_app are refused here for typed and voice-direct runs alike (tools.js toPlan).
+// Terminals (SSH clients included) and password managers are not opened or brought up either (founder 2026-12-23): the
+// built-in agent's open_app and activate_app are refused (tools.js toPlan), except for one the user typed to open (agent/kept-apps.js).
 export function neverOpened(app) {
   const hit = knownHighRisk(app);
   return hit && (hit.kind === "terminal" || hit.kind === "password") ? hit : null;

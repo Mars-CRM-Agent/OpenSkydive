@@ -59,7 +59,7 @@ test("a take judged an instruction starts a listening Doubao run; all of its spe
   await tick(); h.say("帮我在 temu 后台看一下订单"); await tick(QUIET_MS + 100);
   assert.deepEqual(h.asked, ["帮我在 temu 后台看一下订单"]);
   assert.equal(h.started.length, 1);
-  assert.deepEqual(h.started[0], [directInstruction("帮我在 temu 后台看一下订单"), { provider: "doubao-live", context: null }]);
+  assert.deepEqual(h.started[0], [directInstruction("帮我在 temu 后台看一下订单"), { provider: "doubao-live", context: { input: "dictated" } }]);
   assert.equal(onlyAsksScreen(h.started[0][0]), false, "the run's words are no question about the screen");
   assert.equal(onlyAsksScreen(DIRECT_INSTRUCTION), false);
   assert.equal(h.run.direct, true); assert.equal(h.brain.listen, true); assert.equal(h.run.fallback, null);

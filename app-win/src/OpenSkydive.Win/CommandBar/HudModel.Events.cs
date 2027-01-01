@@ -90,9 +90,10 @@ public sealed partial class HudModel
         Notify();
         if (pendingSteers.Count > 0)
         {
-            var rest = string.Join("\n", pendingSteers);
+            var rest = string.Join("\n", pendingSteers.Select(p => p.Text));
+            var heard = pendingSteers.Any(p => Heard(p.Context));
             pendingSteers.Clear();
-            Submit(rest);
+            Submit(rest, heard: heard);
         }
     }
 

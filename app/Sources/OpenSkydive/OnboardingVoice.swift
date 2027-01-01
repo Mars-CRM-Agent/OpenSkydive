@@ -126,7 +126,7 @@ struct VoicePage: View {
     private func send() {
         let task = model.typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !task.isEmpty else { return }
-        model.run(task, kind: .own)
+        model.run(task, kind: .own, typed: true)
     }
 
     @ViewBuilder private var fallbacks: some View {

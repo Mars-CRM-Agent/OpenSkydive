@@ -32,6 +32,7 @@ final class OnboardingVoiceModel: ObservableObject {
     private var dispatched = false
     private var runID: String?
     private var kind = RunKind.own
+    private var typedTask = false // the last own task was typed, not spoken
     private var instruction = ""
     /// The own task's last outcome on this page, for the page and its checks: nil until one ends.
     @Published var ownSucceeded: Bool?
@@ -131,19 +132,21 @@ final class OnboardingVoiceModel: ObservableObject {
     }
 
     /// Runs `task` again as the same kind of task as the run that just failed.
-    func retry(_ task: String) { run(task, kind: kind) }
+    func retry(_ task: String) { run(task, kind: kind, typed: typedTask) }
 
     /// Starts `instruction` as a fresh task, unless one from this page is still starting or running.
-    func run(_ instruction: String, kind: RunKind) {
+    /// `typed`: the user typed it here (the service is told which, as from the command bar: HUDModel submit).
+    func run(_ instruction: String, kind: RunKind, typed: Bool = false) {
         if listening { stopListening() }
         guard !running else { return }
         self.kind = kind
+        typedTask = typed
         self.instruction = instruction
         running = true
         fallback = .none
         set(String(ui: "Running “\(instruction)”"), String(ui: "Planning…"), .working)
         Task {
-            switch await client.run(instruction, thread: "new", onboarding: kind == .own) {
+            switch await client.run(instruction, context: ["input": typed ? "typed" : "dictated"], thread: "new", onboarding: kind == .own) {
             case .started(let id): runID = id
             case .refused:
                 running = false

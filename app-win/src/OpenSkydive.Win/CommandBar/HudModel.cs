@@ -23,8 +23,8 @@ public sealed partial class HudModel : IDisposable
     PointerContext? pointer;
     readonly CancellationTokenSource cts = new();
     readonly List<string> transcript = [];
-    readonly List<string> queued = [];
-    readonly List<string> pendingSteers = [];
+    readonly List<(string Text, bool Heard)> queued = []; // Heard: the words came by voice
+    readonly List<(string Text, Dictionary<string, object?>? Context)> pendingSteers = [];
     readonly HashSet<string> endedRuns = new(StringComparer.Ordinal);
     readonly HashSet<string> foreignRuns = new(StringComparer.Ordinal);
     readonly double[] levels = [0.12, 0.12, 0.12, 0.12, 0.12];
@@ -46,7 +46,10 @@ public sealed partial class HudModel : IDisposable
     /// <summary>Opens Onboarding Setup &amp; Permissions page (HudWindow).</summary>
     public Action? OpenSetup { get; set; }
     public bool IsListening { get; private set; }
-    public string Text { get; set; } = "";
+    string text = "";
+    public string Text { get => text; set { text = value; if (value.Length == 0) FieldHeard = false; } }
+    /// <summary>The field holds words a voice take put there, maybe edited since; emptying the field clears it.</summary>
+    internal bool FieldHeard { get; set; }
     public string Activity { get; private set; } = "";
     public string ListeningStatus { get; private set; } = "";
     /// <summary>The panel has room under the status row for an open menu (Voice or Agent), as the macOS HUDModel.menu(_:needsRoom:).</summary>
@@ -98,18 +101,19 @@ public sealed partial class HudModel : IDisposable
         _ = FollowConsentsAsync(cts.Token);
     }
 
-    /// <summary><paramref name="voice"/>: the words came by voice (voice mode or push-to-talk); the service then shows the task's steps in front (src/agent/stage.js) and may take one picture of the main screen for it (docs/screen-context.md). Typed text never says so.</summary>
-    public void Submit(string? said = null, Dictionary<string, object?>? point = null, bool voice = false)
+    /// <summary><paramref name="voice"/>: the words came by voice (voice mode or push-to-talk); the service then shows the task's steps in front (src/agent/stage.js) and may take one picture of the main screen for it (docs/screen-context.md). Typed text says "typed", and a take sent another way (from the field while it listens, or kept for later: <paramref name="heard"/>) "dictated": only typed words may open a terminal or a password manager (src/agent/kept-apps.js).</summary>
+    public void Submit(string? said = null, Dictionary<string, object?>? point = null, bool voice = false, bool heard = false)
     {
         var instruction = (said ?? Text).Trim();
         if (instruction.Length == 0) return;
+        heard |= said is null && FieldHeard;
         if (said is null) Text = "";
         if (RecallReply(instruction)) { pointer = null; return; }
         var context = (pointer ?? PointerContext.Capture())?.Json();
         if (point is not null) (context ??= [])["point"] = point;
         // Point shots off: the service takes no shot of its own for "this" (src/point/context.js); the pointer still goes.
         else if (!AppPrefs.Shared.PointShots && context is not null) context["point"] = new Dictionary<string, object?> { ["shots"] = false };
-        if (voice) (context ??= [])["input"] = "voice";
+        (context ??= [])["input"] = voice ? "voice" : heard ? "dictated" : "typed";
         pointer = null;
         switch (Mode)
         {
@@ -118,7 +122,7 @@ public sealed partial class HudModel : IDisposable
                 Note(Activity);
                 Notify();
                 if (runId is not null) _ = SteerOrSplitAsync(runId, instruction, context);
-                else pendingSteers.Add(instruction);
+                else pendingSteers.Add((instruction, context));
                 break;
             case HudMode.ContinueLast:
                 Begin(Loc.Format("Bar_Continuing", instruction));
@@ -242,7 +246,7 @@ public sealed partial class HudModel : IDisposable
         {
             if (result.Started) { Started(result.Value); return; }
             if (Phase != HudPhase.Running || runId is not null) return;
-            queued.Add(instruction);
+            queued.Add((instruction, Heard(context)));
             pendingSteers.Clear();
             Phase = HudPhase.Queued;
             Activity = Loc.Format("Bar_Queued", instruction, result.Value);
@@ -263,7 +267,7 @@ public sealed partial class HudModel : IDisposable
         runId = id;
         var toSend = pendingSteers.ToArray();
         pendingSteers.Clear();
-        foreach (var s in toSend) _ = SteerOrSplitAsync(id, s, null);
+        foreach (var s in toSend) _ = SteerOrSplitAsync(id, s.Text, s.Context);
     }
 
     async Task PollHealthAndFlushAsync()
@@ -279,7 +283,7 @@ public sealed partial class HudModel : IDisposable
                 var next = queued[0];
                 queued.RemoveAt(0);
                 Phase = HudPhase.Idle;
-                Submit(next);
+                Submit(next.Text, heard: next.Heard);
                 return;
             }
             if (changed) Notify();
@@ -289,6 +293,7 @@ public sealed partial class HudModel : IDisposable
     void MarkEnded(string? id) { if (id is null) return; endedRuns.Add(id); if (!StartFresh) LastRunId = id; runId = null; }
     void Note(string line) { streaming = false; if (transcript.Count == 0 || transcript[^1] != line) { transcript.Add(line); if (transcript.Count > 80) transcript.RemoveAt(0); } }
     void Notify() => StateChanged?.Invoke();
+    static bool Heard(Dictionary<string, object?>? context) => context?.GetValueOrDefault("input") as string != "typed";
 
     public void Dispose()
     {

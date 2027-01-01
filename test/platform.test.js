@@ -118,7 +118,9 @@ test("Windows: background open is left to the helper; front opens through the sh
   assert.deepEqual(ran, []);
   await w.openApp("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", { front: true });
   await w.openApp("it's.exe", { front: true });
+  await w.openApp("{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\cmd.exe", { front: true });
   assert.deepEqual(ran[0], ["explorer.exe", "shell:AppsFolder\\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"]);
+  assert.deepEqual(ran[2], ["explorer.exe", "shell:AppsFolder\\{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\cmd.exe"], "a program in a known folder is no path");
   assert.equal(ran[1].at(-1), "Start-Process -FilePath 'it''s.exe'");
 });
 

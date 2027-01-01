@@ -35,6 +35,14 @@ just after `POST /agent` misses nothing. A ping comment is sent every 15 s. Requ
 `Origin` header, and POSTs that are not `application/json`, are refused, so a web page cannot drive
 the desktop. `OPENSKYDIVE_TOKEN` applies here as well.
 
+## Terminals and password managers
+
+The built-in agent never controls a terminal, an SSH client or a password manager. It opens one, or brings it to the front, only
+when the user typed a request to open that app in OpenSkydive's own app (`src/agent/kept-apps.js`): "打开终端", "open Termius".
+Nothing is clicked or typed there, and what the app shows is not read, in that run or in later ones of its thread. Spoken words,
+an app the typed words do not ask to open, and a file or address given along are refused. The apps say where the words came from
+in `context.input`: `typed`, `voice`, or `dictated` (words of a voice take sent another way, such as from the field).
+
 ## Agent settings (`config.json`, re-read at the start of every run)
 
 ```json

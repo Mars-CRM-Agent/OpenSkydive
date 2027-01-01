@@ -66,7 +66,7 @@ public sealed partial class HudModel
             voiceContinuous,
             onPartial: partial =>
             {
-                Text = Vocabulary.Correct(partial, AppPrefs.Shared.Vocabulary);
+                Text = Vocabulary.Correct(partial, AppPrefs.Shared.Vocabulary); FieldHeard = Text.Length > 0;
                 if (partial.Length > 0) speechBegan ??= DateTime.UtcNow;
                 if (Consent is not null) return; // an answer to a payment question starts and corrects nothing
                 SpeechOutput.Shared.BargeIn(partial); // the user talks over spoken feedback: it stops at once
