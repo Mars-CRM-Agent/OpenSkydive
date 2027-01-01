@@ -195,6 +195,9 @@ internal sealed partial class RunBadge : IDisposable
         UpdateText();
         Place();
         window.AppWindow.Show(activateWindow: false);
+        // Place skips a window that did not move, and the bar raised itself since: back above the folding bar.
+        HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, 0, 0, 0, 0,
+            HudWin32.SWP_NOMOVE | HudWin32.SWP_NOSIZE | HudWin32.SWP_NOACTIVATE | HudWin32.SWP_SHOWWINDOW);
         StartMotion();
         Shown?.Invoke();
     }

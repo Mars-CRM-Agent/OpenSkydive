@@ -54,6 +54,9 @@ internal sealed partial class AgentCursorWindow
 
     void StartGlide(bool launch)
     {
+        // A topmost window activated since the last step (Task Manager, the result card) would cover the pointer.
+        HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, 0, 0, 0, 0,
+            HudWin32.SWP_NOMOVE | HudWin32.SWP_NOSIZE | HudWin32.SWP_NOACTIVATE);
         start = position!.Value;
         var end = target!.Value;
         var dx = end.X - start.X;

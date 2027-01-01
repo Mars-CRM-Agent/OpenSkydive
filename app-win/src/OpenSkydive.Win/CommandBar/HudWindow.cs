@@ -228,7 +228,9 @@ public sealed partial class HudWindow : IDisposable
     // The blurred desktop shows only inside the glass shapes.
     void UpdateBackdropShapes()
     {
-        if (!visible || scaleHost.XamlRoot is not { } root) return;
+        // A folding bar is already "away" but still on screen: its plain blur shrinks with it. Liquid glass scales with
+        // the content by itself, and a region set here trails it by a frame and cuts the bar's ends.
+        if ((!visible && !(flight.IsFolding && backdrop.PlainBlur)) || scaleHost.XamlRoot is not { } root) return;
         var (wPx, hPx) = TargetPixelSize();
         backdrop.SetShapes(HudGlass.Shapes(scaleHost, root.RasterizationScale), new System.Numerics.Vector2(wPx, hPx), root.RasterizationScale);
     }

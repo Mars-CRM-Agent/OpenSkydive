@@ -146,6 +146,9 @@ sealed class HudBackdrop : SystemBackdrop
         catch (Exception ex) { LiquidGlass.Trace($"drag tint not set: {ex.Message}"); }
     }
 
+    /// <summary>The glass is this window's masked blur, not liquid glass (off, unsupported or fallen back).</summary>
+    public bool PlainBlur => liquid is null || liquid.UsingBlur;
+
     /// <summary>In liquid mode, moves the desktop copy with the window now (call right after moving it).</summary>
     public void Follow(bool force = false) => liquid?.Follow(force);
 

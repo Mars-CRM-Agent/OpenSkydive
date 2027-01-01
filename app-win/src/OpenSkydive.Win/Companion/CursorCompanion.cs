@@ -83,10 +83,16 @@ public sealed class CursorCompanion : IDisposable
         if (waiting.Count > 0) DispatchNext();
     }
 
+    /// <summary>The badge is gone: nothing departs until it shows again (<see cref="Launch"/>).</summary>
     internal void CancelLaunch()
     {
-        launchTimer?.Stop();
         departure = null;
+        ClearWaiting();
+    }
+
+    void ClearWaiting()
+    {
+        launchTimer?.Stop();
         lastDeparture = 0;
         waiting.Clear();
     }
@@ -105,8 +111,13 @@ public sealed class CursorCompanion : IDisposable
     {
         // Planning and typing without a point must not create a cursor beside the physical mouse.
         var useBadge = fromBar || SideTasks.IsSide(id);
-        if (useBadge && pointPx is null) return;
-        if (!cursors.TryGetValue(id, out var cursor))
+        var known = cursors.TryGetValue(id, out var cursor);
+        if (useBadge && pointPx is null)
+        {
+            cursor?.DismissAfter(idleTimeoutSec); // one already on screen stays while its agent types
+            return;
+        }
+        if (!known)
         {
             if (useBadge && departure is not null && pointPx is { } point)
             {
@@ -122,7 +133,7 @@ public sealed class CursorCompanion : IDisposable
             }
             cursor = Create(id, agent, fromBar);
         }
-        cursor.Follow(agent, pointPx);
+        cursor!.Follow(agent, pointPx);
         cursor.DismissAfter(idleTimeoutSec);
     }
 
@@ -139,9 +150,10 @@ public sealed class CursorCompanion : IDisposable
         }
     }
 
+    // Keeps the departure point: a run restored after a failed Stop starts with its badge already up.
     internal void ClearRun()
     {
-        CancelLaunch();
+        ClearWaiting();
         foreach (var id in runCursors)
             if (cursors.Remove(id, out var cursor)) cursor.Dispose();
         runCursors.Clear();
