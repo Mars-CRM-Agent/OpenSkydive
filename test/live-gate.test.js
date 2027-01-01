@@ -105,7 +105,7 @@ test("judgeLive with one model asks it twice", async () => {
   assert.equal(v.gate.tries, 2);
 });
 
-test("warmGate opens the judge's connection with a GET at most every 1.5 s, the held-back one when 1.5 s are up, a run in progress too, never for a chat planner", async () => {
+test("warmGate opens the judge's connection with a GET at most every 1.5 s, the held-back one when 1.5 s are up, a run in progress too; a hosted chat planner's with no sign-in", async () => {
   const { runs } = setup();
   const hits = [];
   let read = 0;
@@ -128,8 +128,12 @@ test("warmGate opens the judge's connection with a GET at most every 1.5 s, the 
   assert.equal(warmGate(runs, { fetch: f, now: 20_000, timers }), true, "a run in progress: its takes are judged too");
   const chat = setup({ planner: "openskydive-cloud", providers: [live, flare, ember] });
   chat.runs.rt.cfg.agent = { realtime: false };
-  assert.equal(warmGate(chat.runs, { fetch: f, now: 30_000, timers }), false);
-  assert.equal(hits.length, 3);
+  assert.equal(warmGate(chat.runs, { fetch: f, now: 30_000, timers }), true);
+  assert.deepEqual(hits.slice(3).map((h) => [h[1], h[2]]), [["GET", undefined], ["GET", undefined]], "the plan's and the split's, without the key");
+  const own = setup({ planner: "mine", providers: [live, { ...flare, name: "mine" }] });
+  own.runs.rt.cfg.agent = { realtime: false };
+  assert.equal(warmGate(own.runs, { fetch: f, now: 30_000, timers }), false, "never the user's own server");
+  assert.equal(hits.length, 5);
 });
 
 test("an early-opened lead passes alone; with more words behind the gate, the judge's no stands", async () => {

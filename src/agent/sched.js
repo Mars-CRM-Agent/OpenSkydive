@@ -8,6 +8,7 @@
 // tasks at once. Two tasks never share an app or the desktop: claims.js makes the later one wait.
 import { AppClaims } from "./claims.js";
 import { ChatBrain } from "./chat.js";
+import { quickEffort } from "./quick-effort.js";
 import { canPlanAhead } from "./split-ahead.js";
 import { agentSettings, plannerConfig } from "./settings.js";
 
@@ -89,7 +90,7 @@ export class Scheduler {
     const brain = this.brainOf ? this.brainOf() : this.smallBrain();
     if (!brain) return [instruction];
     try {
-      const out = await brain.turn({ messages: [{ role: "system", content: SPLIT_PROMPT }, { role: "user", content: bare(instruction).slice(0, 600) }], signal: AbortSignal.timeout(8000) });
+      const out = await brain.turn({ messages: [{ role: "system", content: SPLIT_PROMPT }, { role: "user", content: bare(instruction).slice(0, 600) }], effort: quickEffort(brain.cfg), signal: AbortSignal.timeout(8000) });
       const list = JSON.parse(String(out.text ?? "").match(/\[[\s\S]*\]/)?.[0] ?? "null");
       const parts = Array.isArray(list) ? list.map((s) => bare(s)).filter(Boolean).slice(0, MAX_RUNS) : [];
       this.runs.rt.log?.(`sched: split into ${parts.length || 1}`);

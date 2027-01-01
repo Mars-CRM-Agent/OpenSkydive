@@ -109,7 +109,9 @@ const WARM_MS = 1500;
 /**
  * Speech is being heard (voice/routes.js, POST /agent/early): when the next take would be judged by the gate, a GET
  * to the judge's server opens (or keeps) the connection its call will reuse. At most once per WARM_MS, the one held
- * back sent when WARM_MS is up; never Live. `timers` for tests.
+ * back sent when WARM_MS is up; never Live. Before a take a hosted chat planner takes itself, two connections are opened,
+ * one for the plan and one for the split asked beside it (split-ahead.js), with no sign-in: about 0.16 s less for the
+ * first call (Windows test PC, 2027-01-01). A user's own server gets no such request. `timers` for tests.
  */
 export function warmGate(runs, { fetch: f = fetch, now = Date.now(), timers = globalThis } = {}) {
   const wait = WARM_MS - (now - (runs.gateWarmed ?? 0));
@@ -123,11 +125,12 @@ export function warmGate(runs, { fetch: f = fetch, now = Date.now(), timers = gl
   runs.gateWarmed = now;
   try {
     const settings = agentSettings(runs.rt);
-    const [p] = gateModels(runs.rt, runs.provider(undefined, settings), settings, runs.reach) ?? [];
+    const planner = runs.provider(undefined, settings), judges = gateModels(runs.rt, planner, settings, runs.reach), chat = !judges && isCloud(planner?.name);
+    const p = chat ? planner : judges?.[0];
     if (!p?.baseUrl) return false;
-    const key = resolveApiKey(p);
+    const key = chat ? null : resolveApiKey(p);
     // The body is read so the connection goes back to the pool for the call (a HEAD's did not, see above).
-    f(`${p.baseUrl.replace(/\/+$/, "")}/models`, { method: "GET", headers: key ? { authorization: `Bearer ${key}` } : {} }).then((r) => r.arrayBuffer?.()).catch(() => {});
+    for (let i = 0; i < (chat ? 2 : 1); i++) f(`${p.baseUrl.replace(/\/+$/, "")}/models`, { method: "GET", headers: key ? { authorization: `Bearer ${key}` } : {} }).then((r) => r.arrayBuffer?.()).catch(() => {});
     return true;
   } catch { return false; }
 }
