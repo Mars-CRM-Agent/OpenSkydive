@@ -15,6 +15,7 @@
 //                                           uses Mars Voice only when the model cannot open (local-first.js).
 import { acceptWebSocket } from "./ws.js";
 import { MARS_VOICE, openMarsVoice } from "./mars.js";
+import { openHttpStt } from "./http-stt.js";
 import { openWithFallback, pickFallback } from "./fallback.js";
 import { openLocalFirst } from "./local-first.js";
 import { level } from "./gate.js";
@@ -57,7 +58,7 @@ export async function voiceRoute(req, res, url, voice) {
 }
 
 /** The HTTP server's "upgrade" handler for /voice/stream. Returns false for any other path. */
-export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = null, onHeard = () => {}, speech = SPEECH) {
+export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = null, onHeard = () => {}, speech = SPEECH, sttUrl = null) {
   if (url.pathname !== "/voice/stream") return false;
   const ws = acceptWebSocket(req, socket);
   if (!ws) return true;
@@ -85,7 +86,11 @@ export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = 
   const fallbackId = id === MARS_VOICE ? pickFallback(voice, url.searchParams.get("fallback"), log) : null;
   const cloud = fallbackId ? (cb) => openWithFallback({ account, params: url.searchParams, hotwords, voice, fallbackId, onResult: cb, log })
     : (cb) => openMarsVoice(account, url.searchParams, cb, log);
-  const open = fallbackId && url.searchParams.get("prefer") === "local"
+  // The HTTP backend (fork 2027-01-01): model=http sends the whole take to the resident STT front (sttUrl
+  // from the config) instead of the local sherpa-onnx worker; batch mode, one final result on "Done".
+  const open = id === "http" && sttUrl
+    ? (cb) => Promise.resolve(openHttpStt({ url: sttUrl, onResult: cb }))
+    : fallbackId && url.searchParams.get("prefer") === "local"
     ? (cb) => openLocalFirst({ voice, fallbackId, hotwords, onResult: cb, openCloud: cloud, log })
     : id === MARS_VOICE ? cloud : (cb) => voice.open(id, cb, { hotwords });
   open((r) => {

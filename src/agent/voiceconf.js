@@ -29,6 +29,10 @@ export const CATALOG = [
   v("yuanshan", "doubao", "male", "zh_male_m191_uranus_bigtts", three("Distant Mountain", "远山", "遠山"), three("Magnetic", "磁性"), "zh_male_yunzhou_jupiter_bigtts"),
   v("chenguang", "doubao", "male", "zh_male_taocheng_uranus_bigtts", three("Morning Light", "晨光"), three("Sunny", "阳光", "陽光"), "zh_male_xiaotian_jupiter_bigtts"),
   v("songyan", "doubao", "male", "zh_male_ruyaqingnian_uranus_bigtts", three("Pine Mist", "松烟", "松煙"), three("Refined", "儒雅")),
+  // The HTTP front's own voice (fork 2027-01-01): VoxCPM2 on the Mac Studio, one fixed voice (CON-004 of
+  // the voice-api spec). Recorded so voiceOf()/speechVoice() resolve it when agent.voice.name names it;
+  // it is not in the offered list, so the picker is unchanged while no ttsUrl is set.
+  v("studio", "http", "male", "studio", three("Studio", "工作室"), three("Local", "本地")),
 ];
 const GEMINI = CATALOG.filter((x) => x.provider === "gemini").map((x) => x.id);
 /** The ids the account's server offers, in its order, and its default; Gemini until the server says otherwise. */

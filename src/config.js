@@ -105,7 +105,14 @@ export function loadConfig(env = process.env) {
   const mcpOutputMode = mcpOutputModeConfig(env, fromFile, warnings);
   const configWarning = warnings.length ? warnings.join("; ") : null;
   if (configWarning) console.error(`openskydive config: ${configWarning}`);
-  const agentCfg = { ...(fromFile.agent ?? {}), ...(env.OPENSKYDIVE_AGENT_PROVIDER && { provider: env.OPENSKYDIVE_AGENT_PROVIDER }) };
+  const agentCfg = {
+    ...(fromFile.agent ?? {}),
+    ...(env.OPENSKYDIVE_AGENT_PROVIDER && { provider: env.OPENSKYDIVE_AGENT_PROVIDER }),
+    // HTTP voice backends on a resident front (src/voice/http-stt.js, src/agent/tts.js): the STT/TTS URL,
+    // the environment winning over the file's agent.sttUrl / agent.ttsUrl. Absent when neither is set.
+    ...(env.OPENSKYDIVE_STT_URL && { sttUrl: env.OPENSKYDIVE_STT_URL }),
+    ...(env.OPENSKYDIVE_TTS_URL && { ttsUrl: env.OPENSKYDIVE_TTS_URL }),
+  };
   return {
     file,
     provider,

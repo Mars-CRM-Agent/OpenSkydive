@@ -1,0 +1,51 @@
+// HTTP STT backend (fork 2027-01-01): recognition on a resident front (voice-api on the Mac Studio,
+// OPENSKYDIVE_STT_URL / config agent.sttUrl) instead of the local sherpa-onnx worker. The stream keeps the
+// worker's contract (src/voice/models.js open()): feed(Float32Array 16 kHz mono), done(), close(); results
+// go to onResult in the worker's shape. Batch mode, like the offline models: the take is buffered, and on
+// done() the whole of it is converted to PCM16 LE and POSTed to the front, which answers {"text",
+// "is_final"}. No partials — the same shape whisper and sense-voice have.
+
+/** Float32 samples in [-1, 1] as PCM16 little-endian bytes (clamped, rounded). */
+export function float32ToPcm16(samples) {
+  const out = Buffer.alloc(samples.length * 2);
+  for (let i = 0; i < samples.length; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i] || 0));
+    out.writeInt16LE(Math.round(s * (s < 0 ? 32768 : 32767)), i * 2);
+  }
+  return out;
+}
+
+/**
+ * A recognition stream on the HTTP front `url`: raw POST of PCM16 LE 16 kHz mono, a JSON {"text"} answer.
+ * onResult gets the worker's result shape ({text, is_final, is_eof}); a failure comes as {type: "error"}.
+ */
+export function openHttpStt({ url, onResult, fetch = globalThis.fetch, timeoutMs = 30_000 }) {
+  const parts = [];
+  let finished = false;
+  return {
+    feed(samples) { if (!finished) parts.push(float32ToPcm16(samples)); },
+    async done() {
+      if (finished) return;
+      finished = true;
+      const pcm = Buffer.concat(parts);
+      parts.length = 0;
+      if (!pcm.length) { onResult({ text: "", is_final: true, is_eof: true }); return; }
+      let res;
+      try {
+        res = await fetch(url, {
+          method: "POST",
+          headers: { "content-type": "application/octet-stream" },
+          body: pcm,
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch (e) {
+        onResult({ type: "error", message: `stt: ${e.message}` });
+        return;
+      }
+      if (!res.ok) { onResult({ type: "error", message: `stt: http ${res.status}` }); return; }
+      const data = await res.json().catch(() => null);
+      onResult({ text: String(data?.text ?? ""), is_final: true, is_eof: true });
+    },
+    close() { finished = true; parts.length = 0; },
+  };
+}

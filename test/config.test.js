@@ -99,3 +99,16 @@ test("loadConfig resolves mcpOutputMode from config and OPENSKYDIVE_MCP_OUTPUT_M
     /OPENSKYDIVE_MCP_OUTPUT_MODE must be one of/,
   );
 });
+
+test("the HTTP voice URLs come from the environment or the file's agent section, env winning", () => {
+  const file = tmpConfig({ agent: { sttUrl: "http://file/stt", ttsUrl: "http://file/tts" } });
+  const fromFile = loadConfig({ OPENSKYDIVE_CONFIG: file });
+  assert.equal(fromFile.agent.sttUrl, "http://file/stt");
+  assert.equal(fromFile.agent.ttsUrl, "http://file/tts");
+  const envWins = loadConfig({ OPENSKYDIVE_CONFIG: file, OPENSKYDIVE_STT_URL: "http://env/stt", OPENSKYDIVE_TTS_URL: "http://env/tts" });
+  assert.equal(envWins.agent.sttUrl, "http://env/stt");
+  assert.equal(envWins.agent.ttsUrl, "http://env/tts");
+  const none = loadConfig({ OPENSKYDIVE_CONFIG: tmpConfig({}) });
+  assert.equal(none.agent.sttUrl, undefined);
+  assert.equal(none.agent.ttsUrl, undefined);
+});
