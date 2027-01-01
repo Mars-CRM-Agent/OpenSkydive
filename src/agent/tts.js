@@ -187,9 +187,11 @@ export class SpokenLines {
       });
     } catch { return { error: "network" }; }
     if (!res.ok) return { error: speechError(res.status) };
-    const pcm = Buffer.from(await res.arrayBuffer());
-    if (!pcm.length) return { error: "speech_failed" };
-    return { pcm: pcm.toString("base64"), rate: Number(res.headers.get("x-sample-rate")) || 24000 };
+    try {
+      const pcm = Buffer.from(await res.arrayBuffer());
+      if (!pcm.length) return { error: "speech_failed" };
+      return { pcm: pcm.toString("base64"), rate: Number(res.headers.get("x-sample-rate")) || 24000 };
+    } catch { return { error: "network" }; }
   }
 
   // One line through the HTTP front, as the account route's audio reaches the apps: the same voice events,

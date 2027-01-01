@@ -67,6 +67,32 @@ test("a refusal or a network failure at the front stays silent and tells the app
   assert.deepEqual(empty.cast, [{ type: "voice", run_id: "r1", error: "speech_failed" }]);
 });
 
+test("a body read failure after headers returns {error: 'network'} and does not reject", async () => {
+  // Server responds with headers but the body read fails (connection drops mid-body)
+  const bodyFail = harness({
+    reply: () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ "x-sample-rate": "48000" }),
+      arrayBuffer: async () => { throw new Error("connection reset"); },
+    }),
+  });
+  await bodyFail.lines.say("r1", "x");
+  assert.deepEqual(bodyFail.cast, [{ type: "voice", run_id: "r1", error: "network" }]);
+
+  // synth() should also return {error} instead of rejecting
+  const synthFail = harness({
+    reply: () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({}),
+      arrayBuffer: async () => { throw new Error("body truncated"); },
+    }),
+  });
+  const result = await synthFail.lines.synth("test");
+  assert.deepEqual(result, { error: "network" });
+});
+
 test("without ttsUrl the account's speech route is used, as before (signed out stays silent)", async () => {
   const off = harness({ ttsUrl: null, reply: () => pcmReply() });
   await off.lines.say("r1", "x");

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { float32ToPcm16, openHttpStt } from "../src/voice/http-stt.js";
 import { voiceUpgrade } from "../src/voice/routes.js";
+import { VoiceModels } from "../src/voice/models.js";
 
 test("float32ToPcm16 converts, clamps and rounds to 16-bit little-endian", () => {
   const pcm = float32ToPcm16(new Float32Array([0, 1, -1, 0.5, -0.5, 2, -3, 0.0001]));
@@ -89,4 +90,40 @@ test("the WS route with model=http sends the whole take to the front and answers
   assert.ok(posted && posted.length === 3200, "1600 samples as PCM16 LE");
   assert.equal(posted.readInt16LE(0), Math.round(0.25 * 32767));
   assert.deepEqual(results.got, [{ text: "привет", is_final: true, is_eof: true }]);
+});
+
+test("the HTTP model appears in the list when sttUrl is set (REQ-STT-003)", () => {
+  const voice = new VoiceModels({ dir: "/tmp/test-voice", sttUrl: "http://front/stt" });
+  const list = voice.list();
+  const httpModel = list.models.find((m) => m.id === "http");
+  assert.ok(httpModel, "HTTP model is in the list");
+  assert.equal(httpModel.name, "HTTP STT (remote)");
+  assert.equal(httpModel.installed, true);
+  assert.equal(httpModel.size, 0);
+  assert.equal(httpModel.badge, "Remote");
+});
+
+test("the HTTP model does not appear in the list when sttUrl is not set", () => {
+  const voice = new VoiceModels({ dir: "/tmp/test-voice" });
+  const list = voice.list();
+  const httpModel = list.models.find((m) => m.id === "http");
+  assert.equal(httpModel, undefined, "HTTP model is not in the list without sttUrl");
+});
+
+test("install() skips the HTTP model (no download needed)", () => {
+  const voice = new VoiceModels({ dir: "/tmp/test-voice", sttUrl: "http://front/stt" });
+  // install() should not throw and should not start a download job
+  voice.install("http");
+  const list = voice.list();
+  const httpModel = list.models.find((m) => m.id === "http");
+  assert.equal(httpModel.state, "idle", "no download job started");
+  assert.equal(httpModel.progress, 0);
+});
+
+test("ready() throws for the HTTP model (it runs on a remote front, not a local worker)", async () => {
+  const voice = new VoiceModels({ dir: "/tmp/test-voice", sttUrl: "http://front/stt" });
+  await assert.rejects(
+    () => voice.ready("http"),
+    /runs on a remote HTTP front, not a local worker/,
+  );
 });
