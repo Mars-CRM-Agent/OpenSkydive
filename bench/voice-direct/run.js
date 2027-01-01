@@ -4,6 +4,7 @@
 //   --mode text    (today's path) each utterance streams to /voice/stream (Mars Voice or a local model) as 100 ms
 //                  Float32 frames; every partial goes to POST /agent/early, each final text to POST /agent/intent
 //                  (rewrite) and then POST /agent (or /agent/steer while a run works), as HudModel.Voice.cs does.
+//   --mode typed   the take's words typed into the bar: POST /agent at the moment speech would start, timed from there.
 //   --mode direct  (voice-direct) each utterance streams to WS /agent/audio?ptt=1 as 40 ms PCM16 frames.
 // Per take it writes: first_response_ms (end of speech to the agent's first output: an early open, a tool, text
 // or voice), first_action_ms (to the first early open or tool), heard (the instruction kept the take's terms),
@@ -11,7 +12,7 @@
 // apps show afterwards, read back by readback.ps1: Notepad's document, Calculator's display, Edge's title, and an app
 // that must not be left open), done_args (the same without the read-back), credits. `fresh`: apps whose untitled
 // windows are closed before the take, so an early open starts the app rather than finding it running.
-//   node bench/voice-direct/run.js --dir <takes dir> --port <n> --mode text|direct [--engine mars] [--reps 5]
+//   node bench/voice-direct/run.js --dir <takes dir> --port <n> --mode text|typed|direct [--engine mars] [--reps 5]
 //     [--only temu,calc] [--json out.json] [--label name] [--kill notepad,calculatorapp,mspaint] [--close-tabs 1]
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -113,6 +114,13 @@ async function textUtterance(pcm, t, key) {
   }
 }
 
+// One utterance typed instead of spoken: sent whole, as the bar's Enter does.
+async function typedUtterance(text, t) {
+  t.heardText.push(text); t.sent.push(text);
+  const r = await post("/agent", { instruction: text, thread: "new", context: { input: "typed" } });
+  if (r.run_id) t.runs.push(r.run_id); else t.errors.push(r.error ?? "no run");
+}
+
 // One utterance in the direct path: PCM16 to /agent/audio?ptt=1; subtitles and the run come back.
 async function directUtterance(pcm, t) {
   const ws = new WebSocket(`${wsBase}/agent/audio?ptt=1`);
@@ -154,9 +162,10 @@ async function take(c, tk, rep) {
     const s = Math.max(0, p.start - 0.4), e = p.end + 0.4;
     await sleep(Math.max(0, t0 + s * 1000 - Date.now()));
     const slice = pcm.subarray(Math.floor(s * 16000) * 2, Math.floor(e * 16000) * 2);
+    if (mode === "typed") return typedUtterance(c.parts[i].text, t);
     return mode === "direct" ? directUtterance(slice, t) : textUtterance(slice, t, `${c.id}-${rep}-${i}`);
   });
-  const speechEnd = t0 + tk.parts[0].end * 1000;
+  const speechEnd = mode === "typed" ? t0 + Math.max(0, tk.parts[0].start - 0.4) * 1000 : t0 + tk.parts[0].end * 1000;
   await Promise.all(jobs);
   // Wait for every run of the take to end (120 s at most from the end of speech).
   const deadline = speechEnd + 120_000;

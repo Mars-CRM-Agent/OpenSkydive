@@ -4,7 +4,7 @@
 //! its dialog, and the answer says `running`.
 
 use super::apps::{self, ResolvedApp};
-use super::{geom, session};
+use super::{cmdline, geom, session};
 use crate::error::{OpError, OpResult};
 use serde_json::{json, Map, Value};
 use std::time::{Duration, Instant};
@@ -26,10 +26,15 @@ fn obj(v: Value) -> Map<String, Value> {
     }
 }
 
-/// Running process identity, or pid 0. An unpackaged app may have no AUMID.
+/// Running process identity, or pid 0. An unpackaged app may have no AUMID. `debug_port` is the DevTools port on its
+/// command line, 0 for none, and left out when the command line cannot be read.
 pub fn pid(raw: &str) -> OpResult {
     let Some(app) = apps::find_running(raw)? else { return Ok(obj(json!({ "pid": 0 }))) };
-    Ok(obj(json!({ "pid": app.pid, "image": app.image, "aumid": apps::aumid_of(app.pid) })))
+    let mut out = obj(json!({ "pid": app.pid, "image": app.image, "aumid": apps::aumid_of(app.pid) }));
+    if let Some(line) = cmdline::command_line(app.pid) {
+        out.insert("debug_port".into(), cmdline::debug_port(&line).into());
+    }
+    Ok(out)
 }
 
 fn exited(pid: u32) -> bool {

@@ -38,7 +38,7 @@ import { SpokenLines } from "./tts.js"; import { mergeStepsOn, skipClosingOn } f
 import { refreshCatalog } from "./voiceconf.js"; import { typedStart } from "./typed-show.js";
 import { steerRun, voiceStart } from "./steer.js"; import { keptStart } from "./kept-apps.js";
 import { changeJudge } from "../consent/change/index.js"; import { runFlags } from "../telemetry/run-code.js";
-import { appRun } from "./direct.js"; import { mathRun } from "./math-direct.js"; import { aimRun } from "./aim.js"; import { AppMemory } from "../apps/memory.js";
+import { appRun } from "./direct.js"; import { mathRun } from "./math-direct.js"; import { aimRun } from "./aim.js"; import { planAhead } from "./split-ahead.js"; import { AppMemory } from "../apps/memory.js";
 
 const KEEP_EVENTS = 2000;
 const KEEP_RUNS = 50;
@@ -151,7 +151,7 @@ export class RunManager {
   // Start a run on a thread ("continue": the current one unless idle; "new"; "same": the current
   // one even if idle). A run in progress is stopped first, and the new run waits for it to settle
   // before it touches the thread log.
-  start(instruction, { provider, maxTurns, context, thread = "continue", speak = false, shortcutOnly = false, missingPermissions = null, side = false, words } = {}) { // side: beside the task in progress; words: the whole sentence, when this is a part of it (sched.js)
+  start(instruction, { provider, maxTurns, context, thread = "continue", speak = false, shortcutOnly = false, missingPermissions = null, side = false, words, split } = {}) { // side: beside the task in progress; words: the whole sentence, when this is a part of it; split: {ask, onParts}, whether it holds several tasks (sched.js)
     if (typeof instruction !== "string" || !instruction.trim()) throw new Error("instruction is required");
     if (!MODES.includes(thread)) throw new Error(`thread must be "continue" or "new"`);
     context = this.early.into(instruction, context);
@@ -179,19 +179,21 @@ export class RunManager {
     // A picture is designed in one turn: the planner thinks harder for it (reasoning.js drawSettings).
     if (drawing && canDraw && drawSettings(p, settings) !== settings) brain = this.brain(p, drawSettings(p, settings));
     brain.failFast = true; // a used-up quota is told at once, never retried (fallback.js)
+    const past = p.realtime ? this.memory.load() : t.past, systemOf = (now) => systemPrompt(settings, past, now, p) + (this.rt.cloud?.memoryBlock() ?? "") + (drawing ? drawNote(canDraw) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + taskNotes([now, ...said.slice(1)], { mod: osWords().mod });
     const run = new AgentRun({
       id: randomUUID(), instruction, brain, rt: this.rt, emit: (e) => this.publish(e), thread: t, limits, context, canDraw, drawing,
       agent: agentName(p.model || p.name), screen: this.rt.screen ?? null, judge: !!this.rt.judge,
       preflight: preflightFor(this.rt, !!this.brains.planner), fallback: this.brains.fallback?.(p) ?? fallback,
       maxTurns: maxTurns ?? settings.maxTurns, creditCap: settings.taskCredits, // config agent.taskCredits; unset: credit-cap.js TASK_CREDITS
       shortcutOnly, missingPermissions,
-      system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction, p) + (this.rt.cloud?.memoryBlock() ?? "") + (drawing ? drawNote(canDraw) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + taskNotes(said, { mod: osWords().mod }),
+      system: systemOf(instruction),
     });
     Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, side, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings), onFixVoice: (text) => { if (run.live && run.speak) this.lines.say(run.id, text); } }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
     aimRun(run, { apps: this.rt.apps, memory: this.appMemory, picture: canDraw ? this.rt.picture : null }); keptStart(run, context, words);
     voiceStart(run, context, this.brains.stage?.() ?? this.rt); // a spoken instruction works in front of the user (steer.js); after aim.js, whose refusals come first
     typedStart(run, context, settings); // a typed instruction shows the apps it works in, without taking the front (typed-show.js)
     run.lead = mcpLead(this, settings, instruction); // "mcp" with no agent attached: this planner stands in and says so
+    if (split && !run.stateful) planAhead(run, split.ask(), { systemOf, onParts: (parts) => split.onParts(run, parts) });
     run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));
     this.runs.set(run.id, run);
     if (this.runs.size > KEEP_RUNS) this.runs.delete(this.runs.keys().next().value);

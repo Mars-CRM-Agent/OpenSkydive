@@ -36,7 +36,7 @@ export function agentName(raw) {
 
 // Resolve a plan step into a HUD step event in global screen points: pixel targets convert through
 // the window frame; element targets use their AX label and centre when Accessibility can reach them.
-export async function resolveStep(x, latestAx, { app, action, point, size, label }) {
+export async function resolveStep(x, latestAx, { app, action, point, size, label, at }) { // at: the target's global screen point, when the step knows it
   const idx = /^element (\d+)$/.exec(label ?? "")?.[1];
   const line = idx && new RegExp(`^\\s*${idx} (.*)$`, "m").exec(latestAx ?? "")?.[1];
   const el = line ? parseAxLine(line) : null;
@@ -47,7 +47,7 @@ export async function resolveStep(x, latestAx, { app, action, point, size, label
   if (el) label = el.label;
   let sz = size ?? (point ? x.lastSize?.(app) : null);
   if (point && !sz) sz = await x.frame?.(app).then(() => x.lastSize?.(app)).catch(() => null);
-  const screen = centre?.point ?? toScreen(point, sz, frame);
+  const screen = at ?? centre?.point ?? toScreen(point, sz, frame);
   return {
     type: "step",
     app,

@@ -8,6 +8,7 @@
 // tasks at once. Two tasks never share an app or the desktop: claims.js makes the later one wait.
 import { AppClaims } from "./claims.js";
 import { ChatBrain } from "./chat.js";
+import { canPlanAhead } from "./split-ahead.js";
 import { agentSettings, plannerConfig } from "./settings.js";
 
 export const MAX_RUNS = 3;
@@ -146,9 +147,15 @@ const SPLIT_PROMPT = "Split the user's request to a desktop agent into separate 
 /** POST /agent: one start, or several side by side when agent.concurrent is on and the words hold independent tasks. */
 export async function startScheduled(runs, instruction, opts = {}) {
   const on = concurrentOn(agentSettings(runs.rt)) && !runs.channel?.delegates?.(agentSettings(runs.rt));
-  const parts = on && JOINED.test(instruction) && bare(instruction).length >= 8 ? await schedulerOf(runs).split(instruction) : [instruction];
+  const several = on && JOINED.test(instruction) && bare(instruction).length >= 8;
+  const beside = (first, parts) => {
+    announce(runs, first, null);
+    for (const text of parts.slice(1, MAX_RUNS)) announce(runs, runs.start(text, { context: opts.context, side: true, speak: opts.speak, words: instruction }), first);
+  };
+  // The run plans while the split is asked (split-ahead.js); a request the program does itself never asks for one.
+  if (several && canPlanAhead(instruction, opts.context)) return runs.start(instruction, { ...opts, words: instruction, split: { ask: () => schedulerOf(runs).split(instruction), onParts: beside } });
+  const parts = several ? await schedulerOf(runs).split(instruction) : [instruction];
   const first = runs.start(parts[0], { ...opts, words: instruction }); // what the user typed, not a model's split of it (kept-apps.js)
-  if (parts.length > 1) announce(runs, first, null);
-  for (const text of parts.slice(1, MAX_RUNS)) announce(runs, runs.start(text, { context: opts.context, side: true, speak: opts.speak, words: instruction }), first);
+  if (parts.length > 1) beside(first, parts);
   return first;
 }

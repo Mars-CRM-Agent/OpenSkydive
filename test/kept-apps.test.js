@@ -8,7 +8,7 @@ import { AgentRun } from "../src/agent/loop.js";
 import { Engine } from "../src/engine.js";
 import { aimRun } from "../src/agent/aim.js";
 import { appRun } from "../src/agent/direct.js";
-import { asksToOpen, heardContext, keptHit, keptStart } from "../src/agent/kept-apps.js";
+import { KeptApps, asksToOpen, heardContext, keptHit, keptStart } from "../src/agent/kept-apps.js";
 import { AppMemory } from "../src/apps/memory.js";
 import { Thread } from "../src/agent/thread.js";
 import { showApp } from "../src/apps/show.js";
@@ -155,4 +155,17 @@ test("Windows: a terminal just started is found by its package, and a command li
 test("words a voice session starts a run with count as spoken", () => {
   assert.equal(heardContext(null).input, "dictated");
   assert.equal(heardContext({ input: "voice" }).input, "voice");
+});
+
+test("each sentence is matched against the app list once, however many terminals it holds", () => {
+  let reads = 0;
+  const app = (name) => ({ get name() { reads++; return name; }, id: name, names: [name] });
+  const list = ["Terminal", "Termius", "1Password", "Bitwarden", "Notes", "Calculator"].map(app);
+  const run = { instruction: "打开备忘录，写一行字", aim: { list, request: null } };
+  const kept = new KeptApps(run, { context: { input: "typed" }, os: "win32" });
+  assert.deepEqual(kept.waiting(), []);
+  const first = reads;
+  reads = 0;
+  assert.deepEqual(kept.waiting(), []);
+  assert.ok(reads * 2 < first, `${first} reads, then ${reads}`);
 });

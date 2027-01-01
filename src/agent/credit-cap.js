@@ -49,6 +49,9 @@ export async function spentSoFar(run, ids = callIds(run)) {
 /** Whether the next model call must wait: the cap is reached, or one more call like the last would pass it. */
 export const overCap = (cap, { spent, last }) => cap > 0 && (spent >= cap || spent + last > cap);
 
+/** Whether one check may lag a turn: four more calls like the last stay under half the cap (no receipt yet: a cap of 50 or more). */
+export const roomy = (cap, used) => (used ? used.spent + 4 * used.last < cap / 2 : cap >= 50);
+
 /** The calls to refund so the task costs at most `cap`: every call from the one whose cost first passes it. */
 export function pastCap(cap, calls) {
   let sum = 0;
@@ -95,7 +98,11 @@ export async function creditCap(run) {
   const ids = callIds(run);
   if (!cap || ids.length === (run.capChecked ?? 0)) return null; // no new hosted call since the last check
   run.capChecked = ids.length;
-  const used = await spentSoFar(run, ids);
+  // Far from the cap the receipts are read while the next turn runs, not before it (about 0.1 s a turn): the next check
+  // has them. Close to it, or with a small cap, the turn waits for them as it always did.
+  await run.capReading;
+  if (roomy(cap, run.capUsed)) { run.capReading = spentSoFar(run, ids).then((u) => { run.capUsed = u ?? run.capUsed; }, () => {}); return null; }
+  const used = (run.capUsed = await spentSoFar(run, ids));
   if (!used || !overCap(cap, used)) return null;
   const extra = pastCap(cap, used.calls);
   if (extra.length) {

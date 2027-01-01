@@ -106,15 +106,22 @@ export class CdpBridge {
 
   async resolvePort(app) {
     if (isHighRiskApp(app)) return null;
-    const img = imageKey(app);
+    let img = imageKey(app);
     const configured = (this.envPorts ?? parseEnvPorts()).get(img);
     if (configured) return configured;
-    let pid; // the running target, only when the helper says it is this image
+    let pid; // the running target, as the helper resolved the name
     if (this.identify) {
       try {
         const identity = await this.identify(app);
-        if (identity.pid > 0 && identity.image === img) {
+        if (identity.pid > 0 && identity.image) {
+          // A planner names apps by Start menu id or display name too ("Microsoft.WindowsCalculator_…!App", "Word"): the
+          // process is the key, not the words. Keyed by the words, every input to such an app queried again.
+          img = identity.image.toLowerCase();
+          if (isHighRiskApp(img)) return null;
           pid = identity.pid;
+          const named = (this.envPorts ?? parseEnvPorts()).get(img);
+          if (named) return named;
+          if (Number.isInteger(identity.debug_port)) return identity.debug_port || null; // the helper read its command line
           const packaged = NATIVE_APPS.get(img);
           if (packaged && identity.aumid?.toLowerCase() === packaged) {
             this.cache.delete(img);
