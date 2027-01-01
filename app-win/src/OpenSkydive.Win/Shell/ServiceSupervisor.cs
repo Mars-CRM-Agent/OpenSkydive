@@ -111,17 +111,16 @@ public sealed partial class ServiceSupervisor : IDisposable
     private async Task LocateOrSpawnAsync(CancellationToken ct)
     {
         SetState(ServiceMode.Probing, "");
-        for (var i = 0; i < 10 && !ct.IsCancellationRequested; i++)
+        try
         {
-            var h = await ProbeAsync(ct);
-            if (h != null)
+            if (await ServiceLocate.FindAsync(() => ProbeAsync(ct), () => IsFree(Port), () => Task.Delay(800, ct)) is { } h)
             {
                 Health = h;
                 SetState(OwnsService ? ServiceMode.Owned : ServiceMode.External, "");
                 return;
             }
-            try { await Task.Delay(800, ct); } catch (OperationCanceledException) { return; }
         }
+        catch (OperationCanceledException) { return; }
         if (!ct.IsCancellationRequested) Spawn();
     }
 
