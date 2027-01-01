@@ -26,6 +26,7 @@ export function openHttpStt({ url, onResult, fetch = globalThis.fetch, timeoutMs
   let buffered = 0;
   let segment = 0;
   let lastPartialText = null;
+  let stableSent = false;
   const post = async (pcm, isFinal) => {
     let res;
     try {
@@ -45,11 +46,15 @@ export function openHttpStt({ url, onResult, fetch = globalThis.fetch, timeoutMs
     if (!isFinal && text && text === lastPartialText) {
       // Stable text: the speaker paused — deliver it as a final segment so the
       // app sends the utterance now instead of waiting for the next silence.
-      segment++;
-      onResult({ text, segment, is_final: true, is_eof: false });
+      // Once only per distinct text: repeated finals would duplicate the segment.
+      if (!stableSent) {
+        stableSent = true;
+        segment++;
+        onResult({ text, segment, is_final: true, is_eof: false });
+      }
       return;
     }
-    if (!isFinal) lastPartialText = text;
+    if (!isFinal) { lastPartialText = text; stableSent = false; }
     onResult({ text, segment, is_final: isFinal, is_eof: isFinal });
   };
   return {
