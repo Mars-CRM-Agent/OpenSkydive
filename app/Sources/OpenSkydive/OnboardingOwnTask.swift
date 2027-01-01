@@ -52,6 +52,6 @@ struct OwnTaskSection: View {
     private func send() {
         let text = task.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !model.running else { return }
-        model.run(text, kind: .own)
+        model.run(text, kind: .own, typed: true)
     }
 }

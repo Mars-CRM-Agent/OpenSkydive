@@ -147,8 +147,8 @@ const SPLIT_PROMPT = "Split the user's request to a desktop agent into separate 
 export async function startScheduled(runs, instruction, opts = {}) {
   const on = concurrentOn(agentSettings(runs.rt)) && !runs.channel?.delegates?.(agentSettings(runs.rt));
   const parts = on && JOINED.test(instruction) && bare(instruction).length >= 8 ? await schedulerOf(runs).split(instruction) : [instruction];
-  const first = runs.start(parts[0], opts);
+  const first = runs.start(parts[0], { ...opts, words: instruction }); // what the user typed, not a model's split of it (kept-apps.js)
   if (parts.length > 1) announce(runs, first, null);
-  for (const text of parts.slice(1, MAX_RUNS)) announce(runs, runs.start(text, { context: opts.context, side: true, speak: opts.speak }), first);
+  for (const text of parts.slice(1, MAX_RUNS)) announce(runs, runs.start(text, { context: opts.context, side: true, speak: opts.speak, words: instruction }), first);
   return first;
 }

@@ -18,6 +18,7 @@ internal sealed partial class OnboardingVoicePage
 {
     private bool _runOwn;
     private string? _lastOwnTask;
+    private bool _lastOwnTyped;
     private TextBox? _ownBox;
 
     /// <summary>The own task's last outcome on this page: null until one ends.</summary>
@@ -91,6 +92,6 @@ internal sealed partial class OnboardingVoicePage
     {
         var text = _ownBox?.Text.Trim() ?? "";
         if (text.Length == 0) return;
-        _ = RunPromptAsync(text, own: true);
+        _ = RunPromptAsync(text, own: true, typed: true);
     }
 }

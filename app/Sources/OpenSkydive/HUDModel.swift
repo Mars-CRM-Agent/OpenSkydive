@@ -29,7 +29,7 @@ final class HUDModel: ObservableObject {
     @Published var isListening = false
     /// The payment step the service holds for the user's answer (HUDModel+Consent, ConsentBar).
     @Published var consent: PaymentConsent?
-    @Published var text = ""
+    @Published var text = "" { didSet { if text.isEmpty { fieldHeard = false } } }
     @Published var levels: [CGFloat] = Array(repeating: 0.12, count: 5)
     @Published var activity = ""
     /// What the run did, newest last: the output card shows it when expanded. Reset by each new run.
@@ -56,6 +56,10 @@ final class HUDModel: ObservableObject {
     /// The on-device model hearing the take while the line is "Listening · <model> · on this computer" (set after the line).
     @Published var listeningLocalModel: String?
     @Published private(set) var queued: [String] = []
+    /// Whether each queued instruction came by voice, in the same order.
+    private var queuedHeard: [Bool] = []
+    /// The field holds words a voice take put there, maybe edited since (HUDModel+Voice); emptying the field clears it.
+    var fieldHeard = false
     /// Bumped whenever the bar takes key, so the view puts the caret in the input field.
     @Published var focusRequest = 0
     /// The last run of the current thread; the next message continues it unless `startFresh`.
@@ -140,17 +144,19 @@ final class HUDModel: ObservableObject {
 
     /// Sends the field, or `said` (a voice take) while the field keeps showing the next take.
     /// `voice`: the words came by voice (a take of voice mode or push-to-talk); the service then shows the task's steps in front (src/agent/stage.js)
-    /// and may take one picture of the main screen for it (docs/screen-context.md). Typed text never says so.
+    /// and may take one picture of the main screen for it (docs/screen-context.md). Typed text says "typed", and a take sent from the
+    /// field "dictated": only typed words may open a terminal or a password manager (src/agent/kept-apps.js).
     func submit(_ said: String? = nil, point: [String: Any]? = nil, voice: Bool = false) {
         let instruction = (said ?? text).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !instruction.isEmpty else { return }
+        let source = voice ? "voice" : said == nil && fieldHeard ? "dictated" : "typed"
         if said == nil { text = "" }
         if recallReply(instruction) { pointer = nil; return }
         var context = pointer?.json
         if let point { context = (context ?? [:]).merging(["point": point]) { $1 } }
         // Point shots off: the service takes no shot of its own for "this" (src/point/context.js); the pointer still goes.
         else if !settings.pointShots, context != nil { context?["point"] = ["shots": false] }
-        if voice { context = (context ?? [:]).merging(["input": "voice"]) { $1 } }
+        context = (context ?? [:]).merging(["input": source]) { $1 }
         pointer = nil
         switch mode {
         case .steer:
@@ -196,7 +202,7 @@ final class HUDModel: ObservableObject {
         guard phase != .running && phase != .idle else { return }
         if !expired { SpeechOutput.shared.stop() }
         recall.release()
-        queued.removeAll()
+        queued.removeAll(); queuedHeard.removeAll()
         offersSignIn = false
         offersPermissions = false
         offersBrowser = nil
@@ -251,6 +257,7 @@ final class HUDModel: ObservableObject {
         case .unavailable(let why):
             guard phase == .running, runID == nil else { return }
             queued.append(instruction)
+            queuedHeard.append(context?["input"] as? String != "typed")
             pending.removeAll()
             phase = .queued
             activity = String(ui: "Queued: \(instruction) (\(why))")
@@ -297,6 +304,7 @@ final class HUDModel: ObservableObject {
     private func flushQueue() {
         guard phase == .queued, !queued.isEmpty, supervisor.health != nil else { return }
         text = queued.removeFirst()
+        fieldHeard = queuedHeard.isEmpty ? false : queuedHeard.removeFirst()
         phase = .idle
         submit()
     }
@@ -445,6 +453,7 @@ final class HUDModel: ObservableObject {
         let rest = pending
         pending.removeAll()
         self.text = rest.map(\.text).joined(separator: "\n")
+        fieldHeard = rest.contains { $0.context?["input"] as? String != "typed" }
         pointer = nil
         submit()
     }

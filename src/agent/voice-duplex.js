@@ -11,6 +11,7 @@ import { Listener } from "./listener.js";
 import { liveCredits } from "./live-cost.js";
 import { nameHint } from "../voice/names.js";
 import { unclearName } from "./heard-name.js";
+import { heardContext } from "./kept-apps.js";
 import { neverOpened, neverOpenedText } from "../executor/highrisk.js";
 
 export const VERDICT_WAIT_MS = 8000; // after the take ended, no verdict: talk
@@ -100,7 +101,7 @@ export class DuplexSession extends DirectSession {
     if (!(await this.permit)) return; // verdict() told the app
     if (!this.words) return this.send({ type: "ignored" });
     try {
-      const next = this.runs.start(this.words, { context: this.context });
+      const next = this.runs.start(this.words, { context: heardContext(this.context) });
       this.log(`voice duplex: the brain did not open; the planner runs the judge's words as ${next.id}`);
       this.send({ type: "dispatch", action: "start", text: this.words, run_id: next.id });
       this.send({ type: "started", run_id: next.id });

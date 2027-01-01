@@ -251,7 +251,7 @@ final class HUDController {
             self.beforeHold = nil
             if self.model.consent != nil { self.model.endVoice(send: false); return } // a shortcut is no answer to a payment
             if self.model.isListening { self.model.stop() }
-            self.model.text = before.text
+            self.model.text = before.text; self.model.fieldHeard = false // what was in the field before the take
             self.holdAbortedAt = before.visible ? nil : Date() // the launcher may follow (toggle)
             if !before.visible, !self.model.isBusy { self.hide() }
         }

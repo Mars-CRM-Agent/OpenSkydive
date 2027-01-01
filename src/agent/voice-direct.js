@@ -24,6 +24,7 @@ import { DirectGate } from "./voice-direct-gate.js";
 import { preopenLive } from "./live-preopen.js";
 import { SILENCE_MS } from "./realtime.js";
 import { agentSettings } from "./settings.js";
+import { heardContext } from "./kept-apps.js";
 
 const OPEN_MS = 3000; // a session not open by then counts as failed: the take goes the usual way
 const TAKE_MS = 30_000; // audio kept for that fallback
@@ -105,7 +106,7 @@ export class DirectSession {
   attach() {
     const a = this.runs.active;
     if (a && !a.result && a.direct && typeof a.brain?.sendAudio === "function") return this.bind(a, "steer");
-    const run = this.runs.start(directInstruction(this.gateWords), { provider: this.provider.name, context: this.context });
+    const run = this.runs.start(directInstruction(this.gateWords), { provider: this.provider.name, context: heardContext(this.context) });
     run.direct = true;
     run.fallback = null; // a text planner cannot hear the task: on failure the take is transcribed instead (below)
     run.brain.listen = true; run.brain.direct = true;
@@ -264,7 +265,7 @@ export class DirectSession {
       const verdict = await this.runs.intent(text, { rewrite: true });
       if (verdict.instruction === false) return this.send({ type: "ignored" });
       const said = verdict.text ?? text;
-      const next = this.runs.start(said, { context: this.context });
+      const next = this.runs.start(said, { context: heardContext(this.context) });
       this.log(`voice direct: fell back; "${said.slice(0, 60)}" runs as ${next.id}`);
       this.send({ type: "dispatch", action: "start", text: said, run_id: next.id });
       this.send({ type: "started", run_id: next.id });

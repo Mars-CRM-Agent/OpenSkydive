@@ -29,7 +29,7 @@ internal sealed partial class OnboardingVoicePage
         var text = _typeBox.Text.Trim();
         if (text.Length == 0) return;
         _typeBox.Text = "";
-        _ = RunPromptAsync(text);
+        _ = RunPromptAsync(text, typed: true);
     }
 
     private void ToggleMic()
@@ -116,22 +116,22 @@ internal sealed partial class OnboardingVoicePage
 
     /// <summary>Starts <paramref name="instruction"/>: the example (own false) or the user's own task (typed, a
     /// template or spoken). The service's final event decides the own task's outcome, never the Next button.</summary>
-    private async Task RunPromptAsync(string instruction, bool own = true)
+    private async Task RunPromptAsync(string instruction, bool own = true, bool typed = false)
     {
         if (_listening) StopListening();
         _runOwn = own;
-        if (own) _lastOwnTask = instruction;
+        if (own) (_lastOwnTask, _lastOwnTyped) = (instruction, typed);
         _fallbackActions.Children.Clear();
         SetStatus(Loc.Format("Onb_VoiceRunning", instruction), Loc.T("Bar_Planning"), Colors.White);
 
-        var res = await _client.RunAsync(instruction, thread: "new", onboarding: own);
+        var res = await _client.RunAsync(instruction, new() { ["input"] = typed ? "typed" : "dictated" }, thread: "new", onboarding: own);
         _dispatcher.TryEnqueue(() =>
         {
             if (_disposed) return;
             if (!res.Started)
             {
                 SetStatus(Loc.T("Onb_VoiceServiceError"), res.Value, OnboardingWindow.Accent);
-                _fallbackActions.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Update_Retry"), () => _ = RunPromptAsync(instruction, own)));
+                _fallbackActions.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Update_Retry"), () => _ = RunPromptAsync(instruction, own, typed)));
                 return;
             }
             _activeRunId = res.Value;
@@ -188,7 +188,7 @@ internal sealed partial class OnboardingVoicePage
         else if (_runOwn && _lastOwnTask is { } task)
         {
             _statusDetail.Text = $"{_statusDetail.Text}\n{Loc.T("Onb_OwnTaskFailHint")}".Trim();
-            _fallbackActions.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Update_Retry"), () => _ = RunPromptAsync(task)));
+            _fallbackActions.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Update_Retry"), () => _ = RunPromptAsync(task, typed: _lastOwnTyped)));
         }
         else
             _fallbackActions.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Update_Retry"), () => _ = RunPromptAsync(Loc.T("Onb_Prompt1"), own: false)));

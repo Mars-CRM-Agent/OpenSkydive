@@ -10,6 +10,7 @@ import { knownHighRisk } from "../executor/highrisk.js";
 import { Aim, notFull, notShown, rejectLast } from "./aim.js";
 import { MAC_BROWSERS, WIN_BROWSERS } from "./browser.js";
 import { withContext } from "./thread.js";
+import { directMayOpen, noteKept } from "./kept-apps.js";
 
 const EXACT = new Set(["id", "name", "alias", "heard before"]);
 const isBrowser = (a) => (a.id.toLowerCase() in MAC_BROWSERS) || WIN_BROWSERS.some((b) => [a.id, a.image, a.path].some((x) => String(x ?? "").toLowerCase().endsWith(b)));
@@ -69,7 +70,7 @@ export function appRun(runs, instruction, { context, thread = "continue", speak 
   const { apps } = runs.rt, memory = runs.appMemory, list = apps?.known;
   if (!list?.length || context?.point) return null;
   const target = directTarget(instruction, list, memory, os);
-  if (!target) return null;
+  if (!target || (target.app && !directMayOpen(target.app, context))) return null; // a spoken terminal or password manager: the planner says it is refused
   const prev = runs.active;
   if (prev && !prev.result) prev.stop();
   const run = new DirectRun({ id: randomUUID(), instruction, context, thread: runs.threads.pick(thread), rt: runs.rt, emit: (e) => runs.publish(e), target, memory, os, deps });
@@ -113,6 +114,7 @@ export class DirectRun {
       if (g.focus && !app) return end(false, zh ? "没看到要放大的窗口。" : "There is no window to make larger.");
       if (!app) return end(false, zh ? "没找到默认浏览器。" : "No default browser was found.");
       if (g.focus && isHighRiskApp(app)) return end(false, notFull(app, zh));
+      if (this.context?.input) noteKept(t, app); // kept-apps.js: not read later in this thread
       const args = { app: app.id };
       this.status("acting", "activate_app");
       this.emit({ type: "tool", name: "activate_app", args, state: "started" });

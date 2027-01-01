@@ -50,6 +50,28 @@ function match(clause) {
   return null;
 }
 
+/** What each "open X" or "switch to X" of a sentence names, as said: [{phrase, led}]. led false: a bare clause right after one
+ *  ("open Notes, Terminal"). A clause that only mentions opening ("不要打开 X", "how to open X") gives none. */
+export function openPhrases(text) {
+  const out = [];
+  let after = false;
+  for (const part of String(text ?? "").split(CLAUSE)) {
+    const s = trim(part ?? "");
+    if (!s) continue;
+    const n = PATTERNS.map(([, re]) => re.exec(s)?.groups?.n).find(Boolean);
+    if (n || after) out.push({ phrase: n ?? s, led: !!n });
+    after = !!n || (after && !!cleanName(s));
+  }
+  return out;
+}
+const ARTICLE = /^(?:(?:the|my|an?|new)\s+|一下|这个|那个|我的|一?个|新的?|电脑[上里]?的|系统自?带?的)\s*/i;
+/** A phrase without the words around a name ("一个新的终端窗口": 终端), whatever its length. */
+export function exactly(phrase) {
+  let n = trim(String(phrase ?? "")), was;
+  do { was = n; n = n.replace(ARTICLE, "").replace(KIND, "").replace(TAIL, "").trim() || was; } while (n !== was);
+  return n;
+}
+
 /** The app request a sentence makes, or null. The last clause that names one wins: a person corrects forward. */
 export function appRequest(text) {
   const raw = String(text ?? "").trim();

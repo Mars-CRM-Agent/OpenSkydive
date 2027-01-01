@@ -1,8 +1,10 @@
 // Browser navigation runs exclusively. A background app launch only needs that app's lane.
 import { bindScope } from "../executor/native/bind.js";
+import { openKept } from "./kept-apps.js";
 import { notOpened, openApp, openWeb } from "./tools.js";
 
-export async function runOpen(run, { open: app, web, front, file }, signal) {
+export async function runOpen(run, { open: app, web, front, file, kept }, signal) {
+  if (kept) return openKept(run, { open: app, kept }, { signal, openApp });
   const rt = run.rt, x = rt.engine?.x;
   const label = `OpenSkydive ${front ? "activate_app" : "open_app"} ${app}`;
   if (web) {

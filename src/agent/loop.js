@@ -241,8 +241,8 @@ export class AgentRun {
       return { call, text: `error: ${err.message}` };
     }
     const shortcutBlocked = name === "change_settings" && hasShortcutArgs(args) && !wantsShortcutChange(this.saidMessages());
-    const p = shortcutBlocked ? { error: "shortcuts can only be changed when the user directly asks to change them" }
-      : guard && !guard[0](this.saidMessages(), args) ? { error: guard[1] } : typesClock(this, name, args) ? { error: CLOCK_TYPED } : await browserPlan(name, args, toPlan);
+    const p = this.kept?.plan(name, args) ?? (shortcutBlocked ? { error: "shortcuts can only be changed when the user directly asks to change them" }
+      : guard && !guard[0](this.saidMessages(), args) ? { error: guard[1] } : typesClock(this, name, args) ? { error: CLOCK_TYPED } : await browserPlan(name, args, toPlan));
     const denied = p.error || !this.gate ? null : await this.gate(name, args, signal);
     if (signal.aborted) return { call, text: CANCELLED };
     this.emit({ type: "tool", name, args, state: "started" });
