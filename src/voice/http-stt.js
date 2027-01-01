@@ -63,7 +63,9 @@ export function openHttpStt({ url, onResult, fetch = globalThis.fetch, timeoutMs
       parts.push(float32ToPcm16(samples));
       buffered += samples.length;
       // Live partials: every ~1 s of buffered audio, POST what we have so far (buffer kept for the final).
-      if (buffered >= 16000 && !partialBusy) {
+      // Stop once a stable final went out: further partials only re-decode the same take and
+      // reset the app's silence timer, delivering the phrase again and again.
+      if (buffered >= 16000 && !partialBusy && !stableSent) {
         partialBusy = true;
         const snapshot = Buffer.concat(parts);
         post(snapshot, false).finally(() => { partialBusy = false; });
