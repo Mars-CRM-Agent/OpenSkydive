@@ -13,7 +13,7 @@
 //      when it says something new: a repeat of the result (similar >= REPEAT) is dropped, and so is a fragment of fewer than
 //      HOLD_UNITS units (a check turn on the test Mac answered only "calculator." after "计算器已打开。", 2026-12-25).
 
-import { ack, falseClaim, offerAt, similar, tidy, unitsOf } from "./speechtext.js";
+import { ack, falseClaim, offerAt, saysDone, similar, tidy, unitsOf } from "./speechtext.js";
 
 export const HOLD_UNITS = 4;
 export const HOLD_MS = 1200;
@@ -122,4 +122,5 @@ function words(vo, run, g, text) {
 }
 
 /** The claim check VoiceOut asks (runs.js): false when the words claim a thing no tool of the run did. */
-export const claimCheck = (verifier) => (text) => !verifier || !verifier.calls || !falseClaim(text, verifier.okNow?.() ?? new Set());
+export const claimCheck = (verifier) => (text) => !verifier || !verifier.calls ||
+  (!(verifier.opens?.failed?.click && saysDone(text)) && !falseClaim(text, verifier.okNow?.() ?? new Set()));

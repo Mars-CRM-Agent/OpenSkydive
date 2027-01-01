@@ -11,7 +11,7 @@ import { unfinished } from "./repeat.js";
 import { saysDone } from "./speechtext.js";
 import { browserOf } from "../executor/browsers.js";
 import { knownHighRisk } from "../executor/highrisk.js";
-import { isBrowser, pageLoaded, pageShown, webTarget, winImage } from "./weblink.js";
+import { isBrowser, pageLoaded, pageShown, pageUrl, webTarget, winImage } from "./weblink.js";
 
 const OPENS = new Set(["open_app", "activate_app"]);
 // A step that was tried and did not work: an open (weblink.js, win32.js, darwin.js, tools.js notOpened) or an action. A call
@@ -41,16 +41,53 @@ export const OPEN_PUSH = (f) => `The last ${f.name} on "${f.app}" failed, and no
   (f.target ? "do not guess another address: open_app with search and the user's own words, or " : "do it another way, or ") +
   "answer starting with \"NOT DONE:\" and say plainly what did not work.";
 
+// Chromium can reveal the scheme and www on focus without navigating.
+function pageAddress(state) {
+  const url = pageUrl(state);
+  return url ? url.host.replace(/^www\./, "") + url.pathname + url.search : null;
+}
+
+// A covered click may still reach the browser. Trust a loaded destination,
+// never an unchanged result list or an error page.
+function landed(state, from) {
+  const url = pageAddress(state);
+  if (!url || !pageLoaded(state) || url === from.url) return false;
+  // Engines can rewrite the query or localize their host.
+  return !from.search || (!/^[^/]+\/search\/?(?:\?|$)/i.test(url) && !pageShown(state, from.search));
+}
+
 export class OpenCheck {
   // read: (app, target) => Promise<boolean>, readPage on the run's executor.
   constructor(read = async () => false) { this.read = read; this.failed = null; this.asked = false; }
+
+  // The engine reports whether the click was sent separately from its effect.
+  // The first click after a search may have no earlier AX state (run-open.js).
+  browserClick(plan, result, before) {
+    if (!result.ok || result.effect !== "suspected_noop" || !isBrowser(plan.app)) return null;
+    if (!plan.steps?.some((step) => "click" in step || "locate_click" in step)) return null;
+    const search = this.search && oneBrowser(plan.app, this.search.app) ? this.search.target : null;
+    const from = { search, url: pageAddress(before) };
+    if (!search && !from.url) from.url = pageAddress(result.state);
+    return landed(result.state, from) ? { confirmed: true } : { pending: from };
+  }
 
   note(results) {
     for (const r of results) {
       const name = r.call.function.name, args = argsOf(r.call), app = r.app ?? args.app, text = String(r.text ?? "");
       if (!app || !(OPENS.has(name) || CHANGES.has(name) || CHECKS.has(name)) || NOT_IT.test(text)) continue;
       const f = this.failed, same = f && keyOf(app) === keyOf(f.app);
-      if (/^(?:error|failed)/.test(text)) {
+      if (name === "open_app" && /^ok:/.test(text) && isBrowser(app))
+        this.search = args.search ? { app, target: webTarget(app, args) } : null;
+      if (r.pendingClick) {
+        this.failed = { name, app, text, click: r.pendingClick };
+      } else if (f?.click && CHECKS.has(name)) {
+        // For a search result, looking at the same list is not evidence of opening
+        // the link. Other clicks may do their work in place, e.g. expanding a menu.
+        if (/^ok:/.test(text) && oneBrowser(app, f.app) &&
+            (f.click.search ? landed(r.state, f.click) : pageLoaded(r.state))) this.failed = null;
+      } else if (f?.click && (name === "scroll" || name === "activate_app")) {
+        continue;
+      } else if (/^(?:error|failed)/.test(text)) {
         if (name === "open_app" ? TRIED_OPEN.test(text) : CHANGES.has(name) && TRIED_ACT.test(text)) { const t = name === "open_app" ? webTarget(app, args) : null; this.failed = { name, app, text, target: t?.url ? t : null }; }
       } else if (f && CHECKS.has(name)) { // a look settles it: at the browser that failed, not at an older page in another one, and on a loaded page
         if (f.target ? oneBrowser(app, f.app) && pageLoaded(r.state) : same || OPENS.has(f.name)) this.failed = null;
@@ -63,8 +100,8 @@ export class OpenCheck {
     const f = this.failed;
     if (!f || !saysDone(answer)) return null;
     if (f.target && await this.read(f.app, f.target)) { this.failed = null; return null; }
-    // A failed click or key may be an extra step after the work was done (1 of 176 replayed runs): asked about, never the end.
-    if (this.asked) return OPENS.has(f.name) ? { end: unfinished(said) } : null;
+    // An ordinary failed input can be an extra step. An unresolved covered browser click needs a readback.
+    if (this.asked) return OPENS.has(f.name) || f.click ? { end: unfinished(said) } : null;
     this.asked = true;
     return { push: OPEN_PUSH(f) };
   }
