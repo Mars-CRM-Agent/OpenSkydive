@@ -5,6 +5,11 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 
 ## Unreleased
 
+### Improvements
+
+- **Tasks start and finish sooner**: OpenSkydive plans the first step while it checks whether your sentence holds several tasks, and a typed task no longer pauses before it starts on a computer with many apps. (macOS and Windows)
+- On Windows, typing, keys and clicks reach an app without the 2 to 3 seconds of waiting before them. In Calculator, Escape and Enter now work in the background, and its buttons are pressed directly.
+
 ### Fixed
 
 - **Ready sooner after opening**: on Windows, OpenSkydive no longer waits about 23 seconds after it opens before it starts working, also after an update. Signing in from the website in that time no longer ends on a page that cannot connect. (Windows)
