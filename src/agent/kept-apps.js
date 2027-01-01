@@ -53,15 +53,26 @@ function phraseHit(phrase, list, work) {
   return null;
 }
 
-/** Do these words of the user ask to open the kept app `hit`? A mention ("不要打开终端", "what is Terminal") does not. */
-export function asksToOpen(text, hit, { list = [], os = process.platform } = {}) {
-  // Text in quotes is something to write or find, unless it is only the app's name.
-  const words = String(text ?? "").replace(QUOTED, (all, q) => (keptHit(q.trim(), list) ? q : " "));
-  return openPhrases(words).some(({ phrase, led }) => phrase.split(JOIN).some((p) => {
-    const named = phraseHit(p, list, led);
-    return !!named && nameOf(named, os) === nameOf(hit, os);
-  }));
+// The kept apps these words ask to open, by name. Matching a phrase goes over the whole app list (0.1 s for 242 apps,
+// Windows test PC), and waiting() asks about every terminal and password manager on it, several times a run: each
+// sentence is matched once per list.
+const asked = new WeakMap(); // app list -> Map(os and words -> names)
+function askedNames(text, list, os) {
+  let known = asked.get(list);
+  if (!known) asked.set(list, known = new Map());
+  const key = `${os}\0${list.length}\0${text}`;
+  if (!known.has(key)) known.set(key, namesIn(text, list, os));
+  return known.get(key);
 }
+
+function namesIn(text, list, os) {
+  // Text in quotes is something to write or find, unless it is only the app's name.
+  const words = text.replace(QUOTED, (all, q) => (keptHit(q.trim(), list) ? q : " "));
+  return new Set(openPhrases(words).flatMap(({ phrase, led }) => phrase.split(JOIN).map((p) => phraseHit(p, list, led)).filter(Boolean).map((h) => nameOf(h, os))));
+}
+
+/** Do these words of the user ask to open the kept app `hit`? A mention ("不要打开终端", "what is Terminal") does not. */
+export const asksToOpen = (text, hit, { list = [], os = process.platform } = {}) => askedNames(String(text ?? ""), list, os).has(nameOf(hit, os));
 
 /** May the direct route (direct.js) open `app`? Spoken words never open a kept app. */
 export const directMayOpen = (app, context) => !spokenIn(context) || !keptHit(app);
