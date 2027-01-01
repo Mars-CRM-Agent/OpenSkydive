@@ -51,7 +51,11 @@ test("the old session's late close after a steer does not end the new turn", () 
 test("the new session's own close still ends its turn", () => withSockets({ answerMs: 1000 }, async ({ sockets }) => {
   const b = brain();
   const turn = b.turn({ messages: [{ role: "user", content: "go" }], tools: [] });
-  setTimeout(() => sockets[0].onclose({ code: 1011, reason: "internal" }), 20);
+  const closes = (async () => {
+    while (!sockets[0]?.answer) await new Promise((ok) => setImmediate(ok)); // the turn is under way, however busy the computer is
+    sockets[0].onclose({ code: 1011, reason: "internal" });
+  })();
   await assert.rejects(turn, /rt: session closed \(1011 internal\)/);
+  await closes;
   assert.equal(b.ws, null);
 }));
