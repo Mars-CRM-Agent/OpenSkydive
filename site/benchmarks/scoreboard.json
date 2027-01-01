@@ -22,10 +22,10 @@
  "tools": {
   "native": {
    "name": "OpenSkydive",
-   "at": "2026-12-30T06:39:22.249Z",
+   "at": "2027-01-01T01:05:41.100Z",
    "reps": 5,
    "stamp": {
-    "commit": "40a7a6142e3c",
+    "commit": "5de7c171678d",
     "dirty": false,
     "machine": {
      "model": "Mac17,15",
@@ -36,7 +36,7 @@
     "macos": "27.2.1",
     "node": "v25.9.0",
     "tools": {
-     "native": "0.1.71",
+     "native": "0.1.79",
      "chatgpt": "26.1218.102019",
      "agent-desktop": "agent-desktop 1.4.1"
     }
@@ -55,61 +55,61 @@
     "calculator-keys": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 330,
-     "minMs": 287,
-     "maxMs": 424
+     "medianMs": 368,
+     "minMs": 328,
+     "maxMs": 429
     },
     "calculator-ax-clicks": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 160,
-     "minMs": 149,
-     "maxMs": 211
+     "medianMs": 233,
+     "minMs": 192,
+     "maxMs": 1098
     },
     "textedit-unicode": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 93,
-     "minMs": 88,
-     "maxMs": 98
+     "medianMs": 89,
+     "minMs": 83,
+     "maxMs": 112
     },
     "settings-read-pane": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 178,
-     "minMs": 144,
-     "maxMs": 199
+     "medianMs": 177,
+     "minMs": 157,
+     "maxMs": 195
     },
     "preview-zoom": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 238,
-     "minMs": 196,
-     "maxMs": 293
+     "medianMs": 312,
+     "minMs": 259,
+     "maxMs": 326
     },
     "stocks-catalyst-click": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 458,
-     "minMs": 224,
-     "maxMs": 485
+     "medianMs": 506,
+     "minMs": 485,
+     "maxMs": 545
     },
     "finder-scroll-list": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 486,
-     "minMs": 459,
-     "maxMs": 520
+     "medianMs": 536,
+     "minMs": 467,
+     "maxMs": 641
     }
    },
    "fastestOn": 6
   },
   "chatgpt": {
    "name": "ChatGPT app runtime",
-   "at": "2026-12-30T06:42:04.849Z",
+   "at": "2027-01-01T01:08:40.458Z",
    "reps": 5,
    "stamp": {
-    "commit": "40a7a6142e3c",
+    "commit": "5de7c171678d",
     "dirty": false,
     "machine": {
      "model": "Mac17,15",
@@ -120,14 +120,14 @@
     "macos": "27.2.1",
     "node": "v25.9.0",
     "tools": {
-     "native": "0.1.71",
+     "native": "0.1.79",
      "chatgpt": "26.1218.102019",
      "agent-desktop": "agent-desktop 1.4.1"
     }
    },
    "macos": "27.2.1",
    "unavailable": null,
-   "passed": 34,
+   "passed": 35,
    "runs": 35,
    "skipped": 0,
    "setupErrors": 0,
@@ -139,61 +139,61 @@
     "calculator-keys": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 370,
-     "minMs": 361,
-     "maxMs": 746
+     "medianMs": 560,
+     "minMs": 436,
+     "maxMs": 1907
     },
     "calculator-ax-clicks": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 492,
-     "minMs": 457,
-     "maxMs": 506
+     "medianMs": 848,
+     "minMs": 683,
+     "maxMs": 927
     },
     "textedit-unicode": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 6403,
-     "minMs": 6352,
-     "maxMs": 6476
+     "medianMs": 6482,
+     "minMs": 5222,
+     "maxMs": 6593
     },
     "settings-read-pane": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 543,
-     "minMs": 509,
-     "maxMs": 723
+     "medianMs": 834,
+     "minMs": 772,
+     "maxMs": 956
     },
     "preview-zoom": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 620,
-     "minMs": 604,
-     "maxMs": 678
+     "medianMs": 760,
+     "minMs": 699,
+     "maxMs": 975
     },
     "stocks-catalyst-click": {
-     "passed": 4,
+     "passed": 5,
      "runs": 5,
-     "medianMs": 510,
-     "minMs": 494,
-     "maxMs": 554
+     "medianMs": 719,
+     "minMs": 532,
+     "maxMs": 750
     },
     "finder-scroll-list": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 3078,
-     "minMs": 2820,
-     "maxMs": 3308
+     "medianMs": 3493,
+     "minMs": 3461,
+     "maxMs": 4484
     }
    },
    "fastestOn": 0
   },
   "agent-desktop": {
    "name": "agent-desktop",
-   "at": "2026-12-30T06:45:42.610Z",
+   "at": "2027-01-01T01:12:46.173Z",
    "reps": 5,
    "stamp": {
-    "commit": "40a7a6142e3c",
+    "commit": "5de7c171678d",
     "dirty": false,
     "machine": {
      "model": "Mac17,15",
@@ -204,7 +204,7 @@
     "macos": "27.2.1",
     "node": "v25.9.0",
     "tools": {
-     "native": "0.1.71",
+     "native": "0.1.79",
      "chatgpt": "26.1218.102019",
      "agent-desktop": "agent-desktop 1.4.1"
     }
@@ -223,51 +223,51 @@
     "calculator-keys": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 993,
-     "minMs": 963,
-     "maxMs": 1362
+     "medianMs": 1281,
+     "minMs": 1049,
+     "maxMs": 2782
     },
     "calculator-ax-clicks": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 1814,
-     "minMs": 1686,
-     "maxMs": 1819
+     "medianMs": 1883,
+     "minMs": 1822,
+     "maxMs": 2105
     },
     "textedit-unicode": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 146,
-     "minMs": 139,
-     "maxMs": 171
+     "medianMs": 172,
+     "minMs": 155,
+     "maxMs": 180
     },
     "settings-read-pane": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 263,
-     "minMs": 255,
-     "maxMs": 314
+     "medianMs": 308,
+     "minMs": 266,
+     "maxMs": 464
     },
     "preview-zoom": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 961,
-     "minMs": 939,
-     "maxMs": 987
+     "medianMs": 982,
+     "minMs": 965,
+     "maxMs": 1028
     },
     "stocks-catalyst-click": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 800,
-     "minMs": 642,
-     "maxMs": 2829
+     "medianMs": 763,
+     "minMs": 670,
+     "maxMs": 2828
     },
     "finder-scroll-list": {
      "passed": 5,
      "runs": 5,
-     "medianMs": 292,
-     "minMs": 289,
-     "maxMs": 349
+     "medianMs": 311,
+     "minMs": 300,
+     "maxMs": 401
     }
    },
    "fastestOn": 1
