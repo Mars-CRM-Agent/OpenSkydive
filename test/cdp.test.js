@@ -166,7 +166,29 @@ test("a running process is probed once; a restart, an unidentified target or a f
   assert.equal(await ask(), 9333, "a failed probe is not kept for the process");
   current = { pid: 9, image: "other.exe" };
   await ask(); await ask();
-  assert.equal(probes, 6, "a target that is not this image keeps the 5 s expiry");
+  assert.equal(probes, 5, "the process the helper names is the key, whatever the app was called");
+});
+
+test("an app named by its Start menu id or display name is probed by its process, once", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"] });
+  const asked = [], calc = { pid: 7, image: "calculatorapp.exe", aumid: "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App" };
+  const cdp = new CdpBridge(undefined, { ports: {}, identify: async () => calc, probePort: async (img) => { asked.push(img); return null; } });
+  for (const app of ["Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", "Calculator", "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"]) {
+    t.mock.timers.tick(60_000);
+    assert.equal(await cdp.resolvePort(app), null);
+  }
+  assert.deepEqual(asked, ["calculatorapp.exe"]);
+});
+
+test("the helper's debug_port is taken with no query; a high-risk process behind another name is refused", async () => {
+  let id = { pid: 7, image: "code.exe", debug_port: 9222 }, probes = 0;
+  const cdp = new CdpBridge(undefined, { ports: {}, identify: async () => id, probePort: async () => { probes++; return 9999; } });
+  assert.equal(await cdp.resolvePort("Visual Studio Code"), 9222);
+  id = { ...id, debug_port: 0 };
+  assert.equal(await cdp.resolvePort("Visual Studio Code"), null);
+  assert.equal(probes, 0);
+  id = { pid: 8, image: "WindowsTerminal.exe", debug_port: 9222 };
+  assert.equal(await cdp.resolvePort("My Shell"), null, "never a terminal, whatever it is called");
 });
 
 test("browser, Electron and WebView2 inputs retain discovery, and explicit ports take priority", async () => {

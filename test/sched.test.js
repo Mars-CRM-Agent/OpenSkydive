@@ -148,6 +148,7 @@ test("one sentence with three independent tasks starts three runs side by side; 
   const brain = new TaskBrain({ "输入 42": { app: CALC, answer: "42" }, "写一行字": { app: NOTES, answer: "写好了" }, "打开日历": { app: CAL, answer: "日历开了" } });
   const { runs } = manager(brain, { verdict: JSON.stringify(["在计算器里输入 42", "在文本编辑里写一行字", "打开日历"]) });
   const a = await startScheduled(runs, "在计算器里输入 42，同时在文本编辑里写一行字，再打开日历");
+  await new Promise((r) => setTimeout(r, 5)); // the split answers while the first run plans
   const tasks = [];
   runs.subscribe((e) => { if (e.type === "task") tasks.push(e); });
   const all = [...runs.runs.values()];

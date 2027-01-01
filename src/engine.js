@@ -18,9 +18,8 @@ import { elementTargets, modifiersOf, penLines } from "./stepargs.js";
 import { smoothLines } from "./smooth.js";
 import { canvasOf, fitLines } from "./canvas.js";
 import { pressKey } from "./keyrepeat.js";
-import { resultForStep, resultForError, summarizeEffects } from "./action-result.js";
-import { checkChatTyping } from "./chatguard.js";
-import { checkSecureTyping, fillPassword } from "./secrets/index.js";
+import { resultForStep, resultForError, summarizeEffects } from "./action-result.js"; import { checkChatTyping } from "./chatguard.js";
+import { checkSecureTyping, fillPassword } from "./secrets/index.js"; import { pressCalc } from "./executor/calc-keys.js";
 
 export { penLines };
 const q = (v) => JSON.stringify(v);
@@ -146,7 +145,7 @@ export class Engine {
     }
     if ("type" in step) { await on("type", null, null, step.type); checkAbort(sig); const into = await checkChatTyping(this, app, step, sig); await this.x.draftInto?.(app, into); await checkSecureTyping(this.x, app); return this.typeText(app, step.type, sig); }
     if ("fill_password" in step) { await on("fill_password", null, null, "••••"); checkAbort(sig); return fillPassword(this.x, app, step.fill_password ?? {}); } // never shown, logged or traced (secrets/)
-    if ("key" in step) { await on("key", null, null, step.key); checkAbort(sig); return pressKey(this.x, app, step.key, step.repeat ?? 1, sig); }
+    if ("key" in step) { await on("key", null, null, step.key); checkAbort(sig); if ((step.repeat ?? 1) === 1 && await pressCalc(this.x, app, { key: step.key }, { signal: sig })) return "pressed"; return pressKey(this.x, app, step.key, step.repeat ?? 1, sig); }
     if ("scroll" in step) {
       const { direction, pages } = step.scroll;
       const target = await (hooks.target ?? elementTargets(this.x, app))(step.scroll.target);
@@ -183,6 +182,7 @@ export class Engine {
     if ("shift" in step) { checkAbort(sig); return shiftStep(this.x, app, { ...step.shift, ...(step.modifiers && { modifiers: modifiersOf(step) }) }, { signal: sig, onStep: hooks.onStep, maxWidth: hooks.maxWidth }); }
     if ("locate_click" in step) {
       let r = located;
+      if (!r && await pressCalc(this.x, app, { words: step.locate_click }, { signal: sig, onPoint: (at) => hooks.onStep?.({ app, action: "click", at, label: step.locate_click }) })) return "clicked";
       if (!r) {
         const frame = await this.x.frame(app);
         checkAbort(sig);

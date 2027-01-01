@@ -6,7 +6,7 @@ import { FakeExecutor } from "./fake-llm.js";
 import { ScriptBrain, tc } from "./fake-brain.js";
 import { AgentRun } from "../src/agent/loop.js";
 import { Engine } from "../src/engine.js";
-import { TASK_CREDITS, capOf, overCap, pastCap, capText, spentSoFar } from "../src/agent/credit-cap.js";
+import { TASK_CREDITS, capOf, overCap, pastCap, capText, creditCap, roomy, spentSoFar } from "../src/agent/credit-cap.js";
 
 const app = "com.apple.calculator";
 
@@ -134,4 +134,19 @@ test("Mars-Live: the run pauses before a generation that would pass the cap, in 
   assert.equal(r.code, "credit_cap");
   assert.equal(n, 3, "90 spent; a fourth generation like the last would pass 100");
   assert.match(r.text, /^这个任务已用掉约 90 积分，再做一步就会超过单次任务上限 100 积分，已先暂停。回复“继续”会接着做，再给它最多 100 积分；/);
+});
+
+test("far from the cap a turn does not wait for the receipts; near it, it does", async () => {
+  assert.equal(roomy(100, undefined), true);
+  assert.equal(roomy(20, undefined), false, "a small cap is always read first");
+  assert.equal(roomy(100, { spent: 10, last: 5 }), true);
+  assert.equal(roomy(100, { spent: 40, last: 5 }), false);
+  let answer;
+  const receipts = { a: { outcome: "ok", credits: 3 } }, acc = account(receipts), call = acc.api.call;
+  acc.api.call = async (...a) => { await new Promise((r) => { answer = r; }); return call(...a); };
+  const run = { id: "r", brain: { calls: ["a"] }, rt: { account: acc, log() {} } };
+  assert.equal(await creditCap(run), null, "returned while the server has not answered");
+  answer();
+  await run.capReading;
+  assert.equal(run.capUsed.spent, 3);
 });

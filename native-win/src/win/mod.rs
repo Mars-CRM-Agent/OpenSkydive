@@ -4,6 +4,7 @@ pub mod active_doc;
 pub mod apps;
 pub mod args;
 pub mod capture;
+mod cmdline;
 pub mod display;
 pub mod encode;
 pub mod focus;
