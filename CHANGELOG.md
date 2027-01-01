@@ -12,6 +12,16 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 - Signing in from the website no longer fails when you turn a VPN or proxy off (or on) after OpenSkydive started: the app now follows the change on its next try instead of reporting that it could not reach the server. (macOS and Windows)
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
 
+## [v0.1.83](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.83) - 2027-01-01
+
+### What's New
+
+- **Open a terminal or password manager by typing**: name the app in a typed request and OpenSkydive opens it or brings its window to the front. It stops there: it does not click, type or read anything inside. Spoken requests still do not open these apps.
+
+### Fixed
+
+- On Windows, a terminal that has just started is now recognised as being in front.
+
 ## [v0.1.82](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.82) - 2027-01-01
 
 ### Changes
