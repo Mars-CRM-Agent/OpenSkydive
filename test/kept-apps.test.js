@@ -11,6 +11,9 @@ import { appRun } from "../src/agent/direct.js";
 import { asksToOpen, heardContext, keptHit, keptStart } from "../src/agent/kept-apps.js";
 import { AppMemory } from "../src/apps/memory.js";
 import { Thread } from "../src/agent/thread.js";
+import { showApp } from "../src/apps/show.js";
+import { familyOf } from "../src/apps/win-probe.js";
+import { AppInventory } from "../src/apps/inventory.js";
 import { app, APPS, fakeDesk, inventory } from "./fake-apps.js";
 
 const PASS = app("com.1password.1password", "1Password");
@@ -118,6 +121,23 @@ test("the direct route opens it for typed words only", async () => {
   assert.deepEqual(typed.shown, ["com.apple.Terminal"]); assert.ok(typed.thread.keptOpen.has("terminal"));
   for (const input of ["voice", "dictated"]) assert.equal((await go1("打开终端", { input })).run, null, input);
   assert.deepEqual((await go1("打开备忘录", { input: "voice" })).shown, ["com.apple.Notes"], "other apps as before");
+});
+
+const WT = "C:\\Program Files\\WindowsApps\\Microsoft.WindowsTerminal_1.23.1.0_x64__8wekyb3d8bbwe\\WindowsTerminal.exe", WT_ID = "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App";
+const wt = (...ids) => ({ id: "WindowsTerminal.exe", name: "Terminal", image: "windowsterminal.exe", path: WT, aumid: "", windows: ids.map((id) => ({ id, app: "WindowsTerminal.exe" })) });
+
+test("Windows: a terminal just started is found by its package, and a command line by the terminal window that hosts it", async () => {
+  assert.equal(familyOf({ path: WT }), "microsoft.windowsterminal_8wekyb3d8bbwe"); assert.equal(familyOf({ aumid: WT_ID }), familyOf({ path: WT })); assert.equal(familyOf({ path: "C:\\x\\a.exe" }), "");
+  const show = async (a, before, after) => {
+    let open = false; const raised = [], of = (apps) => ({ apps, front: "msedge.exe", windows: apps.flatMap((x) => x.windows) });
+    const r = await showApp(a, { os: "win32", deps: { open: async () => { open = true; }, list: async () => of(open ? after : before), raise: async (id) => { raised.push(id); return { raised: true }; } } });
+    return [r.ok, raised];
+  };
+  assert.deepEqual(await show({ id: WT_ID, aumid: WT_ID, name: "终端", running: false }, [], [wt(7)]), [true, [7]]);
+  assert.deepEqual(await show({ id: "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\cmd.exe", name: "命令提示符", running: false }, [wt(7)], [wt(7, 9)]), [true, [9]], "the new window, not one that was there");
+  const inv = new AppInventory({ os: "win32", cacheFile: null, running: async () => ({ apps: [wt(7)], front: null }), installed: async () => [{ id: WT_ID, aumid: WT_ID, name: "终端", names: ["终端"] }] });
+  const list = await inv.warm();
+  assert.deepEqual(list.map((a) => [a.id, a.name, a.open, a.running]), [["WindowsTerminal.exe", "终端", WT_ID, true]], "one entry, not two");
 });
 
 test("words a voice session starts a run with count as spoken", () => {

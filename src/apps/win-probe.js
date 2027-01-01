@@ -26,6 +26,13 @@ const base = (p) => String(p ?? "").split(/[\\/]/).at(-1).toLowerCase();
 // Store apps keep an English AppID on a localized system: Microsoft.WindowsCalculator_8wekyb3d8bbwe!App -> Calculator.
 const storeName = (aumid) => /^[^!_]+\.(?:Windows)?([A-Za-z]+)_\w+!/.exec(aumid ?? "")?.[1]?.replace(/([a-z])([A-Z])/g, "$1 $2");
 
+/** The package family of a program under WindowsApps, or of a Store AppUserModelID, lower case; "" for any other. Windows
+ *  Terminal's window names no AppUserModelID, so only its package says it is the Start menu's "终端". */
+export function familyOf({ path = "", aumid = "" } = {}) {
+  const dir = /\\WindowsApps\\([^\\_]+)_[^\\]*_([a-z0-9]{13})\\/i.exec(path ?? "");
+  return (dir ? `${dir[1]}_${dir[2]}` : /^([^!]+)!/.exec(aumid ?? "")?.[1] ?? "").toLowerCase();
+}
+
 /** Start menu entries as inventory entries. A program opens by path, a Store app by its AppUserModelID. */
 export async function installedWin(exec) {
   const v = JSON.parse(await run(INSTALLED, exec));

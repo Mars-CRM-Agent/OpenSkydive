@@ -8,7 +8,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { platform } from "../platform/index.js";
 import { runningMac, bundlesMac } from "./mac-probe.js";
-import { installedWin, newLinksWin, runningWin } from "./win-probe.js";
+import { familyOf, installedWin, newLinksWin, runningWin } from "./win-probe.js";
 
 const MAC_DIRS = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities", join(homedir(), "Applications")];
 const MAC_EXTRA = ["/System/Library/CoreServices/Finder.app"];
@@ -21,6 +21,9 @@ const BATCH = 25; // bundles per call, so other scripts get their turn
 const lower = (s) => String(s ?? "").toLowerCase();
 const stem = (p) => String(p).split(/[\\/]/).at(-1).replace(/\.(?:app|exe)$/i, "");
 const uniq = (l) => [...new Map(l.filter(Boolean).map((s) => [lower(s), s])).values()];
+
+// The one Start menu entry of a package, or -1 (a package may hold several apps).
+const onlyOne = (disk, family) => { const l = family ? disk.flatMap((d, i) => (familyOf({ aumid: d.aumid }) === family ? [i] : [])) : []; return l.length === 1 ? l[0] : -1; };
 
 export class AppInventory {
   // Every probe is injected by tests. cacheFile null keeps the installed list in memory only.
@@ -106,8 +109,8 @@ export class AppInventory {
       if (this.own.test(a.id)) continue;
       const i = this.os === "win32" ? disk.findIndex((d) => (a.aumid && lower(d.aumid) === lower(a.aumid)) || (a.path && lower(d.path) === lower(a.path)) || (d.image && d.image === a.image))
         : disk.findIndex((d) => lower(d.id) === lower(a.id));
-      const d = i >= 0 ? disk[i] : null;
-      if (d) used.add(i);
+      const at = i < 0 && this.os === "win32" && !a.aumid ? onlyOne(disk, familyOf(a)) : i, d = at >= 0 ? disk[at] : null;
+      if (d) used.add(at);
       out.push({ ...a, name: (this.os === "win32" ? d?.name : null) ?? a.name, names: uniq([a.name, d?.name, ...(d?.names ?? []), a.path && stem(a.path)]), open: d?.id ?? a.id,
         running: true, hidden: !!a.hidden, active: lower(a.id) === lower(live.front), dock: !!d?.dock || dock.has(lower(a.id)) });
     }
