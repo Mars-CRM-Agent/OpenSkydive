@@ -53,7 +53,7 @@ export class ChatBrain {
 
   // One model turn. Resolves { text, toolCalls, finishReason, ms, firstTokenMs, usage }; rejects with
   // the signal's reason when aborted (steer or stop).
-  async turn({ messages, tools, toolChoice, signal, onText, onThought, onToolCall, onRetry }) {
+  async turn({ messages, tools, toolChoice, signal, onText, onThought, onToolCall, onRetry, effort }) {
     const t0 = Date.now();
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(new Error(`model timeout after ${this.timeoutMs} ms`)), this.timeoutMs);
@@ -65,7 +65,7 @@ export class ChatBrain {
         throw new Error(`${this.name}: no model name configured. Set a model name in Settings → Model.`);
       }
       const build = (c) => {
-        const body = this.bodyFor(c, { messages, tools, stream: true });
+        const body = this.bodyFor(c, { messages, tools, stream: true }); if (effort && body.reasoning_effort) body.reasoning_effort = effort; // this turn's own level (quick-effort.js)
         if (toolChoice !== undefined) body.tool_choice = toolChoice;
         else if (tools?.length && this.toolChoice !== undefined && body.tool_choice === undefined) body.tool_choice = this.toolChoice;
         if (this.streamUsage && body.stream_options === undefined) body.stream_options = { include_usage: true };
