@@ -7,6 +7,7 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 
 ### Fixed
 
+- **Ready sooner after opening**: on Windows, OpenSkydive no longer waits about 23 seconds after it opens before it starts working, also after an update. Signing in from the website in that time no longer ends on a page that cannot connect. (Windows)
 - Interrupting a drawing (a new instruction or Stop) no longer leaves the left mouse button held down; the pointer and the window you were in come back. (Windows) (#399)
 - Signing in from the website now also works when your computer's proxy setting lets the browser through but not OpenSkydive: after a failed try, OpenSkydive tries once more without the proxy. (macOS and Windows)
 - Signing in from the website no longer fails when you turn a VPN or proxy off (or on) after OpenSkydive started: the app now follows the change on its next try instead of reporting that it could not reach the server. (macOS and Windows)

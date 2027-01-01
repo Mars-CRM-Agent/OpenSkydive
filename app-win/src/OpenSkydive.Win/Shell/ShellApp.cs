@@ -423,7 +423,7 @@ public sealed partial class ShellApp : IDisposable
     {
         if (_quitting) return;
         _quitting = true;
-        CrashLog.Note("quit requested");
+        CrashLog.Note(_updates.Stage == UpdateStage.Installing ? "quit for update" : "quit requested"); // src/account/last-run.js reads it
         Dispose();
         _updates.ApplyOnQuit();
         Application.Current.Exit();

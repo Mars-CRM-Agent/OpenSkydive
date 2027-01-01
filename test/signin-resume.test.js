@@ -24,6 +24,14 @@ test("the crash.log of the Windows app says how the run that opened the link end
   assert.equal(end(), "service", "the app never ended");
 });
 
+test("an app that quit for an update says so, and whether the update installed", () => {
+  const end = (why, failedAt) => endOf([START, line("20:37:20", 100, `exit code 0 · ${why}`), AGAIN].join("\n"), LINK, failedAt);
+  assert.equal(end("quit for update"), "update");
+  assert.equal(end("quit for update", at("20:39:14")), "update-failed");
+  assert.equal(end("quit requested", at("20:39:14")), "update-failed", "a build before the new word");
+  assert.equal(end("quit for update", at("20:30:00")), "update", "an earlier update's failure");
+});
+
 test("a second launch that gave way is neither the run that ended nor a new start", () => {
   const gaveWay = [line("20:36:44", 150, "start pid 150"), line("20:37:44", 150, "exit code 0 · forwarded to the running instance")];
   assert.equal(endOf([START, ...gaveWay].join("\n"), LINK), "service");
