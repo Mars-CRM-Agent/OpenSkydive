@@ -6,7 +6,8 @@
 const PASSWORDS: &[&str] = &[
     "1password*", "bitwarden", "dashlane", "keepass*", "keeweb", "lastpass", "enpass", "nordpass", "roboform", "strongbox",
     "proton pass", "protonpass", "keeper", "keeper desktop", "keeper password manager", "keeperpasswordmanager", "macpass",
-    "buttercup", "secrets", "passwords",
+    "buttercup", "secrets", "passwords", "icloudpasswords", "icloud passwords", "icloud 密码", "icloud 密碼", "stpass", "sticky password",
+    "kpm", "kaspersky password manager", "zoho vault", "norton password manager", "pwsafe", "password safe", "padloc", "passbolt",
 ];
 
 fn names_password_manager(name: &str) -> bool {
@@ -63,10 +64,14 @@ mod tests {
 
     #[test]
     fn a_password_manager_never_is() {
-        for image in ["KeePassXC.exe", "KeePass.exe", "1Password.exe", r"C:\Apps\Bitwarden.exe", "LastPass.exe", "Proton Pass.exe", "ProtonPass.exe"] {
+        for image in ["KeePassXC.exe", "KeePass.exe", "1Password.exe", r"C:\Apps\Bitwarden.exe", "LastPass.exe", "Proton Pass.exe", "ProtonPass.exe", "iCloudPasswords.exe", "stpass.exe", "kpm.exe", "pwsafe.exe", "Padloc.exe", "passbolt.exe"] {
             assert_eq!(no_picture(image, "", false, SIZE, 1), Some("it is a password manager"), "{image}");
         }
         assert_eq!(no_picture("ApplicationFrameHost.exe", "Bitwarden", false, SIZE, 1), Some("it is a password manager"));
+        for title in ["iCloud 密码", "iCloud Passwords", "Zoho Vault"] {
+            assert_eq!(no_picture("ApplicationFrameHost.exe", title, false, SIZE, 1), Some("it is a password manager"), "{title}");
+        }
+        assert_eq!(no_picture("iCloudHome.exe", "iCloud", false, SIZE, 1), None);
         assert_eq!(no_picture("ApplicationFrameHost.exe", "Calculator", false, SIZE, 1), None);
     }
 

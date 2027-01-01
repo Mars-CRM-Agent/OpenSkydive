@@ -15,11 +15,14 @@ export const APPROVALS_PATH = platform.approvalsPath();
 
 export const HIGH_RISK = new Set([
   "com.apple.Passwords", "com.apple.keychainaccess", "com.1password.1password",
-  "com.bitwarden.desktop", "com.apple.Terminal", "com.googlecode.iterm2", "com.apple.ScreenContinuity",
+  "com.bitwarden.desktop", "com.kaspersky.kpm", "com.outercorner.Secrets", "pw.buttercup.desktop", "app.padloc", "com.zoho.vault.mac",
+  "com.symantec.NortonPasswordManager.combined", "org.pwsafe.pwsafe", "com.app77.pwsafemac", "com.passbolt.safari", "com.apple.Terminal", "com.googlecode.iterm2", "com.apple.ScreenContinuity",
   "com.openai.codex", "com.apple.UserNotificationCenter",
   "fun.brezza.openskydive.app", "fun.brezza.openskydive.native",
   // Windows: Internet Explorer, password managers, terminals, consent and logon UI, remote desktop, Codex, OpenSkydive self.
-  "iexplore.exe", "1password.exe", "bitwarden.exe", "keepass.exe", "keepassxc.exe", "dashlane.exe", "cmd.exe",
+  "iexplore.exe", "1password.exe", "bitwarden.exe", "keepass.exe", "keepassxc.exe", "dashlane.exe",
+  "icloudpasswords.exe", "AppleInc.iCloud_nzyj5cx40ttqa!iCloudPasswords", "stpass.exe", "kpm.exe", "buttercup.exe", "padloc.exe", "pwsafe.exe",
+  "passbolt.exe", "Passbolt.Passbolt_knr9d7csm7gng!App", "ZohoCorp.ZohoVaultWindows_hfrrf6a1akhx2!ZohoVaultDesktopApp", "cmd.exe",
   "powershell.exe", "pwsh.exe", "windowsterminal.exe", "wt.exe", "conhost.exe", "openconsole.exe", "mintty.exe",
   "wsl.exe", "bash.exe", "consent.exe", "logonui.exe", "credentialuibroker.exe", "lockapp.exe", "mstsc.exe",
   "msrdc.exe", "anydesk.exe", "teamviewer.exe", "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App",
