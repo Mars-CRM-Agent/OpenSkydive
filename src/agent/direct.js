@@ -104,7 +104,7 @@ export class DirectRun {
       aim.sees(seen);
       aim.list = list;
       if (g.correction && last) rejectLast(this.memory, last, g.name, list, this.os);
-      const app = g.ask ? null : g.focus ? aim.focus : g.browser ? (await aim.find(g.name)).app : list.find((a) => sameApp(a, g.app)) ?? g.app;
+      const app = g.ask ? null : g.focus ? aim.focus : g.browser ? (await aim.find(g.name)).app : list.find((a) => a.id === g.app.id && a.name === g.app.name) ?? list.find((a) => sameApp(a, g.app)) ?? g.app;
       if (wrong) await aim.takeBack(mend(this.instruction), app);
       if (g.ask) {
         this.memory.ask(g.name, g.ask, g.verb);

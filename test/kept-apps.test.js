@@ -110,6 +110,18 @@ test("the next run on the thread does not read it either; a thread that never op
   assert.deepEqual(fresh.read, ["Terminal"]);
 });
 
+test("a planner that refuses from memory is told the program allows it, and sent back once", async () => {
+  const r = await go([say("未完成：我不会打开终端。"), use("open_app", { app: "com.apple.Terminal" }), say("终端已打开，12×9 等于 108。")], "打开终端，然后告诉我 12×9 等于多少", { input: "typed" });
+  assert.match(JSON.stringify(r.llm.requests[0].messages), /typed a request to open 终端 \(com\.apple\.Terminal\)/);
+  assert.deepEqual(r.shown, ["com.apple.Terminal"]); assert.ok(r.res.ok);
+  const stubborn = await go([say("不会。"), say("还是不会。")], "打开终端，然后告诉我 12×9 等于多少", { input: "typed" });
+  assert.equal(stubborn.llm.requests.length, 2, "once");
+  for (const input of ["voice", undefined]) {
+    const v = await go([say("NOT DONE: no.")], "打开终端，然后告诉我 12×9 等于多少", { input });
+    assert.equal(v.llm.requests.length, 1); assert.doesNotMatch(JSON.stringify(v.llm.requests), /typed a request to open/);
+  }
+});
+
 test("the direct route opens it for typed words only", async () => {
   const go1 = async (words, context) => {
     const shown = [], thread = new Thread(), runs = { rt: { run: (fn) => fn(), apps: inventory(LIST), log() {} }, appMemory: new AppMemory(), threads: { pick: () => thread }, runs: new Map(), active: null, publish() {}, start() {} };

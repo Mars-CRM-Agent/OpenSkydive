@@ -9,7 +9,7 @@
 //   none        another client of POST /agent: refused by the planner route, as for every outside agent (tools.js toPlan)
 import { neverOpened, neverOpenedText } from "../executor/highrisk.js";
 import { exactly, openPhrases } from "../apps/words.js";
-import { findApp, idsOf } from "../apps/resolve.js";
+import { describeApp, findApp, idsOf } from "../apps/resolve.js";
 
 const OPENS = new Set(["open_app", "activate_app"]), READS = new Set(["observe", "wait_for"]);
 const EXACT = new Set(["id", "name", "alias"]);
@@ -68,7 +68,7 @@ export const directMayOpen = (app, context) => !spokenIn(context) || !keptHit(ap
 
 export class KeptApps {
   constructor(run, { context, words, os = process.platform } = {}) {
-    Object.assign(this, { run, os, typed: typedIn(context) ? [words ?? run.instruction] : [], marked: !!context?.input });
+    Object.assign(this, { run, os, typed: typedIn(context) ? [words ?? run.instruction] : [], marked: !!context?.input, tried: new Set(), sentBack: false });
   }
 
   get list() { return this.run.aim?.list ?? []; }
@@ -81,6 +81,22 @@ export class KeptApps {
   /** May the run itself show `app` at its end (aim.js arrive)? */
   mayShow(app) { const hit = keptHit(app); return !hit || !this.marked || this.asked(hit); }
 
+  /** The apps of this computer the user typed to open and the run has not tried to open, at most 3. */
+  waiting() {
+    if (!this.typed.length || this.run.aim?.request?.ask) return []; // which one is still a question
+    const r = this.run.aim?.request?.app, left = (a) => { const hit = keptHit(a); return !!hit && !this.tried.has(nameOf(hit, this.os)) && this.asked(hit); };
+    return r && keptHit(r) ? [r].filter(left) : this.list.filter(left).slice(0, 3);
+  }
+
+  // A planner that remembers an earlier refusal answers that it never opens terminals, without a call (Windows, 2027-01-01).
+  // So it is told what the program decided, and sent back once when it still opened nothing.
+  note() {
+    const l = this.waiting();
+    return l.length ? `[The user typed a request to open ${l.map(describeApp).join(" or ")}. OpenSkydive allows that for this request, whatever an earlier task said: open it with open_app and this id. Only opening it: nothing in it is read, clicked or typed]` : "";
+  }
+
+  back() { const text = this.sentBack ? "" : this.note(); if (text) this.sentBack = true; return text ? { push: `You have not done this yet. ${text}. Then answer.` } : null; }
+
   /** The plan of a call on a kept app: {open, front, kept} for one the user typed to open, {error}, or null for any other call. */
   plan(name, args = {}) {
     if (!OPENS.has(name) && !READS.has(name)) return null;
@@ -89,6 +105,7 @@ export class KeptApps {
     if (READS.has(name)) return this.run.thread?.keptOpen?.has(hit.kind) ? { error: openedText(hit) } : null;
     // A file or an address given along is work in the app (a script runs), not opening it.
     if (args.file || args.url || args.search || !this.asked(hit)) return { error: neverOpenedText(hit) };
+    this.tried.add(nameOf(hit, this.os));
     return { open: args.app, front: true, kept: hit };
   }
 }
@@ -111,5 +128,8 @@ export async function openKept(run, { open: app, kept }, { signal, openApp }) {
 export function keptStart(run, context, words, opts) {
   const kept = run.kept = new KeptApps(run, { context, words, ...opts }), steer = run.steer.bind(run);
   run.steer = (text, more, ...rest) => { kept.heard(text, more); return steer(text, more, ...rest); };
+  const screen = run.screen, review = run.verifier?.review.bind(run.verifier);
+  run.screen = async () => [await screen?.(), kept.note()].filter(Boolean).join("\n");
+  if (review) run.verifier.review = async (...a) => kept.back() ?? review(...a);
   return kept;
 }
