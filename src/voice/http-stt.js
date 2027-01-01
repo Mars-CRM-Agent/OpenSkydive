@@ -22,29 +22,45 @@ export function float32ToPcm16(samples) {
 export function openHttpStt({ url, onResult, fetch = globalThis.fetch, timeoutMs = 30_000 }) {
   const parts = [];
   let finished = false;
+  let partialBusy = false;
+  let buffered = 0;
+  const post = async (pcm, isFinal) => {
+    let res;
+    try {
+      res = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/octet-stream" },
+        body: pcm,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (e) {
+      onResult({ type: "error", message: `stt: ${e.message}` });
+      return;
+    }
+    if (!res.ok) { onResult({ type: "error", message: `stt: http ${res.status}` }); return; }
+    const data = await res.json().catch(() => null);
+    onResult({ text: String(data?.text ?? ""), is_final: isFinal, is_eof: isFinal });
+  };
   return {
-    feed(samples) { if (!finished) parts.push(float32ToPcm16(samples)); },
+    feed(samples) {
+      if (finished) return;
+      parts.push(float32ToPcm16(samples));
+      buffered += samples.length;
+      // Live partials: every ~2 s of buffered audio, POST what we have so far (buffer kept for the final).
+      if (buffered >= 32000 && !partialBusy) {
+        partialBusy = true;
+        const snapshot = Buffer.concat(parts);
+        post(snapshot, false).finally(() => { partialBusy = false; });
+        buffered = 0;
+      }
+    },
     async done() {
       if (finished) return;
       finished = true;
       const pcm = Buffer.concat(parts);
       parts.length = 0;
       if (!pcm.length) { onResult({ text: "", is_final: true, is_eof: true }); return; }
-      let res;
-      try {
-        res = await fetch(url, {
-          method: "POST",
-          headers: { "content-type": "application/octet-stream" },
-          body: pcm,
-          signal: AbortSignal.timeout(timeoutMs),
-        });
-      } catch (e) {
-        onResult({ type: "error", message: `stt: ${e.message}` });
-        return;
-      }
-      if (!res.ok) { onResult({ type: "error", message: `stt: http ${res.status}` }); return; }
-      const data = await res.json().catch(() => null);
-      onResult({ text: String(data?.text ?? ""), is_final: true, is_eof: true });
+      await post(pcm, true);
     },
     close() { finished = true; parts.length = 0; },
   };
