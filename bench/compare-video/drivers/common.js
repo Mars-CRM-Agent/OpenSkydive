@@ -36,12 +36,17 @@ export async function closeOsdBar() {
 // ("Open Skydive" / "Hide Skydive") does not always match the launcher (measured 2026-12-17: it
 // read "Open Skydive" while the launcher was on screen), so the launcher window decides.
 async function toggleSkydive() {
-  for (const name of ["Open Skydive", "Hide Skydive"]) {
-    const found = JSON.parse(await run("agent-desktop", ["find", "--name", name, "--app", "ChatGPT"], { timeout: 30000 }));
-    const ref = found?.data?.matches?.[0]?.ref_id;
-    if (!ref) continue;
-    await run("agent-desktop", ["click", ref], { timeout: 30000 });
-    return true;
+  const wins = JSON.parse(await run("agent-desktop", ["list-windows", "--app", "ChatGPT"], { timeout: 30000 }).catch(() => "{}"))?.data ?? [];
+  const targets = wins.length ? wins.map((w) => ["--window-id", w.id]) : [["--app", "ChatGPT"]];
+  for (const t of targets) {
+    for (const name of ["Open Skydive", "Hide Skydive"]) {
+      const out = await run("agent-desktop", ["find", "--name", name, ...t], { timeout: 30000 }).catch(() => "");
+      if (!out) continue;
+      const ref = JSON.parse(out)?.data?.matches?.[0]?.ref_id;
+      if (!ref) continue;
+      await run("agent-desktop", ["click", ref], { timeout: 30000 });
+      return true;
+    }
   }
   throw new Error("no Skydive button in the ChatGPT window");
 }
@@ -50,8 +55,13 @@ async function toggleSkydive() {
 export async function setSkydive(open) {
   const want = async () => { const w = await skydiveLauncher(); return open ? w : !w; };
   if (await want()) return skydiveLauncher();
-  await toggleSkydive();
-  if (!(await until(want, { timeout: 5000 }))) throw new Error(`Skydive launcher did not ${open ? "open" : "close"}`);
+  try {
+    await toggleSkydive();
+  } catch {
+    if (!open) await quit(SKYDIVE);
+    else await run("open", ["-g", process.env.HOME + "/.codex/skydive/Skydive.app"]).catch(() => launch(SKYDIVE));
+  }
+  if (!(await until(want, { timeout: 8000 }))) throw new Error(`Skydive launcher did not ${open ? "open" : "close"}`);
   return skydiveLauncher();
 }
 export const closeSkydive = () => setSkydive(false);
