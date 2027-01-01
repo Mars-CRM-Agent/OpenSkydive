@@ -30,7 +30,7 @@ test("done() POSTs the buffered take as PCM16 LE and returns the front's text as
   const body = calls[0].init.body;
   assert.ok(Buffer.isBuffer(body) && body.length === 6, "3 samples as PCM16 LE");
   assert.equal(body.readInt16LE(4), Math.round(0.3 * 32767));
-  assert.deepEqual(got, [{ text: "打开计算器", is_final: true, is_eof: true }]);
+  assert.deepEqual(got, [{ text: "打开计算器", segment: 0, is_final: true, is_eof: true }]);
   await st.done(); // a second done() does not post again
   assert.equal(calls.length, 1);
 });
@@ -89,7 +89,7 @@ test("the WS route with model=http sends the whole take to the front and answers
   });
   assert.ok(posted && posted.length === 3200, "1600 samples as PCM16 LE");
   assert.equal(posted.readInt16LE(0), Math.round(0.25 * 32767));
-  assert.deepEqual(results.got, [{ text: "привет", is_final: true, is_eof: true }]);
+  assert.deepEqual(results.got, [{ text: "привет", segment: 0, is_final: true, is_eof: true }]);
 });
 
 test("the HTTP model appears in the list when sttUrl is set (REQ-STT-003)", () => {

@@ -24,6 +24,8 @@ export function openHttpStt({ url, onResult, fetch = globalThis.fetch, timeoutMs
   let finished = false;
   let partialBusy = false;
   let buffered = 0;
+  let segment = 0;
+  let lastPartialText = null;
   const post = async (pcm, isFinal) => {
     let res;
     try {
@@ -39,15 +41,24 @@ export function openHttpStt({ url, onResult, fetch = globalThis.fetch, timeoutMs
     }
     if (!res.ok) { onResult({ type: "error", message: `stt: http ${res.status}` }); return; }
     const data = await res.json().catch(() => null);
-    onResult({ text: String(data?.text ?? ""), is_final: isFinal, is_eof: isFinal });
+    const text = String(data?.text ?? "");
+    if (!isFinal && text && text === lastPartialText) {
+      // Stable text: the speaker paused — deliver it as a final segment so the
+      // app sends the utterance now instead of waiting for the next silence.
+      segment++;
+      onResult({ text, segment, is_final: true, is_eof: false });
+      return;
+    }
+    if (!isFinal) lastPartialText = text;
+    onResult({ text, segment, is_final: isFinal, is_eof: isFinal });
   };
   return {
     feed(samples) {
       if (finished) return;
       parts.push(float32ToPcm16(samples));
       buffered += samples.length;
-      // Live partials: every ~2 s of buffered audio, POST what we have so far (buffer kept for the final).
-      if (buffered >= 32000 && !partialBusy) {
+      // Live partials: every ~1 s of buffered audio, POST what we have so far (buffer kept for the final).
+      if (buffered >= 16000 && !partialBusy) {
         partialBusy = true;
         const snapshot = Buffer.concat(parts);
         post(snapshot, false).finally(() => { partialBusy = false; });
