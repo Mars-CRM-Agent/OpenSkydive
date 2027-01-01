@@ -244,7 +244,8 @@ test("stopping before launch, during a read, or during a poll cannot open anothe
         if (opened) {
           reads++;
           if (phase === "read") stop();
-          if (phase === "sleep") setImmediate(stop);
+          // After the read settles and the poll sleeps, but before any timer: an immediate lets a stalled loop poll again.
+          if (phase === "sleep") process.nextTick(stop);
         }
         return chrome("Start", "example.com");
       } },
