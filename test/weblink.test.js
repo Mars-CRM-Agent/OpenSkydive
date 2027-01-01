@@ -244,7 +244,9 @@ test("stopping before launch, during a read, or during a poll cannot open anothe
         if (opened) {
           reads++;
           if (phase === "read") stop();
-          if (phase === "sleep") setImmediate(stop);
+          // Queue cancellation ahead of the poll timer, even when a busy worker
+          // reaches the timers phase before its next setImmediate callback.
+          if (phase === "sleep") setTimeout(stop, 0);
         }
         return chrome("Start", "example.com");
       } },
