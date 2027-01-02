@@ -58,8 +58,15 @@ export function aroundShapes(items, { look, words, said, own: bars = [], toX = (
     if (!shape) return it;
     const ringed = wantsStroke(said), kind = askedKind(said) === "rect" ? "rect" : "circle";
     const { area, ...off } = shape, room = (ringed ? 5 : 2) * PAD, on = x > off.x - 80 && x < off.x + off.w + (ringed ? room - PAD : 0) && y > off.y - 20 && y < off.y + off.h, right = off.x + off.w + room;
+    // If another window covers the right side of the shape, place the note on the clear left side instead.
+    const d = look.display ?? { x: 0, y: 0, width: look.image.width, height: look.image.height };
+    const px = d.width / look.image.width, py = d.height / look.image.height;
+    const over = (look.over ?? []).map(([x0, y0, x1, y1]) => ({ x: (x0 - d.x) / px, y: (y0 - d.y) / py, w: (x1 - x0) / px, h: (y1 - y0) / py }));
+    const blocked = (cx) => over.some((o) => meets(o, { x: cx, y: off.y, w: 120, h: 36 }));
+    const left = off.x - room - 120;
+    const side = on ? (right + 90 < frame.x + frame.w && !blocked(right) ? right : left >= frame.x && !blocked(left) ? left : null) : null;
     // The mark the words are about comes with them: sent back for it, the planner took another turn.
-    return [{ ...it, off, ...(on && right + 90 < frame.x + frame.w && { x: toX(right) }) }, ...(ringed ? [round({ type: kind, ...(it.color && { color: it.color }) }, shape)] : [])];
+    return [{ ...it, off, ...(side != null && { x: toX(side) }) }, ...(ringed ? [round({ type: kind, ...(it.color && { color: it.color }) }, shape)] : [])];
   };
   // A line under a thing: level, and as wide as the thing. A planner drew it down a balloon's string, or a stub.
   const underShape = (it) => {

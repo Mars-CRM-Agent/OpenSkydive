@@ -130,6 +130,9 @@ test("a note alone beside a thing brings the ring it is about, once", () => {
   assert.deepEqual([text.text, text.x > 390, ring.type, more.length], ["这里要注意", true, "circle", 0]);
   assert.ok(Math.abs(ring.x - 340) < 2 && ring.rx > 40 && ring.x + ring.rx < text.x, JSON.stringify([ring, text]));
   assert.equal(draw([note], "在屏幕上给红色气球旁边写上它的名字").length, 1, "only words were asked for");
+  const coveredLook = { ...look, over: [[375, 140, 700, 320]] };
+  const [leftText] = aroundShapes(quotedItems([note], { said, lines: [] }), { look: coveredLook, words: [], said });
+  assert.ok(leftText.x < 300, `note must move to clear left side when right side is covered: ${JSON.stringify(leftText)}`);
 });
 
 test("the words the user gave are written, not a question of the planner's; what they only describe is the planner's", () => {

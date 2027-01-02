@@ -57,6 +57,11 @@ test("mark and analyse needs the mark too, not only words", async () => {
   const answers = fake("把这道题的答案标出来");
   answers.emit(words);
   assert.equal(await answers.end("已标出。"), null);
+  for (const said of ["在屏幕上给红色气球旁边标注几个字，这里要注意。", "给第二行代码旁边标注：这里要注意", "在旁边标注个批注"]) {
+    const note = fake(said);
+    note.emit(words);
+    assert.equal(await note.end("已标注。"), null, `words-only note must not require a stroke: ${said}`);
+  }
 });
 
 test("words still over the page are not done", async () => {
