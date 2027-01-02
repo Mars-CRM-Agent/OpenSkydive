@@ -1,23 +1,37 @@
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 using OpenSkydive.Design.Controls;
+using OpenSkydive.Design.Motion;
 using OpenSkydive.Win.Shell;
 using Windows.UI;
 
 namespace OpenSkydive.CommandBar;
 
-/// <summary>
-/// Compact running indicator matching macOS <c>RunBadge.swift</c>: while the command bar's run goes on and the
-/// bar is put away, only our brand mark and a small dark-glass status capsule (activity text + stop control) stay
-/// at the top of the screen. A click on the mark brings the bar back to steer; the window never takes keyboard focus.
-/// </summary>
-internal sealed class RunBadge : IDisposable
+/// <summary>A non-activating run control anchored to the command bar. Only the mark moves.</summary>
+internal sealed partial class RunBadge : IDisposable
 {
     const double BaseWidth = 340;
-    const double BaseHeight = 96;
+    internal const double BaseHeight = 126;
+    const double Top = 8, MarkSize = 72, CapsuleHeight = 38;
+    readonly Grid capsuleHost;
+    bool textPending;
+    bool prepared, disposed;
+    public event Action? Hidden;
+    public event Action? Shown;
+
+    // Read the current HWND, including a dodge in progress, at each departure.
+    internal (ScreenPoint Tip, uint Dpi)? Departure()
+    {
+        if (!visible || pointer is null || !SkydiveMotion.Enabled) return null;
+        var pos = window.AppWindow.Position;
+        var px = frame.Px;
+        var inset = MarkSize / 2 - Companion.FlightGlyph.Tip;
+        return (new ScreenPoint(pos.X + (BaseWidth / 2 - inset) * px,
+            pos.Y + (Top + Companion.FlightGlyph.Tip) * px), (uint)Math.Round(px * 96));
+    }
 
     readonly HudModel model;
     readonly Func<bool> barVisible;
@@ -44,73 +58,81 @@ internal sealed class RunBadge : IDisposable
         var root = new StackPanel
         {
             Width = BaseWidth,
-            Spacing = 6,
-            Padding = new Thickness(0, 10, 0, 0),
+            Spacing = 1,
+            Padding = new Thickness(0, Top, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Center,
             RequestedTheme = ElementTheme.Dark,
         };
 
         var markBtn = ControlPalette.CreateBareButton();
-        markBtn.Width = markBtn.MinWidth = 34;
-        markBtn.Height = markBtn.MinHeight = 34;
+        markBtn.Width = markBtn.MinWidth = MarkSize;
+        markBtn.Height = markBtn.MinHeight = MarkSize;
         markBtn.HorizontalAlignment = HorizontalAlignment.Center;
         markBtn.Content = BuildMarkVisual();
         markBtn.Click += (_, _) => openBar();
-        HoverTip.Attach(markBtn, Loc.T("Badge_OpenBar"));
+        AutomationProperties.SetName(markBtn, Loc.T("Badge_OpenBar"));
+        ToolTipService.SetToolTip(markBtn, Loc.T("Badge_OpenBar"));
 
         activityText = new TextBlock
         {
             FontFamily = new FontFamily("Segoe UI Variable Small"),
-            FontSize = 11,
+            FontSize = 14,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Foreground = new SolidColorBrush(Colors.White),
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxLines = 1,
-            MaxWidth = 264,
+            MinWidth = 72,
+            MaxWidth = 248,
+            TextAlignment = TextAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
 
         var stopVisual = new Grid
         {
-            Width = 16,
-            Height = 16,
-            CornerRadius = new CornerRadius(8),
+            Width = 28,
+            Height = 28,
+            CornerRadius = new CornerRadius(14),
             Background = new SolidColorBrush(Colors.White),
         };
         stopVisual.Children.Add(new Border
         {
-            Width = 6,
-            Height = 6,
-            CornerRadius = new CornerRadius(1.5),
+            Width = 10,
+            Height = 10,
+            CornerRadius = new CornerRadius(2.5),
             Background = new SolidColorBrush(Color.FromArgb(217, 0, 0, 0)),
         });
 
         var stopBtn = ControlPalette.CreateBareButton();
-        stopBtn.Width = stopBtn.MinWidth = 16;
-        stopBtn.Height = stopBtn.MinHeight = 16;
+        stopBtn.Width = stopBtn.MinWidth = 34;
+        stopBtn.Height = stopBtn.MinHeight = 34;
         stopBtn.VerticalAlignment = VerticalAlignment.Center;
         stopBtn.Content = stopVisual;
         stopBtn.Click += (_, _) => model.Stop();
-        HoverTip.Attach(stopBtn, Loc.T("Badge_Stop"));
+        AutomationProperties.SetName(stopBtn, Loc.T("Badge_Stop"));
+        ToolTipService.SetToolTip(stopBtn, Loc.T("Badge_Stop"));
+        BindStopMotion(stopBtn, stopVisual);
 
         var capsuleRow = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 6,
-            Padding = new Thickness(10, 0, 4, 0),
+            Spacing = 8,
+            Padding = new Thickness(14, 0, 1, 0),
             VerticalAlignment = VerticalAlignment.Center,
         };
         capsuleRow.Children.Add(activityText);
         capsuleRow.Children.Add(stopBtn);
 
-        var capsuleHost = new Grid
+        capsuleHost = new Grid
         {
-            Height = 24,
-            MaxWidth = 300,
-            CornerRadius = new CornerRadius(12),
+            Height = CapsuleHeight,
+            CornerRadius = new CornerRadius(CapsuleHeight / 2),
+            Background = HudGlass.TintBrush(),
+            BorderBrush = HudGlass.RimBrush(),
+            BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        HudGlass.Dress(capsuleHost, 12);
+        // Only this pill needs the native blur. A run never needs its own desktop capture.
+        HudGlass.Register(capsuleHost, CapsuleHeight / 2);
         capsuleHost.Children.Add(capsuleRow);
 
         root.Children.Add(markBtn);
@@ -121,8 +143,12 @@ internal sealed class RunBadge : IDisposable
         scaleHost = new Canvas { Background = new SolidColorBrush(Colors.Transparent) };
         scaleHost.Children.Add(root);
         window.Content = scaleHost;
-        backdrop.UseLiquid(window, hwnd);
-        scaleHost.LayoutUpdated += (_, _) => UpdateBackdropShapes();
+        capsuleHost.SizeChanged += (_, _) =>
+        {
+            UpdateBackdropShapes();
+            if (visible && lastTarget is { } target) Dodge(target);
+        };
+        scaleHost.SizeChanged += (_, _) => UpdateBackdropShapes();
 
         model.StateChanged += OnModelChanged;
         OnModelChanged();
@@ -135,34 +161,65 @@ internal sealed class RunBadge : IDisposable
         if (visible) Place();
     }
 
+    // Size the hidden HWND and build reusable composition animations off the submit path.
+    public void Prepare()
+    {
+        if (prepared) return;
+        prepared = window.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            if (disposed || visible) return;
+            activityText.Text = Loc.T("Bar_Planning");
+            Place();
+            scaleHost.UpdateLayout();
+            UpdateBackdropShapes();
+            if (SkydiveMotion.Enabled) PrepareMotion();
+        });
+    }
+
     /// <summary>Shows the badge while the bar's run goes on and the bar is away; call whenever the bar shows or hides.</summary>
     public void Sync(bool? running = null)
     {
         var shouldShow = (running ?? model.Phase == HudPhase.Running) && !barVisible();
-        if (!shouldShow)
+        if (visible == shouldShow) return;
+        visible = shouldShow;
+        if (!visible)
         {
-            if (visible)
-            {
-                visible = false;
-                HudWin32.ShowWindow(hwnd, HudWin32.SW_HIDE);
-            }
+            slideTimer?.Stop();
+            lastTarget = null;
+            StopMotion();
+            Hidden?.Invoke();
+            HudWin32.ShowWindow(hwnd, HudWin32.SW_HIDE);
             return;
         }
 
-        activityText.Text = string.IsNullOrEmpty(model.Activity) ? Loc.T("Bar_Planning") : model.Activity;
-        if (!visible) Place();
-        visible = true;
+        UpdateText();
+        Place();
         window.AppWindow.Show(activateWindow: false);
-        HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, 0, 0, 0, 0,
+        // Place skips a window that did not move, and the bar raised itself since: back above the folding bar.
+        HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, 0, 0, 0, 0,
             HudWin32.SWP_NOMOVE | HudWin32.SWP_NOSIZE | HudWin32.SWP_NOACTIVATE | HudWin32.SWP_SHOWWINDOW);
         backdrop.OnShown();
         UpdateBackdropShapes();
+        StartMotion();
+        Shown?.Invoke();
     }
 
     void OnModelChanged()
     {
-        activityText.Text = string.IsNullOrEmpty(model.Activity) ? Loc.T("Bar_Planning") : model.Activity;
-        Sync();
+        if (!visible || model.Phase != HudPhase.Running || barVisible()) { Sync(); return; }
+        // Collapse a burst of streaming deltas into a single text layout.
+        if (textPending) return;
+        textPending = window.DispatcherQueue.TryEnqueue(() =>
+        {
+            textPending = false;
+            if (visible) UpdateText();
+        });
+    }
+
+    void UpdateText()
+    {
+        var next = string.IsNullOrEmpty(model.Activity) ? Loc.T("Bar_Planning") : model.Activity;
+        if (activityText.Text != next) activityText.Text = next;
     }
 
     /// <summary>The bar was given another place while it is away: the mark and its capsule go there.</summary>
@@ -173,9 +230,16 @@ internal sealed class RunBadge : IDisposable
         var bar = barFrame();
         var dpi = HudWin32.MonitorDpiAt(bar.X + bar.W / 2, bar.Y);
         var (wPx, hPx) = TargetPixelSize(dpi);
-        var x = bar.X + (bar.W - wPx) / 2;
-        var y = bar.Y;
-        HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, x, y, wPx, hPx, HudWin32.SWP_NOACTIVATE);
+        var work = HudPlacement.Work(bar.X + bar.W / 2, bar.Y);
+        var (x, y) = BarMove.Clamped(bar.X + (bar.W - wPx) / 2, bar.Y, wPx, hPx, work);
+        var px = scale * dpi / 96.0;
+        slideTimer?.Stop();
+        frame = (x, y, wPx, hPx, px);
+        var app = window.AppWindow;
+        var pos = app.Position;
+        var size = app.Size;
+        if (pos.X != x || pos.Y != y || size.Width != wPx || size.Height != hPx)
+            HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, x, y, wPx, hPx, HudWin32.SWP_NOACTIVATE);
         UpdateBackdropShapes();
     }
 
@@ -184,25 +248,20 @@ internal sealed class RunBadge : IDisposable
 
     void UpdateBackdropShapes()
     {
-        if (!visible || scaleHost.XamlRoot is not { } root) return;
+        if (disposed || scaleHost.XamlRoot is not { } root) return;
+        if (capsuleHost.ActualWidth <= 0) return;
+        if (regionKey == (scale * root.RasterizationScale, capsuleHost.ActualWidth)) return;
         var dpi = Math.Max(96u, HudWin32.GetDpiForWindow(hwnd));
         var (wPx, hPx) = TargetPixelSize(dpi);
         backdrop.SetShapes(HudGlass.Shapes(scaleHost, root.RasterizationScale), new System.Numerics.Vector2(wPx, hPx), root.RasterizationScale);
-    }
-
-    static UIElement BuildMarkVisual()
-    {
-        var path = Path.Combine(AppContext.BaseDirectory, "Assets", "companion-256.png");
-        if (!File.Exists(path)) path = Path.Combine(AppContext.BaseDirectory, "Assets", "OpenSkydive.png");
-        var host = new Grid { Width = 34, Height = 34, Background = new SolidColorBrush(Color.FromArgb(3, 0, 0, 0)), CornerRadius = new CornerRadius(17) };
-        if (File.Exists(path))
-            host.Children.Add(new Image { Source = new BitmapImage(new Uri(path)), Width = 34, Height = 34 });
-        return host;
+        ClipInput(scale * root.RasterizationScale);
     }
 
     public void Dispose()
     {
+        disposed = true;
         model.StateChanged -= OnModelChanged;
+        Sync(running: false);
         window.Close();
     }
 }

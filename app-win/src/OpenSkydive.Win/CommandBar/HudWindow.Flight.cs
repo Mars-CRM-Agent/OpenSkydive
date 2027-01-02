@@ -51,13 +51,14 @@ public sealed partial class HudWindow
         var w = view.ActualWidth > 0 ? view.ActualWidth : view.Width;
         var h = view.ActualHeight > 0 ? view.ActualHeight : 136;
         flightScale.CenterX = w / 2;
-        flightScale.CenterY = h / 2;
+        flightScale.CenterY = flight.IsFolding ? 44 : h / 2;
         flightScale.ScaleX = flightScale.ScaleY = scale;
+        if (view.IsHitTestVisible == flight.IsFolding) view.IsHitTestVisible = !flight.IsFolding;
         view.Opacity = Ramp(morph, 0.35, 0.85);
         scaleHost.Opacity = opacity;
         if (flightGlyph is { } glyph)
         {
-            glyph.Visibility = morph < 1 ? Visibility.Visible : Visibility.Collapsed;
+            glyph.Visibility = !flight.IsFolding && morph < 1 ? Visibility.Visible : Visibility.Collapsed;
             glyph.Opacity = 1 - Ramp(morph, 0.2, 0.6);
             Canvas.SetLeft(glyph, w / 2 * this.scale - glyph.Width / 2);
             Canvas.SetTop(glyph, h / 2 * this.scale - glyph.Height / 2);

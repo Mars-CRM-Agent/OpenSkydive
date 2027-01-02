@@ -24,7 +24,7 @@ internal sealed partial class OutputFloat : IDisposable
     const double TranscriptHeight = 230;
     const double PillInset = 16;
     /// <summary>RunBadge's height from the bar's top edge (RunBadge.BaseHeight): with the bar away the card goes under it.</summary>
-    const double BadgeReachDip = 96;
+    const double BadgeReachDip = RunBadge.BaseHeight;
 
     readonly HudModel model;
     readonly Func<(int X, int Y, int W, int H)> barFrame;

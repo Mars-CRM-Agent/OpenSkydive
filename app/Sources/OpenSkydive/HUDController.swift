@@ -70,10 +70,10 @@ final class HUDController {
         panel.onNewTask = { [weak self] in self?.model.newTask() }
         panel.onScale = { [weak self] steps in self?.scale(by: steps) }
         output = OutputFloat(model: model, settings: settings) { [weak self] in self?.cardBarFrame() ?? .zero }
-        output.barVisible = { [weak self] in self?.panel.isVisible ?? false }
+        output.barVisible = { [weak self] in self?.isVisible ?? false }
         output.keepOut = { [weak self] in self?.model.pointMarks.boardKeepOut }
         badge = RunBadge(model: model, settings: settings, openBar: { [weak self] in self?.show(listen: settings.iconClickListens) },
-                         barVisible: { [weak self] in self?.panel.isVisible ?? false })
+                         barVisible: { [weak self] in self?.isVisible ?? false })
         // Clicking elsewhere closes an idle bar, so it never keeps taking keys in the background. A notice that arrives
         // after the bar took the keys again (a slow ⌃Space: the cancelled hold hid it, the launcher reopened it) is stale.
         NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
@@ -102,52 +102,25 @@ final class HUDController {
             Task { @MainActor in self?.resize(scale: s) }
         }
         watchPlace()
-        model.onSideEnded = { [weak self] id, ok, text in self?.board.end(id: id, ok: ok, line: text) }
-        model.onStep = { [weak self] id, agent, point, label in
-            guard let self else { return }
-            self.companion.follow(id: id, agent: agent, point: point, label: label)
-            // A direct MCP agent (`mcp:<client>`) is always its own task; any other step while the bar
-            // runs is the bar's run (its planner or delegated agent), shown in the output card.
-            if self.model.phase == .running, !id.hasPrefix("mcp:"), !SideTasks.isSide(id) {
-                self.board.remove(id: id)
-                if let point { self.output.follow(point: point) }
-            } else {
-                self.board.step(id: id, agent: agent, line: label)
-            }
-        }
+        watchRun()
         model.openAccount = { [weak self] in SettingsView.request(.account); self?.onOpenSettings?() }
         model.openVoiceSettings = { [weak self] in SettingsView.request(.voice); self?.onOpenSettings?() }
         CreditsWatch.shared.openAccount = { [weak self] in SettingsView.request(.account); self?.onOpenSettings?() }
-        model.onRunStarted = { [weak self] in self?.collapse() }
-        model.onSteered = { [weak self] in self?.collapse() }
         // "退出" said to the bar (HUDModel+Exit.swift): the bar collapses; "quit OpenSkydive" quits.
         model.onExitVoice = { [weak self] quitApp in
             if quitApp { NSApp.terminate(nil) } else { self?.hide() }
         }
         model.onConsent = { [weak self] allowed in self?.consentChanged(allowed) }
-        model.onRunEnded = { [weak self] id in
-            if let id { self?.companion.dismiss(id: id, after: 1.8) }
-        }
     }
 
-    var isVisible: Bool { panel.isVisible }
-
-    /// A run starts or takes a correction: the bar steps aside for RunBadge (our mark and a talk capsule), in
-    /// voice mode too: listening goes on, the capsule shows what is heard, and its stop control stays in reach.
-    /// Summoning the bar again brings the field back, ready for typing (and listening too with listenOnOpen).
-    private func collapse() {
-        guard model.consent == nil else { return }
-        guard panel.isVisible else { badge.sync(running: true); return }
-        panel.orderOut(nil)
-        DockTile.show(open: false)
-        badge.sync(running: true)
-    }
+    /// A bar on its way into the running badge (HUDController+Run) is already away.
+    var isVisible: Bool { panel.isVisible && !flight.isFolding }
 
     /// A payment question brings the bar up without taking the keyboard (Return and Esc stay with the app in front);
     /// once it is agreed to, a bar that had stepped aside for the run does so again.
     private func consentChanged(_ allowed: Bool?) {
         guard let allowed else {
-            shownForConsent = !panel.isVisible
+            shownForConsent = !isVisible
             if shownForConsent { show(takeKey: false) }
             return
         }
