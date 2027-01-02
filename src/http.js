@@ -22,6 +22,7 @@ import { appFromUa, isGenericName } from "./client-name.js";
 import { Account } from "./account/index.js";
 import { applyProxy, rerouteProxy } from "./net/proxy.js";
 import { UsageLog } from "./telemetry/usage.js";
+import { CrashReports } from "./telemetry/crashes.js";
 import { deviceInfo } from "./telemetry/device.js";
 import { startTraces, startLifecycle } from "./telemetry/wire.js";
 import { Cloud } from "./account/cloud.js";
@@ -113,6 +114,11 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
   });
   rt.account.usage = rt.usage;
   rt.usage.start();
+  // Crash reports the apps wrote after a crash (src/telemetry/crashes.js): sent under the same switch.
+  rt.crashes = new CrashReports({ account: rt.account, dir: join(rt.cfg.logDir, "crash-reports"), log: rt.log });
+  rt.account.crashes = rt.crashes;
+  rt.usage.onState = () => rt.crashes.sync();
+  rt.crashes.start();
   rt.account.orders.resume(); // a checkout still waiting from before a restart
   rt.account.signin.resume(rt.account.links, rt.cfg.logDir); // sign-in links an earlier run left open
   proxied.then(() => rt.account.refresh())
