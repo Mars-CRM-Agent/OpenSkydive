@@ -264,16 +264,16 @@ public sealed partial class HudView : Grid
         taskRows = new StackPanel { Spacing = 8, Width = 560 };
 
         rootStack.Children.Add(barHost);
-        // The status row and its two cards share one cell: a card grows out of its capsule (DropdownMorph), drawn
-        // over the row, with the merged glass (GlassBlob) under it so the capsule label stays on top.
+        // The status row and its two cards share one cell: a card grows out of its capsule (DropdownMorph). The
+        // cards and the merged glass (GlassBlob) sit under the row, as on macOS: a card's frost over it blurred the label.
         var statusLayer = new Grid { Width = 560 };
         statusIdleRow.VerticalAlignment = VerticalAlignment.Top;
         var voiceCard = CreateVoiceMenu();
         statusLayer.Children.Add(voiceBlob.Host);
         statusLayer.Children.Add(agentBlob.Host);
-        statusLayer.Children.Add(statusIdleRow);
         statusLayer.Children.Add(voiceCard);
         statusLayer.Children.Add(agentMenuCard);
+        statusLayer.Children.Add(statusIdleRow);
         agentMorph = new DropdownMorph(agentMenuCard, agentMenuCard.Rows, statusLayer, agentBlob, () => agentPill, room => Room("agent", room));
         voiceMorph = new DropdownMorph(voiceCard, voiceCard.Rows, statusLayer, voiceBlob, () => voicePill, room => Room("voice", room));
         rootStack.Children.Add(statusLayer);

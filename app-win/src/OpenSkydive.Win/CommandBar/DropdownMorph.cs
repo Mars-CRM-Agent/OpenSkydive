@@ -11,7 +11,8 @@ namespace OpenSkydive.CommandBar;
 /// <c>e</c>, driven by a spring (open 0.42 s bounce 0.22, close 0.3 s bounce 0), sets the card's width and height
 /// (capsule → rows' natural size), corner (capsule half height → 18), drop (0 → capsule height + 8) and the rows'
 /// fade <c>max(0, 1.7e − 0.7)</c>. While it moves, capsule and card are drawn as one <see cref="GlassBlob"/> with a
-/// liquid neck between them; at rest each wears its own glass again.
+/// liquid neck between them; at rest each wears its own glass again. The capsule's chevron turns on its own spring
+/// (0.3 s, no bounce), so opening a card never has to rebuild the capsule.
 /// </summary>
 sealed class DropdownMorph
 {
@@ -22,7 +23,8 @@ sealed class DropdownMorph
     readonly GlassBlob blob;
     readonly Func<Button?> trigger;
     readonly Action<bool> onRoomNeeded;
-    readonly MorphSpring spring = new();
+    readonly MorphSpring spring = new(), turn = new();
+    RotateTransform chevron = new();
     Size natural;
     TimeSpan? lastFrame;
     bool hooked;
@@ -45,11 +47,15 @@ sealed class DropdownMorph
     /// <summary>True while the card is between capsule and rest: the capsule's own glass is off then.</summary>
     public bool Moving => !spring.Settled;
 
+    /// <summary>The transform for a new capsule's chevron, at the angle the old capsule's chevron had reached.</summary>
+    public RotateTransform NewChevron() => chevron = new RotateTransform { Angle = 180 * turn.Value };
+
     public void SetOpen(bool open)
     {
         if (spring.Target == (open ? 1 : 0)) return;
         if (open) { onRoomNeeded(true); card.Visibility = Visibility.Visible; Measure(); }
         spring.To(open ? 1 : 0, open ? 0.42 : 0.3, open ? 0.22 : 0, reduceMotion: !SkydiveMotion.Enabled);
+        turn.To(open ? 1 : 0, 0.3, 0, reduceMotion: !SkydiveMotion.Enabled);
         if (!hooked) { hooked = true; lastFrame = null; CompositionTarget.Rendering += OnFrame; }
         Apply();
     }
@@ -77,8 +83,10 @@ sealed class DropdownMorph
         var dt = lastFrame is { } last ? (now - last).TotalSeconds : 1 / 60.0;
         lastFrame = now;
         spring.Step(dt);
+        turn.Step(dt);
+        chevron.Angle = 180 * turn.Value;
         Apply();
-        if (!spring.Settled) return;
+        if (!spring.Settled || !turn.Settled) return;
         CompositionTarget.Rendering -= OnFrame;
         hooked = false;
         if (spring.Target == 0) onRoomNeeded(false);

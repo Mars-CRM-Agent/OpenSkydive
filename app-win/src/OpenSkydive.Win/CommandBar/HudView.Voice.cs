@@ -37,7 +37,7 @@ public sealed partial class HudView
     public void SetVoiceMenuOpen(bool open)
     {
         if (voiceMenuOpen == open) return;
-        if (open) { LocalVoiceModels.Shared.Refresh(); MarsVoice.Refresh(); SetAgentMenuOpen(false); }
+        if (open) { LocalVoiceModels.Shared.Refresh(); MarsVoice.Refresh(); agentMenuOpen = false; }
         voiceMenuOpen = open;
         Refresh();
     }
@@ -51,6 +51,11 @@ public sealed partial class HudView
             LocalVoiceModels.Shared.Refresh();
         }
         if (voiceMenuOpen) voiceMenuCard.Update();
+        if (voicePill is not null && (voiceMenuOpen || agentMenuOpen) != tipSuppressed)
+        {
+            tipSuppressed = voiceMenuOpen || agentMenuOpen;
+            HoverTip.Attach(voicePill, tipSuppressed ? "" : Loc.T("Bar_VoiceHelp"));
+        }
         voiceMorph.SetOpen(voiceMenuOpen);
         voiceMorph.Sync();
     }
@@ -62,6 +67,9 @@ public sealed partial class HudView
         onLayoutChanged();
     }
 
+    /// <summary>The Voice tip is off while a card is open: it would show over the card.</summary>
+    bool tipSuppressed;
+
     Button MakeVoicePill()
     {
         var local = LocalVoiceModels.ModelId(AppPrefs.Shared.SpeechEngine) is not null;
@@ -70,11 +78,12 @@ public sealed partial class HudView
             : CreateWaveformGlyph();
         var btn = ControlPalette.CreateBareButton();
         var text = Loc.Format("Bar_VoicePill", VoiceMenuCard.Title());
-        btn.Content = MakeMenuPill(icon, text, voiceMenuOpen, maxWidth: 300, textMax: 240);
+        btn.Content = MakeMenuPill(icon, text, voiceMorph, maxWidth: 300, textMax: 240);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, text);
         btn.Click += (_, _) => SetVoiceMenuOpen(!voiceMenuOpen);
         HoverTip.Attach(btn, Loc.T("Bar_VoiceHelp"));
-        btn.SizeChanged += (_, _) => agentMorph.Sync();
+        tipSuppressed = false;
+        btn.SizeChanged += (_, _) => { agentMorph.Sync(); voiceMorph.Sync(); };
         voicePill = btn;
         return btn;
     }
