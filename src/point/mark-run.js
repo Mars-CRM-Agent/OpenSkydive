@@ -8,7 +8,7 @@ import { notDoneClaim } from "../agent/verify.js";
 import { platformLook, readLook } from "./look.js";
 import { markOut, markScreen, wantsMark } from "./mark.js";
 import { boardLook } from "./board-mark.js";
-import { classicToItem, MARK_FIRST, EXPLAIN, requestOf, wantsStroke } from "./page-mark.js";
+import { classicToItem, MARK_FIRST, EXPLAIN, requestOf, requiresStroke } from "./page-mark.js";
 import { dropMarkState, gridOf, markState, noteLook } from "./mark-state.js";
 
 /** May this run draw on the screen? Its words ask for it, it carries point shots, or it follows a request that did (runs.js). */
@@ -76,7 +76,7 @@ export function markGap(run, answer) {
     ? "nothing is drawn on the screen in this request, and your answer says it is. Call mark_screen now to draw it (look true first if you have no picture of the screen)" : null;
   const left = (st.last?.left ?? []).filter((n) => SERIOUS.test(n));
   if (left.length) return `the marks are not right yet: ${left.slice(0, 4).join("; ")}. Call mark_screen once more with clear true and every item: shorter words, in free space, and printed words named with text`;
-  if (asked && st.board && !st.strokes && wantsStroke(said.join("\n"))) return "only words are drawn, and no mark shows what they are about. Call mark_screen with clear true, a rect or underline whose text is the printed words, and the same words as a text item";
+  if (asked && st.board && !st.strokes && requiresStroke(said.join("\n"))) return "only words are drawn, and no mark shows what they are about. Call mark_screen with clear true, a rect or underline whose text is the printed words, and the same words as a text item";
   if (asked && st.board && !st.texts && said.some((w) => EXPLAIN.test(w))) return "the user asked for your words on the screen as well, and only the marks are drawn. Call mark_screen with clear true, the same marks, and a text item with the short analysis (no x and y: it is placed beside the mark)";
   return null;
 }
