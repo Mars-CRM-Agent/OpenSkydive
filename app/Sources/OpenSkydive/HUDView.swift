@@ -14,6 +14,7 @@ struct HUDView: View {
     @ObservedObject var credits = CreditsWatch.shared
     /// Opens the Settings window (the gear capsule in the status row).
     var openSettings: () -> Void = {}
+    @EnvironmentObject private var tone: BackdropTone
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -60,8 +61,9 @@ struct HUDView: View {
                     // The prompt never shrinks: the listening line beside it takes only the room the prompt leaves.
                     Text("I'm all ears… or type").font(.system(size: 17, weight: .semibold)).fixedSize().hidden()
                     TextField(text: Binding(get: { model.text }, set: { model.typed($0) }),
-                              prompt: Text("I'm all ears… or type").foregroundStyle(.primary)) { EmptyView() }
+                              prompt: Text("I'm all ears… or type").foregroundStyle(tone.ink())) { EmptyView() }
                         .textFieldStyle(.plain)
+                        .foregroundStyle(tone.ink())
                         // A take streaming in, or the field taking focus, would leave the heard text selected: the caret goes after it.
                         .onChange(of: model.text) { Self.caretToEnd() }
                         .onChange(of: model.focusRequest) { Self.caretToEnd() }
@@ -72,7 +74,8 @@ struct HUDView: View {
                 }
                 if model.text.isEmpty {
                     ListeningLine(text: model.listeningLanguage, localModel: model.listeningLocalModel)
-                        .font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(tone.light ? AnyShapeStyle(tone.ink(0.72)) : AnyShapeStyle(.secondary))
                         .frame(maxWidth: .infinity, alignment: .trailing)
                         .layoutPriority(1)
                 }
@@ -80,12 +83,24 @@ struct HUDView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             VStack(alignment: .leading, spacing: 0) {
-                if let caption { Text(caption).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary) }
-                TextField(placeholder, text: $model.text)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 17, weight: .medium))
-                    .focused($focused)
-                    .onSubmit { model.submit() }
+                if let caption {
+                    Text(caption).font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(tone.light ? AnyShapeStyle(tone.ink(0.72)) : AnyShapeStyle(.secondary))
+                }
+                if tone.light {
+                    TextField(text: $model.text, prompt: Text(placeholder).foregroundStyle(tone.ink(0.68))) { EmptyView() }
+                        .textFieldStyle(.plain)
+                        .foregroundStyle(tone.ink())
+                        .font(.system(size: 17, weight: .medium))
+                        .focused($focused)
+                        .onSubmit { model.submit() }
+                } else {
+                    TextField(placeholder, text: $model.text)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 17, weight: .medium))
+                        .focused($focused)
+                        .onSubmit { model.submit() }
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -129,9 +144,9 @@ struct HUDView: View {
             Button(action: model.toggleListening) {
                 Image(systemName: "waveform")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(Color.primary).lightInk(tone)
                     .frame(width: 38, height: 38)
-                    .background(Circle().fill(Color.white.opacity(0.14)))
+                    .background(Circle().fill(tone.light ? Color.black.opacity(0.10) : Color.white.opacity(0.14)))
             }
             .buttonStyle(.plain)
             .help("Voice mode: keeps listening and runs what is meant for OpenSkydive until you stop it")
@@ -183,7 +198,7 @@ struct HUDView: View {
 
     private var settingsCapsule: some View {
         Button(action: openSettings) {
-            Image(systemName: "gearshape").pillDisc()
+            Image(systemName: "gearshape").lightInk(tone).pillDisc()
         }
         .buttonStyle(.plain)
         .help("Settings")
@@ -218,6 +233,7 @@ struct HUDView: View {
             Text(text).lineLimit(1).truncationMode(.middle)
                 .frame(maxWidth: fills ? .infinity : nil, alignment: .leading)
         }
+        .lightInk(tone)
         .pill()
     }
 

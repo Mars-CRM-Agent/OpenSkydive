@@ -28,6 +28,8 @@ final class OutputFloat {
     /// The factor the panel was last sized for; the content draws at it (ScaledContent).
     private let contentScale: PanelScale
     private let panel: OutputPanel
+    /// Desktop brightness behind the output card: dark ink over a light desktop, white over a dark one.
+    private let tone: BackdropTone
     /// The command bar's frame, or where it opens while it is away (HUDController): a result with no step
     /// on screen appears under it.
     private let barFrame: () -> NSRect
@@ -70,11 +72,14 @@ final class OutputFloat {
         panel.hidesOnDeactivate = false
         panel.isMovableByWindowBackground = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+        let tone = BackdropTone(watching: panel)
+        self.tone = tone
         let view = ScaledContent(scale: contentScale) {
             OutputCard(model: model, onClosedHeight: { [weak self] text, height in
                 // After this layout pass: resizing the panel inside it would lay the card out again at once.
                 DispatchQueue.main.async { self?.measuredClosed(text, height) }
             })
+                .environmentObject(tone)
                 .padding(Self.margin)
                 // Glass pixels are drawn by the compositor and would pass clicks through: this fill keeps the
                 // card clickable. It covers the card only, so the space beside a short line or under a short transcript stays click-through.
@@ -145,6 +150,7 @@ final class OutputFloat {
         quietUntil = Date().addingTimeInterval(0.3)
         panel.setFrame(f, display: true)
         panel.orderFrontRegardless()
+        tone.run(true)
         expiry.arm()
     }
 
@@ -185,6 +191,7 @@ final class OutputFloat {
     }
 
     private func vanish() {
+        tone.run(false)
         panel.orderOut(nil)
         model.outputSmall = false
         expiry.disarm()

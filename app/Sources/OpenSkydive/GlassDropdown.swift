@@ -34,6 +34,7 @@ struct GlassDropdown<Label: View, Rows: View>: View {
     @ViewBuilder var rows: (_ dismiss: @escaping () -> Void) -> Rows
 
     @Namespace private var glass
+    @EnvironmentObject private var tone: BackdropTone
     @State private var expansion: CGFloat = 0
     /// How far the card's hairline shows. On a timing of its own: SwiftUI evaluates a formula of `expansion` only at its
     /// ends, so the line would fade in from the start and cross the capsule while the two are one shape.
@@ -52,7 +53,7 @@ struct GlassDropdown<Label: View, Rows: View>: View {
     var body: some View {
         GlassMorph(spacing: gap + 6) {
             Button { isOpen.toggle() } label: {
-                label.font(Pill.font).padding(.horizontal, Pill.inset).frame(height: Pill.height).contentShape(Capsule())
+                label.font(Pill.font).lightInk(tone).padding(.horizontal, Pill.inset).frame(height: Pill.height).contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .darkGlass(in: Capsule())

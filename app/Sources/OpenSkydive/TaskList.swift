@@ -24,8 +24,6 @@ struct TaskList: View {
                 }
                 .frame(width: Pill.width)
             }
-            .onAppear { tone.run(true) }
-            .onDisappear { tone.run(false) }
             .transition(.opacity)
         }
     }

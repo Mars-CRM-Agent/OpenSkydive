@@ -8,6 +8,7 @@ import SwiftUI
 
 struct OutputCard: View {
     @ObservedObject var model: HUDModel
+    @EnvironmentObject private var tone: BackdropTone
     /// The closed card's laid-out height for the text it shows: OutputFloat sizes its panel by it, since
     /// `closedHeight` only estimates the wrap (CJK text wraps onto more lines than AppKit measures).
     var onClosedHeight: (String, CGFloat) -> Void = { _, _ in }
@@ -111,7 +112,8 @@ struct OutputCard: View {
                                         .fixedSize(horizontal: false, vertical: true)
                                     // Why voice feedback stayed silent for this run (signed out, no plan, offline).
                                     if let note = model.voiceNote {
-                                        Text(note).font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+                                        Text(note).font(.system(size: 13, weight: .medium))
+                                            .foregroundStyle(tone.light ? AnyShapeStyle(tone.ink(0.72)) : AnyShapeStyle(.secondary))
                                             .fixedSize(horizontal: false, vertical: true)
                                     }
                                 }
@@ -121,7 +123,7 @@ struct OutputCard: View {
                             }
                         }
                         // Running: light sweeps across the text, left to right (the rainbow is for listening only).
-                        .shimmer(model.phase == .running && !model.outputOpen)
+                        .shimmer(model.phase == .running && !model.outputOpen, ink: tone.ink())
                         if model.outputOpen { Spacer(minLength: 0) }
                     }
                     .padding(.vertical, Self.textInset)
@@ -135,12 +137,14 @@ struct OutputCard: View {
                 if model.offersVoiceSettings && !model.outputOpen { voiceSettings }
                 if let id = model.offersBrowser, !model.outputOpen { turnOn(id) }
                 if model.phase == .running {
-                    PillChevron(open: model.outputOpen).foregroundStyle(.secondary)
+                    PillChevron(open: model.outputOpen)
+                        .foregroundStyle(tone.light ? AnyShapeStyle(tone.ink(0.72)) : AnyShapeStyle(.secondary))
                 }
             }
             if model.outputOpen { transcript.padding(.bottom, Pill.inset) }
         }
         .font(Pill.font)
+        .lightInk(tone)
         .padding(.horizontal, Pill.inset)
         .frame(maxWidth: model.outputOpen ? .infinity : nil, alignment: .leading)
         .darkGlass(in: shape)
@@ -219,6 +223,7 @@ struct OutputCard: View {
     private var closeDisc: some View {
         Button(action: close) {
             Image(systemName: "xmark")
+                .lightInk(tone)
                 .scaleEffect(0.5 + 0.5 * glyph)
                 .opacity(glyph)
                 .animation(closing ? .easeOut(duration: 0.12) : nil, value: closing)

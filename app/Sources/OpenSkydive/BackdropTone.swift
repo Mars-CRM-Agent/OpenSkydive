@@ -42,6 +42,16 @@ final class BackdropTone: ObservableObject {
 
     /// The ink a word takes: dark over a light desktop, white over a dark one.
     func ink(_ alpha: Double = 1) -> Color { light ? Color(white: 0.08, opacity: alpha) : Color.white.opacity(alpha) }
+}
+
+extension View {
+    /// Applies dark ink only over a light desktop; leaves dark-desktop views completely untouched.
+    @ViewBuilder func lightInk(_ tone: BackdropTone, alpha: Double = 1) -> some View {
+        if tone.light { self.foregroundStyle(tone.ink(alpha)) } else { self }
+    }
+}
+
+extension BackdropTone {
 
     /// Light above 0.40 mean luminance, dark again below 0.28, so a desktop near the middle does not flicker.
     nonisolated static func next(light: Bool, luminance l: Double) -> Bool { light ? l > 0.28 : l > 0.40 }
