@@ -4,6 +4,7 @@
 //   openskydive queue --app com.microsoft.Excel -- node examples/excel-five-cursors.mjs
 // Every client calls `act` at once; the service runs plans of only write/chart/note/icon steps on
 // one Excel side by side, and each client's name labels its cursor on screen.
+import "../src/test-mac-only.js";
 import { execFileSync } from "node:child_process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";

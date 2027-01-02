@@ -14,10 +14,10 @@ import { join } from "node:path";
 import { liveSetup } from "./live-setup.js";
 import { reporter } from "./desk/report.js";
 
-const base = process.argv[2] || "http://127.0.0.1:18790";
+const base = process.argv[2] || process.env.OPENSKYDIVE_TEST_URL || "http://127.0.0.1:18790";
 const CALC = "com.apple.calculator";
 const EDIT = "com.apple.TextEdit";
-await liveSetup("test/e2e-concurrent.js", [CALC, EDIT]);
+await liveSetup("test/e2e-concurrent.js", [CALC, EDIT], { serve: !process.argv[2] });
 const dir = mkdtempSync(join(tmpdir(), "osd-e2e-"));
 const doc = join(dir, "openskydive-concurrent.txt");
 writeFileSync(doc, "");

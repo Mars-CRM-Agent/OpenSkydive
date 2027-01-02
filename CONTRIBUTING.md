@@ -38,7 +38,7 @@ Thanks for helping. Outside contributions are welcome: bug reports, benchmark re
 - Live tests (`test/e2e-*.js`, `bench/*`) drive real apps and the pointer. They wait their turn in a host-wide queue:
   reuse `test/live-setup.js` the way `test/e2e-http.js` does, so a script approves and starts its apps in the
   background and revokes those approvals on exit. Run a command that does not queue itself with
-  `openskydive queue -- <command>`.
+  `openskydive queue -- <command>`. To have them run on another Mac than the one you work at, see `docs/test-macs.md`.
 - Use invented text only. Never put screenshots, logs or files with personal data in an issue or pull request.
 - Say in the pull request which tests you ran and on which OS version.
 

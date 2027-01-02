@@ -20,7 +20,8 @@ test("a helper that exits with an error before opening its socket fails the call
   const x = make(socketPath(), {}, { launchHelper: exitedWith({ code: 1, signal: null, detail: "OSDNative failed to start: bind" }) });
   const t0 = Date.now();
   await assert.rejects(x.ax("A"), /native helper exited \(code 1\) before opening .*: OSDNative failed to start: bind/);
-  assert.ok(Date.now() - t0 < 1500, `took ${Date.now() - t0} ms`);
+  // Well before launchWaitMs (5 s); a loaded host took 1.9 s.
+  assert.ok(Date.now() - t0 < 4000, `took ${Date.now() - t0} ms`);
   assert.match(helperStatus().error, /exited \(code 1\)/);
 });
 

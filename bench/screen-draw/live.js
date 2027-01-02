@@ -9,6 +9,7 @@
 //   node bench/screen-draw/live.js --app /Applications/OpenSkydive.app --port 18931 --log <service log> --out <dir> \
 //     [--reps 5] [--only pelican,square] [--no-record]
 // The service is started by the caller (OPENSKYDIVE_LOG_DIR=<dir> node bin/openskydive.js serve --port <n>).
+import "../../src/test-mac-only.js";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";

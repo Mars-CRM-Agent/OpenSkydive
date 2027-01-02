@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { approve, listApproved, revoke } from "../src/executor/approvals.js";
 import { enterLiveQueue } from "../src/live-queue.js";
 
-const url = process.argv[2] || "http://127.0.0.1:18790/mcp";
+const url = process.argv[2] || `${process.env.OPENSKYDIVE_TEST_URL || "http://127.0.0.1:18790"}/mcp`;
 const ELECTRON = process.env.OSD_ELECTRON;
 if (!ELECTRON || !existsSync(ELECTRON)) throw new Error("set OSD_ELECTRON to an Electron.app");
 const app = "com.github.Electron";
@@ -23,7 +23,7 @@ const front = () => execFileSync("lsappinfo", ["front"]).toString().trim();
 const state = () => JSON.parse(readFileSync(STATE, "utf8"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-await enterLiveQueue("test/e2e-chat-target.js");
+await enterLiveQueue("test/e2e-chat-target.js", { serve: !process.argv[2] });
 const added = listApproved().includes(app) ? [] : [app].filter((id) => approve(id));
 const fixture = spawn(`${ELECTRON}/Contents/MacOS/Electron`, [join(dirname(fileURLToPath(import.meta.url)), "../bench/chat/fixture")],
   { env: { ...process.env, FIXTURE_STATE: STATE }, stdio: "ignore" });

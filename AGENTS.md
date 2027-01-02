@@ -53,9 +53,9 @@ reports whether the app is usable. Keep this true: do not make the executor depe
 - The app service listens on `127.0.0.1:18790` (`/mcp`, `/health`). On this host OpenSkydive.app hosts it (founder
   2026-12-15), so the service runs under the app's Accessibility and Screen Recording grants (`/health` ax_trusted true);
   the app opens at login and runs this checkout's service (`defaults read fun.brezza.openskydive.app serviceHome`).
-  After a change under `src/`, run `openskydive restart` (the app starts the service again within about 1 s; it waits for
+  `restart` always acts on this Mac's own service. After a change under `src/`, run `openskydive restart` (the app starts the service again within about 1 s; it waits for
   `/health` from the new process and prints its pid, start time and ax_trusted, so add no `sleep` or `curl /health`), then
-  `node test/e2e-http.js`. The LaunchAgent `fun.brezza.openskydive` is retired: never bootstrap or kickstart it, since a
+  `node test/e2e-http.js` (on a routed Mac it checks a service of this checkout on a test Mac, see Tests). The LaunchAgent `fun.brezza.openskydive` is retired: never bootstrap or kickstart it, since a
   launchd-started node may not post mouse events.
 - Tests: `npm test` (unit) uses fakes, temp dirs and port 0, so it runs any time, in parallel. Live tests (anything that
   drives real apps, the pointer, the approvals list or the service: `test/e2e-*.js`, `bench/*`) and `openskydive
@@ -68,6 +68,20 @@ reports whether the app is usable. Keep this true: do not make the executor depe
   A Mac a person works at (the founder's MBP) has its presence gate on (`~/.local/state/openskydive/queue-idle-s`,
   seconds; `src/presence.js`): `queue --app` runs there wait until nobody has used it that long. Never turn the gate
   off, or run a bench there outside the queue, to get a run through sooner.
+- **Mac tests that open windows or make sound run on a test Mac, never on the Mac the founder works at** (founder
+  2027-01-02). A Mac with `~/.local/state/openskydive/queue-route.json` sends every `openskydive queue -- <command>` and
+  every script that queues itself to its test Macs, which wait their turn in the host's own pool; while none is free
+  the run waits, and nothing falls back to this Mac. How it works, and the options below: `docs/test-macs.md`.
+  1. Write the command as before: `openskydive queue [--app <bundle id>] -- node shots.mjs out/`. The checkout (or, outside
+     one, the current folder) is copied over and every file the run wrote comes back to the same place here.
+  2. Name what else it needs: `--send <path>` for a file or folder outside the checkout, or ignored by git (a built
+     `.app`), that it reads or writes; `--need audio|audio-loopback|chatgpt|app:<name>`; `--env <NAME>`; `--serve` for a
+     service of this checkout (`OPENSKYDIVE_TEST_URL`).
+  3. Only when it cannot run there, `openskydive queue --local "<why>" -- <command>`; the reason is logged. Voice and
+     pointer-marking tests never run locally.
+  4. Do not run `osascript`, `open`, `screencapture` or a test copy of the app by hand for a test. A new live script calls
+     `liveSetup` or `enterLiveQueue` before it opens anything, or imports `src/test-mac-only.js` first.
+  `npm test`, builds and `openskydive restart` are not affected.
 - Every request must end with the executor's `reset()` (`turn_ended`, then `js_reset`). A turn that never ends keeps the
   Computer Use service's event taps on the app; a leaked binding keeps ScreenCaptureKit
   streams alive and loads WindowServer.

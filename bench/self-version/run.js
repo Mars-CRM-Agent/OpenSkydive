@@ -8,6 +8,7 @@
 //           microphone, no sound played), so recognition, the intent check and the run are the app's own
 //   node bench/self-version/run.js --service <dir> --provider openskydive-cloud-live --label after --out <dir> [--reps 3] [--only id,id] [--app <app>]
 // The account is this machine's own (OPENSKYDIVE_ACCOUNT_FILE names another). Run it on a test Mac inside its queue.
+import "../../src/test-mac-only.js";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

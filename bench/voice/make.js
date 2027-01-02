@@ -84,6 +84,7 @@ for (const v of voices) {
 }
 
 if (arg("record")) {
+  await import("../../src/test-mac-only.js"); // plays aloud
   const device = microphone(arg("record"));
   const volume = cappedVolume(arg("volume"));
   const before = execFileSync("osascript", ["-e", "output volume of (get volume settings)"]).toString().trim();

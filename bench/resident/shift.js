@@ -14,9 +14,9 @@ const target = process.env.TARGET || "MTLSAudioP:背景音乐";
 const readout = process.env.READOUT || "totalProgress";
 const toggle = process.env.TOGGLE ?? "Description: adsorb";
 const px = Number(process.env.PX || 17.7);
-await enterLiveQueue("bench/resident/shift.js");
+await enterLiveQueue("bench/resident/shift.js", { serve: !process.env.URL });
 const client = new Client({ name: "openskydive-bench", version: "0" }, { capabilities: {} });
-await client.connect(new StreamableHTTPClientTransport(new URL(process.env.URL || "http://127.0.0.1:18790/mcp")));
+await client.connect(new StreamableHTTPClientTransport(new URL(process.env.URL || `${process.env.OPENSKYDIVE_TEST_URL || "http://127.0.0.1:18790"}/mcp`)));
 const read = async () => {
   const r = await client.callTool({ name: "act", arguments: { app, steps: [{ wait: { ax_contains: readout } }], state: readout } });
   return JSON.parse(r.content[0].text).state.split("\n").find((l) => l.includes(readout))?.match(/\d+:\d{2}:\d{2}:\d{2}/)?.[0];

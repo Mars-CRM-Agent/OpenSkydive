@@ -155,6 +155,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const res = await rpc(JSON.parse(arg));
     console.log(JSON.stringify(res, null, 2));
   } else if (cmd === "test") {
+    await import("../../src/test-mac-only.js");
     await runTests();
   } else {
     console.log("Usage: node native/bin/osd-native-test.js <test | call '<json>'>");

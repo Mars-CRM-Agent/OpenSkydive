@@ -1,6 +1,6 @@
 // Screenshots for What's New (app/WhatsNew): one picture per update and interface language.
 //
-//   openskydive queue -- node app/whats-new-shots.js [--app <OpenSkydive.app>] [--only <slug>[,<slug>]] [--lang en,zh-Hans,zh-Hant]
+//   openskydive queue [--send app/build/OpenSkydive.app] -- node app/whats-new-shots.js [--app <OpenSkydive.app>] [--only <slug>[,<slug>]] [--lang en,zh-Hans,zh-Hant]
 //
 // For each update in app/WhatsNew/whats-new.json with a `shot` (the app's launch options, such as
 // ["--show", "settings", "--settings-tab", "general"]), it starts a copy of the built app (app/build/OpenSkydive.app
@@ -8,6 +8,7 @@
 // `screencapture -l`, and writes app/WhatsNew/<slug>.<lang>.webp (at most 1200 px wide, alpha kept).
 // The copy finds the running service and leaves the login item alone (scripted launches do); it never takes focus.
 // Run it in the live queue: the copy shows its windows on screen for a few seconds.
+import "../src/test-mac-only.js";
 import { spawn, execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

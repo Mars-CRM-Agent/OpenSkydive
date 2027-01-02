@@ -9,6 +9,7 @@
 // Run in the machine's GUI session (a process from ssh gets no Screen Recording), inside the live queue.
 //   node bench/narration/app-run.js --clips <dir> --account <account.json> --app <OpenSkydive.app|OpenSkydive.exe>
 //     --out <dir> [--rounds 5] [--port 18945] [--native-app <helper.app>] [--native-socket <path>]
+import "../../src/test-mac-only.js";
 import { mkdirSync, writeFileSync, readFileSync, appendFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
