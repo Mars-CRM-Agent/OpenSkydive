@@ -13,8 +13,11 @@ enum SpeechLanguage {
     /// Recognizer locale for a stored choice; nil only if the Speech framework supports no locale at all.
     static func locale(for choice: String) -> Locale? {
         if choice != automatic, let fixed = match(choice) { return fixed }
-        if let source = inputSourceLanguage(), let byInput = match(source) { return byInput }
-        return match(Locale.current.identifier) ?? match("en-US")
+        let picked = inputSourceLanguage().flatMap { match($0) } ?? match(Locale.current.identifier) ?? match("en-US")
+        if AppLanguage.running == "zh-Hant", picked?.language.languageCode?.identifier == "zh", let hant = match("zh-TW") {
+            return hant
+        }
+        return picked
     }
 
     /// Supported recognizer locales, sorted by their display name in the app's language.

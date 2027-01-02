@@ -5,12 +5,13 @@
 // returns null so the planner handles it as before.
 import { randomUUID } from "node:crypto";
 import { withContext } from "./thread.js";
+import { speechLang } from "./narrate.js";
 
 const APP_OR_ACTION = /计算器|計算機|\bcalculator\b|\bcalc\b|打开|开启|启动|切到|切换|写到|写入|填入|填到|填进|输入|打到|发给|发送|复制|粘贴|备忘录|记事本|微信|表格|单元格|浏览器|画|图|\b(?:open|launch|switch|type|write|enter|put|fill|paste|copy|send|notepad|notes|excel|word|browser|draw)\b/i;
 const UNIT_OR_WORD = /美元|人民币|欧元|英镑|日元|港币|元|块|毛|千米|公里|厘米|毫米|微米|米|英寸|英尺|寸|尺|千克|公斤|斤|两|克|磅|盎司|升|毫升|摄氏|华氏|度|小时|分钟|秒|年|月|周|星期|天|面积|周长|体积|速度|距离|时间|汇率|折合|换算|苹果|香蕉|方程|\b(?:km|cm|mm|kg|lb|oz|usd|cny|eur|gbp|mph|kph|celsius|fahrenheit|hours?|minutes?|seconds?|days?|years?|months?|weeks?|to)\b/i;
 
-const LEAD = /^(?:请问|请帮我|帮我|请|给我|麻烦|算一下|计算一下|算一算|求一下|求|计算|算|what(?:'s| is)|calculate|compute|evaluate|how much is)\s*/i;
-const TRAIL = /(?:\s*(?:等于多少|等于几|是多少|是几|得多少|得几|结果是多少|结果是几|等于|是|得|=|\?|？|。|!|！|呀|呢|啊|吗))+\s*$/;
+const LEAD = /^(?:请问|請問|请帮我|請幫我|帮我|幫我|请|請|给我|給我|麻烦|麻煩|算一下|计算一下|計算一下|算一算|求一下|求|计算|計算|算|what(?:'s| is)|calculate|compute|evaluate|how much is)\s*/i;
+const TRAIL = /(?:\s*(?:等于多少|等於多少|等于几|等於幾|是多少|是几|是幾|得多少|得几|得幾|结果是多少|結果是多少|结果是几|結果是幾|等于|等於|是|得|=|\?|？|。|!|！|呀|呢|啊|吗|嗎))+\s*$/;
 const MAX_EXP = 100;
 const MAX_DEC = 10;
 
@@ -215,7 +216,8 @@ export function directMath(instruction) {
   const val = parseExpr();
   if (!val || pos !== tokens.length) return null;
   const answer = formatRat(val);
-  const text = zhOf(instruction) ? `结果是 ${answer}。` : `${answer}.`;
+  const lang = speechLang(instruction);
+  const text = lang === "zh-Hant" ? `結果是 ${answer}。` : lang === "zh-Hans" ? `结果是 ${answer}。` : `${answer}.`;
   return { expr, answer, text };
 }
 

@@ -5,6 +5,8 @@ import { briefAnswer, speechLang } from "../src/agent/narrate.js";
 test("the spoken language follows the words, not the UI", () => {
   assert.equal(speechLang("打开计算器"), "zh-Hans");
   assert.equal(speechLang("打開計算機"), "zh-Hant");
+  assert.equal(speechLang("算一下 1+1", "zh-Hant"), "zh-Hant");
+  assert.equal(speechLang("打开计算器", "zh-Hant"), "zh-Hans");
   assert.equal(speechLang("open Calculator"), "en");
   assert.equal(speechLang("123", "zh-Hans"), "zh-Hans");
 });

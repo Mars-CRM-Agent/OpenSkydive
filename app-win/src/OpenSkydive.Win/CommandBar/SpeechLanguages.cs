@@ -38,7 +38,18 @@ public static class SpeechLanguages
 
     static IEnumerable<string> Candidates(string input)
     {
+        var wantHant = string.Equals(OpenSkydive.Win.Shell.Loc.CurrentLanguage, "zh-Hant", StringComparison.OrdinalIgnoreCase);
+        if (wantHant && input.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+        {
+            yield return "zh-Hant-TW";
+            yield return "zh-Hant";
+        }
         yield return input;
+        if (wantHant)
+        {
+            yield return "zh-Hant-TW";
+            yield return "zh-Hant";
+        }
         yield return CultureInfo.InstalledUICulture.Name;
         yield return CultureInfo.CurrentUICulture.Name;
         string? tag = null;

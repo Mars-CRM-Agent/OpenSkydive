@@ -4,6 +4,7 @@
 // 2. calcPrecedenceRefusal: Windows Calculator defaults to Standard mode, which evaluates left-to-right without
 //    operator precedence ("3+4*5=" -> 35 instead of 23) and ignores parentheses. Scientific mode obeys precedence.
 import { evalCalcInstruction } from "./math-direct.js";
+import { speechLang } from "./narrate.js";
 
 const CALC_ID = /com\.apple\.calculator|windowscalculator|calculatorapp\.exe|^calc(?:\.exe)?$|^calculator(?:\.app)?$|^计算器$|^計算機$/i;
 const WIN_CALC_ID = /windowscalculator|calculatorapp\.exe|^calc(?:\.exe)?$|^calculator$|^计算器$|^計算機$/i;
@@ -109,11 +110,13 @@ export function settleCalcAnswer(run, text) {
   const said = run.said?.at(-1) ?? run.instruction ?? "";
   const expected = evalCalcInstruction(said)?.answer ?? null;
   if (expected == null) return null;
-  const zh = /[\u3400-\u9fff]/.test(said);
+  const lang = speechLang(said);
   if (displayed !== expected) {
     return {
       ok: false,
-      text: zh ? `计算器显示的结果是 ${displayed}，与算式结果 ${expected} 不一致。` : `Calculator shows ${displayed}, which does not match ${expected}.`,
+      text: lang === "zh-Hant" ? `計算機顯示的結果是 ${displayed}，與算式結果 ${expected} 不一致。`
+        : lang === "zh-Hans" ? `计算器显示的结果是 ${displayed}，与算式结果 ${expected} 不一致。`
+        : `Calculator shows ${displayed}, which does not match ${expected}.`,
       error: "calculator mismatch",
       speak: true,
     };
@@ -121,7 +124,7 @@ export function settleCalcAnswer(run, text) {
   if (!hasDisplayNumber(text, displayed)) {
     return {
       ok: true,
-      text: zh ? `结果是 ${displayed}。` : `The result is ${displayed}.`,
+      text: lang === "zh-Hant" ? `結果是 ${displayed}。` : lang === "zh-Hans" ? `结果是 ${displayed}。` : `The result is ${displayed}.`,
       fixed: true,
       speak: true,
     };

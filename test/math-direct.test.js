@@ -36,6 +36,8 @@ test("directMath evaluates precedence, parentheses, decimals, percentages, squar
     if (want === null) assert.equal(r, null, `expected null for "${q}"`);
     else assert.equal(r?.answer, want, `for "${q}" got ${JSON.stringify(r)}`);
   }
+  assert.equal(directMath("計算 12 * 34 等於多少？")?.text, "結果是 408。");
+  assert.equal(directMath("计算 12 * 34 等于多少？")?.text, "结果是 408。");
 });
 
 test("directMath refuses Calculator requests, app actions, unit conversions, word problems and bare numbers", () => {
