@@ -5,6 +5,7 @@
 //
 //   node bench/with-app.js --app <built/OpenSkydive.app> -- <command...>
 //   node bench/with-app.js --recover
+import "../src/test-mac-only.js";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { constants, homedir } from "node:os";

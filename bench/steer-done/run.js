@@ -4,6 +4,7 @@
 //   node bench/steer-done/run.js <port> <scenario id> <out.jsonl> [label]
 // A result line: {scenario, label, ok (the run's own verdict), truth (the readback), false_fail, false_done, error_steered,
 // ms, turns, steers, final}. Words, documents and apps are made up (scenarios.js).
+import "../../src/test-mac-only.js";
 import { appendFileSync } from "node:fs";
 import { takeDir, dropDir } from "./takedir.js";
 import { DOCS, SCENARIOS, closeDocs } from "./scenarios.js";

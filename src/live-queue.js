@@ -18,8 +18,10 @@
 import { linkSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { constants } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { platform } from "./platform/index.js";
 import { idleGateSeconds, waitUntilIdle } from "./presence.js";
+import { LOCAL_ENV, localReason, rootOf, runOnTestMac, testMacRoute } from "./test-mac.js";
 
 export const QUEUE_DIR = process.env.OPENSKYDIVE_QUEUE_DIR || join(platform.stateDir(), "live-queue");
 export const HELD_ENV = "OPENSKYDIVE_QUEUE_HELD";
@@ -126,7 +128,10 @@ function heldByAncestor(dir, opts = {}) {
 
 // Waits until this process holds the queue; resolves a release function. Releases on exit, and
 // unless `signals` is false on SIGINT/SIGTERM/SIGHUP (then re-raises the signal).
-export async function enterLiveQueue(label, { dir = QUEUE_DIR, pollMs = 500, log = (m) => console.error(m), signals = true, startCacheMs = START_CACHE_TTL_MS, getStart = startOf, now = Date.now, killCheck = isPidAlive } = {}) {
+// On a host whose live tests go to a test Mac (test-mac.js), a script that calls this runs there instead, from its
+// start, and this process ends with its exit code; `here` keeps work on this Mac's own service (restart) here.
+// `serve`: there, the script gets a service of its own checkout.
+export async function enterLiveQueue(label, { here = false, serve = false, route = testMacRoute, away = runOnTestMac, leave = process.exit, dir = QUEUE_DIR, pollMs = 500, log = (m) => console.error(m), signals = true, startCacheMs = START_CACHE_TTL_MS, getStart = startOf, now = Date.now, killCheck = isPidAlive } = {}) {
   const cache = new Map();
   const seenFiles = new Map();
   const baseOpts = { cache, seenFiles, cacheMs: startCacheMs, getStart, now, killCheck };
@@ -138,6 +143,8 @@ export async function enterLiveQueue(label, { dir = QUEUE_DIR, pollMs = 500, log
     process.env[HELD_ENV] = ancestor.ticket;
     return () => { if (prev === undefined) delete process.env[HELD_ENV]; else process.env[HELD_ENV] = prev; };
   }
+  const to = here || dir !== QUEUE_DIR && route === testMacRoute ? null : route(label);
+  if (to) return leave(await away(to, [process.execPath, ...process.execArgv, ...process.argv.slice(1)], { serve }));
   mkdirSync(dir, { recursive: true });
   const myStart = normStart(getStart(process.pid));
   const checkOpts = { ...baseOpts, selfStart: myStart };
@@ -206,11 +213,24 @@ const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"];
 // the command exits, so a live run outside test/e2e-*.js needs no hand `trust allow` or revoke trap.
 // With --app, a host whose presence gate is on (src/presence.js) waits, holding the queue, until
 // nobody has used the machine for the gate's seconds before it approves or starts any app.
-export async function queueCommand(args, { dir = QUEUE_DIR, approvals, launch, os = platform, idleGate = idleGateSeconds, untilIdle = waitUntilIdle } = {}) {
+// On a host whose live tests go to a test Mac (test-mac.js) the command runs there. Only then these matter:
+// `--need <tag>` what the test Mac must have, `--send <path>` a file outside the checkout it reads or writes,
+// `--env <NAME>` a variable to pass on (OPENSKYDIVE_* and OSD_* always are), `--serve` a service of the checkout
+// beside it (OPENSKYDIVE_TEST_URL). `--local "<why>"` runs it on this Mac.
+export async function queueCommand(args, { route = testMacRoute, away = runOnTestMac, dir = QUEUE_DIR, approvals, launch, os = platform, idleGate = idleGateSeconds, untilIdle = waitUntilIdle } = {}) {
   const apps = [];
   let rest = args;
-  while (rest[0] === "--app" && rest[1]) {
-    try { apps.push(os.appId(rest[1])); } catch (e) { console.error(`openskydive queue: ${e.message}`); return 2; }
+  const lists = { "--need": [], "--send": [], "--env": [] };
+  let serve = false;
+  while (rest[0]?.startsWith("--") && rest[0] !== "--") {
+    const [opt, value] = rest;
+    if (opt === "--serve") { serve = true; rest = rest.slice(1); continue; }
+    if (!(opt === "--app" || opt === "--local" || lists[opt]) || !value || value === "--") { console.error(`openskydive queue: ${opt} ${value && value !== "--" ? "is not an option" : "needs a value"}`); return 2; }
+    if (opt === "--app") try { apps.push(os.appId(value)); } catch (e) { console.error(`openskydive queue: ${e.message}`); return 2; }
+    else if (opt === "--local") {
+      if (!localReason({ [LOCAL_ENV]: value })) { console.error("openskydive queue: --local needs the reason it must run on this Mac"); return 2; }
+      process.env[LOCAL_ENV] = value; // the command's own scripts stay here too
+    } else lists[opt].push(value);
     rest = rest.slice(2);
   }
   const cmd = rest[0] === "--" ? rest.slice(1) : rest;
@@ -222,9 +242,12 @@ export async function queueCommand(args, { dir = QUEUE_DIR, approvals, launch, o
     [...(h ? [h] : []), ...q].forEach((t, i) => console.log(`${t === h ? "running" : `waiting ${h ? i : i + 1}`}  pid ${t.pid}  since ${t.at}  ${short(t.label)}  (${t.cwd})`));
     return 0;
   }
+  const to = heldByAncestor(dir) || dir !== QUEUE_DIR && route === testMacRoute ? null : route(cmd.join(" "));
+  if (to) return away(to, cmd, { apps, needs: lists["--need"], send: lists["--send"], names: lists["--env"], serve });
+  if (serve) cmd.unshift(process.execPath, fileURLToPath(new URL("./test-mac-serve.js", import.meta.url)), rootOf(process.cwd()), "--");
   const { spawn, execFileSync } = await import("node:child_process");
   // The wrapper outlives its child: signals go to the child, and the ticket goes when the child exits.
-  const release = await enterLiveQueue(cmd.join(" "), { dir, signals: false });
+  const release = await enterLiveQueue(cmd.join(" "), { dir, signals: false, here: true });
   if (apps.length) await untilIdle(idleGate());
   const unapprove = apps.length ? await approveApps(apps, approvals, launch ?? os.startInBackground ?? ((id) => execFileSync("open", ["-g", "-b", id]))) : null;
   if (unapprove?.refused) { unapprove(); release(); return 2; }

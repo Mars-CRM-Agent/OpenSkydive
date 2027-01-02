@@ -32,7 +32,7 @@ for (let rep = 1; rep <= reps; rep++) {
     for (const tool of tools) {
       if (done.has(`${agent}|${model}|${tool}|${task.name}|${rep}`)) continue;
       const env = model ? { ...process.env, [ENV[agent]]: model } : process.env;
-      const r = spawnSync("openskydive", ["queue", "--app", task.app, "--", process.execPath, once, "--agent", agent, "--tool", tool, "--task", task.name, "--rep", String(rep), "--out", out], { encoding: "utf8", env });
+      const r = spawnSync("openskydive", ["queue", "--app", task.app, ...(model ? ["--env", ENV[agent]] : []), "--", process.execPath, once, "--agent", agent, "--tool", tool, "--task", task.name, "--rep", String(rep), "--out", out], { encoding: "utf8", env });
       process.stdout.write((r.stdout || "").split("\n").filter((l) => l.startsWith("{")).join("\n") + "\n");
       if (r.status) process.stderr.write(r.stderr.slice(-500));
     }

@@ -6,6 +6,7 @@
 //   openskydive queue --app com.apple.calculator -- node bench/asr/e2e.js --app <OpenSkydive.app> --label after \
 //     --engine x-asr-zh-en --port 18911 --clips <a.wav>,<b.wav> --reps 3 --json <file>
 // The engine is set for the test copy only (an argument-domain default), never in the user's settings.
+import "../../src/test-mac-only.js";
 import { execFileSync } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";

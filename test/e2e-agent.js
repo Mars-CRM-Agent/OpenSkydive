@@ -13,11 +13,11 @@ import { liveSetup } from "./live-setup.js";
 import { reporter } from "./desk/report.js";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
-const base = arg("base", "http://127.0.0.1:18790");
+const base = arg("base", process.env.OPENSKYDIVE_TEST_URL || "http://127.0.0.1:18790");
 const provider = arg("provider");
 const rounds = Number(arg("rounds", 1));
 const app = "com.apple.calculator";
-await liveSetup("test/e2e-agent.js", [app]);
+await liveSetup("test/e2e-agent.js", [app], { serve: !process.argv.includes("--base") });
 const TASKS = [
   ["In Calculator, compute 17 × 23 and tell me the result.", "391"],
   ["Use the Calculator app to work out 144 divided by 12.", "12"],

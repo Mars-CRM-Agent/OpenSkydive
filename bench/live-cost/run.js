@@ -6,6 +6,7 @@
 //   node bench/live-cost/run.js --account <account.json on this machine> [--reps 1] [--only 0,2] [--port 18951]
 //     [--out file.json] [--trace 1] [--fresh] [--reset]
 // A live test: run it inside the host queue (openskydive queue --app <bundle ids> -- node bench/live-cost/run.js ...).
+import "../../src/test-mac-only.js";
 import { spawn, execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, copyFileSync, rmSync } from "node:fs";
 import { join } from "node:path";

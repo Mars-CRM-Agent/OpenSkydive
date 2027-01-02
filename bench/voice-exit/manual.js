@@ -13,6 +13,7 @@
 // test Mac's running service on 18790 is the installed app's, an older build (it answered the build 920 runs).
 // The test copy gets its own launcher, stop and voice keys, so the test Mac's installed OpenSkydive ignores them.
 //   node bench/voice-exit/manual.js --app <OpenSkydive.app> --bar <bar> --keys <keys> --label after --reps 1 --out r.json
+import "../../src/test-mac-only.js";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";

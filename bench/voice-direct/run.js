@@ -14,6 +14,7 @@
 // windows are closed before the take, so an early open starts the app rather than finding it running.
 //   node bench/voice-direct/run.js --dir <takes dir> --port <n> --mode text|typed|direct [--engine mars] [--reps 5]
 //     [--only temu,calc] [--json out.json] [--label name] [--kill notepad,calculatorapp,mspaint] [--close-tabs 1]
+import "../../src/test-mac-only.js";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_KILL, cleanup as end, closeTabs, pids as running, readback } from "./host.js";

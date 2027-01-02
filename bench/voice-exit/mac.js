@@ -7,6 +7,7 @@
 // process of it may remain. Run it on a test Mac inside its desktop lease, e.g.
 //   node bench/voice-exit/mac.js --app /tmp/osd-after/OpenSkydive.app --bar /tmp/bar --label after --reps 3 --out r.json
 // Only exit words and harmless requests are spoken: every take is a real instruction to the agent.
+import "../../src/test-mac-only.js";
 import { execFileSync, spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
