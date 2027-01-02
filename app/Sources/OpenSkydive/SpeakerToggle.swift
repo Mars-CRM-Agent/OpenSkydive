@@ -5,10 +5,11 @@ import SwiftUI
 struct SpeakerToggle: View {
     let model: HUDModel
     @ObservedObject var settings: AppSettings
+    @EnvironmentObject private var tone: BackdropTone
 
     var body: some View {
         Button(action: model.toggleVoiceFeedback) {
-            Image(systemName: settings.speakReplies ? "speaker.wave.2" : "speaker.slash").pillDisc()
+            Image(systemName: settings.speakReplies ? "speaker.wave.2" : "speaker.slash").lightInk(tone).pillDisc()
         }
         .buttonStyle(.plain)
         .help(settings.speakReplies ? "Voice feedback is on: click to mute" : "Voice feedback is off: click to turn it on")

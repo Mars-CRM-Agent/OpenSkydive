@@ -15,6 +15,7 @@ final class HUDController {
     let settings: AppSettings
     let panel: HUDPanel
     let flight = PanelFlight()
+    private let tone: BackdropTone
     /// The factor the panel was last sized for; the content draws at it (ScaledContent).
     private let contentScale: PanelScale
     /// The run's result, floating where the run acted rather than under the bar.
@@ -58,7 +59,8 @@ final class HUDController {
         panel.hidesOnDeactivate = false
         panel.isMovableByWindowBackground = !settings.barLocked
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-        let tone = BackdropTone(watching: panel) // the task rows' ink over the desktop behind the bar
+        let tone = BackdropTone(watching: panel) // ink over the desktop behind the bar
+        self.tone = tone
         let view = ScaledContent(scale: contentScale) {
             HUDView(model: model, supervisor: supervisor, board: board, openSettings: { [weak self] in self?.onOpenSettings?() }).environmentObject(tone)
         }
@@ -158,6 +160,7 @@ final class HUDController {
         panel.allowsKey = takeKey
         if !takeKey, panel.isKeyWindow { panel.resignKey() }
         panel.orderFrontRegardless()
+        tone.run(true)
         if takeKey { panel.makeKey(); model.focusRequest += 1 }
         if let target { flight.launch(panel, to: target) }
         DockTile.show(open: true)
@@ -170,6 +173,7 @@ final class HUDController {
 
     /// Closes the bar; one opened from the Dock flies back into the Dock tile.
     func hide() {
+        tone.run(false)
         flight.land(panel) { [panel, weak self] in
             panel.orderOut(nil)
             CreditsWatch.shared.barClosed()
