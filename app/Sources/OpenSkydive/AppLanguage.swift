@@ -33,7 +33,8 @@ extension AppLanguage {
 
     static func answering<T>(_ lang: String?, _ body: () -> T) -> T {
         guard let lang, ["en", "zh-Hans", "zh-Hant"].contains(lang) else { return body() }
-        return $answer.withValue(lang, operation: body)
+        let effective = (running == "zh-Hant" && lang == "zh-Hans") ? "zh-Hant" : lang
+        return $answer.withValue(effective, operation: body)
     }
 
     /// The answer's locale; the interface's own when they are the same table (it keeps the user's region).

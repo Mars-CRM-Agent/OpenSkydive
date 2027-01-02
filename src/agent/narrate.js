@@ -5,15 +5,20 @@
 
 const ANSWER_MAX = 60; // CJK characters of the answer spoken (about 12 s); Latin text gets twice as many characters
 const TRAD = /[開關這為們說話請幫裡後點時麼個來對發會還應該經過圖書寫訊號網頁圖檔錄視聽讀變體與從見計].*/;
+const SIMP = /[开关这为们说话请帮里后点时么个来对发会还应该经过图书写讯号网页图档录视听读变体与从见计]/;
 
 const LANGS = new Set(["zh-Hans", "zh-Hant", "en"]); // the languages spoken
 
 export const hasCJK = (s) => /[\u3400-\u9fff]/.test(String(s ?? ""));
 
-/** The language spoken back: the user's words decide; `fallback` (the app's) only for words with no letters. */
+/** The language spoken back: the user's words decide; `fallback` (the app's) breaks ties on shared CJK or non-letter text. */
 export function speechLang(text, fallback = "en") {
   const s = String(text ?? "");
-  if (hasCJK(s)) return TRAD.test(s) ? "zh-Hant" : "zh-Hans";
+  if (hasCJK(s)) {
+    if (TRAD.test(s)) return "zh-Hant";
+    if (fallback === "zh-Hant" && !SIMP.test(s)) return "zh-Hant";
+    return "zh-Hans";
+  }
   if (/[A-Za-z]/.test(s)) return "en";
   return LANGS.has(fallback) ? fallback : "en";
 }

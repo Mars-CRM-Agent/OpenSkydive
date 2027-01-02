@@ -43,6 +43,7 @@ public static class Loc
     public static TResult Answering<TResult>(string? lang, Func<TResult> body)
     {
         var table = lang switch { "en" => "en-US", "zh-Hans" => "zh-Hans", "zh-Hant" => "zh-Hant", _ => null };
+        if (table == "zh-Hans" && CurrentLanguage == "zh-Hant") table = "zh-Hant";
         if (table is null || table == CurrentLanguage) return body();
         var before = _answer;
         _answer = table;
