@@ -27,13 +27,11 @@ public sealed partial class HudWindow
             Visibility = Visibility.Collapsed,
         };
         scaleHost.Children.Add(flightGlyph);
-        // Each flight step moves the window; the desktop copy under the glass moves in the same frame, or it trails
-        // the window by up to a 33 ms tick and the bar smears the desktop as it flies.
+        // The live blur shows during a flight (HudBackdrop.SetFlight): a captured desktop frame trails a moving window.
         return new PanelFlight(FlightLook, (x, y) =>
         {
             HudWin32.SetWindowPos(hwnd, 0, x, y, 0, 0,
                 HudWin32.SWP_NOSIZE | HudWin32.SWP_NOZORDER | HudWin32.SWP_NOACTIVATE);
-            backdrop.Follow();
         });
     }
 
@@ -64,7 +62,8 @@ public sealed partial class HudWindow
             Canvas.SetLeft(glyph, w / 2 * this.scale - glyph.Width / 2);
             Canvas.SetTop(glyph, h / 2 * this.scale - glyph.Height / 2);
         }
-        // A render transform does not raise LayoutUpdated: keep the blurred backdrop inside the shrinking shapes.
+        // The backdrop is outside the XAML content, so it fades with the bar here, apart from the glyph.
+        backdrop.SetFlight(flight.IsLanding || morph < 1 || opacity < 1, view.Opacity * opacity);
         UpdateBackdropShapes();
     }
 
