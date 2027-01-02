@@ -2,6 +2,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { asq, exec, osascript, resolveHomePath } from "./sh.js";
+import { wideNewlines } from "../newlines.js";
 
 const NUMBERS = "com.apple.Numbers";
 const PAGES = "com.apple.Pages";
@@ -86,6 +87,7 @@ export async function runPages(args = {}, { run = exec } = {}) {
   const action = String(args.action ?? "").toLowerCase();
   if (action !== "write_document") return { text: "error: action must be write_document" };
   if (typeof args.text !== "string" || !args.text.length) return { text: "error: text is required" };
+  args = { ...args, text: wideNewlines(args.text) };
   // Build AppleScript string with explicit `return` for line breaks so paragraphs render cleanly.
   const parts = args.text.replace(/\r\n/g, "\n").split("\n").map(asq).join(" & return & ");
   const forceNew = args.new_document === true;
@@ -112,6 +114,7 @@ export async function runTextEdit(args = {}, { run = exec, home } = {}) {
   const action = String(args.action ?? "").toLowerCase();
   if (action !== "write_document") return { text: "error: action must be write_document" };
   if (typeof args.text !== "string") return { text: "error: text is required" };
+  args = { ...args, text: wideNewlines(args.text) };
   if (args.save_path) {
     let target;
     try { target = resolveHomePath(args.save_path, { ...(home && { home }), searchDesktop: true }); } catch (e) { return { text: `error: ${e.message}` }; }

@@ -7,6 +7,7 @@ import { controlSteps } from "./control-keys.js";
 import { singleEvalText } from "./calc.js";
 import { neverOpened, neverOpenedText } from "../executor/highrisk.js";
 import { webTarget } from "./weblink.js";
+import { wideNewlines } from "./newlines.js";
 export { openWeb } from "./weblink.js";
 export { browserPlan } from "./browser.js";
 import { penLines } from "../engine.js";
@@ -168,6 +169,7 @@ export function unescapeNewlines(text) {
   const end = KEYS_AT_END.exec(text);
   if (end && !end[1].includes("\\t")) return end[1].replaceAll("\\n", "\n") + end[2].replaceAll("\\t", "\t").replaceAll("\\n", "\n");
   if (!text.includes("\\n") || text.includes("\\t")) return text;
+  if (wideNewlines(text) !== text) return wideNewlines(text);
   if (text.endsWith("\\n") || text.split("\\n").length >= 3) return text.replaceAll("\\n", "\n");
   return text;
 }
