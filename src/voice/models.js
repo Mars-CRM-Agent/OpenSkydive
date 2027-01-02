@@ -21,8 +21,8 @@ export function hotwordList(text) {
 }
 
 export class VoiceModels {
-  constructor({ dir, runtime = runtimeFor(), catalog = MODELS, log = () => {}, worker = WORKER, idleMs = 10 * 60_000 }) {
-    Object.assign(this, { dir, runtime, catalog, log, workerPath: worker, idleMs });
+  constructor({ dir, runtime = runtimeFor(), catalog = MODELS, log = () => {}, worker = WORKER, idleMs = 10 * 60_000, sttUrl = null }) {
+    Object.assign(this, { dir, runtime, catalog, log, workerPath: worker, idleMs, sttUrl });
     this.jobs = new Map();
     this.worker = null;
   }
@@ -36,7 +36,22 @@ export class VoiceModels {
     writeFileSync(join(this.dir, "custom.json"), JSON.stringify(list, null, 2));
   }
 
-  entries() { return [...this.catalog.map((m) => ({ ...m, builtin: true })), ...this.custom()]; }
+  entries() {
+    const base = [...this.catalog.map((m) => ({ ...m, builtin: true })), ...this.custom()];
+    // The HTTP STT model (fork 2027-01-01): visible when sttUrl is set, no download or sherpa-runtime needed.
+    if (this.sttUrl) {
+      base.push({
+        id: "http",
+        name: "HTTP STT (remote)",
+        detail: "Speech recognition on a remote HTTP front (voice-api)",
+        languages: ["zh", "en"],
+        builtin: false,
+        http: true,
+        size: 0,
+      });
+    }
+    return base;
+  }
   entry(id) { return this.entries().find((e) => e.id === id) ?? null; }
   modelDir(e) { return e.path ?? join(this.dir, "models", e.id); }
   runtimeDir() { return join(this.dir, "runtime", this.runtime?.id ?? "none"); }
@@ -57,6 +72,12 @@ export class VoiceModels {
       active: this.worker?.id ?? null,
       models: this.entries().map((e) => {
         const job = this.jobs.get(e.id);
+        // The HTTP model (fork 2027-01-01): no local files, always "installed", no detection needed.
+        if (e.http) {
+          return { id: e.id, name: e.name, detail: e.detail ?? "", languages: e.languages ?? [], size: 0,
+            builtin: false, recommended: false, badge: "Remote", accuracy: 0, speed: 0, punctuation: false, brand: null, url: null, path: null, installed: true, streaming: false,
+            state: "idle", progress: 0, error: null };
+        }
         return { id: e.id, name: e.name, detail: e.detail ?? "", languages: e.languages ?? [], size: e.size ?? 0,
           builtin: !!e.builtin, recommended: !!e.recommended, badge: e.badge ?? null, accuracy: e.accuracy ?? 0, speed: e.speed ?? 0, punctuation: !!e.punctuation, brand: e.brand ?? null, url: e.url ?? null, path: e.path ?? null, installed: !job && !!detectModel(this.modelDir(e), e.engine), streaming: e.engine ? e.engine === "online" : detectModel(this.modelDir(e))?.mode !== "offline",
           state: job?.state ?? "idle", progress: job?.progress ?? 0, error: job?.error ?? e.error ?? null };
@@ -68,6 +89,8 @@ export class VoiceModels {
   install(id) {
     const e = this.entry(id);
     if (!e) throw new Error(`unknown voice model: ${id}`);
+    // The HTTP model (fork 2027-01-01): no download needed, it runs on a remote front.
+    if (e.http) return;
     if (!this.runtime) throw new Error("local voice models are not supported on this platform");
     if (this.jobs.get(id)?.state === "downloading") return;
     const job = { state: "downloading", progress: 0, error: null, abort: new AbortController() };
@@ -159,6 +182,8 @@ export class VoiceModels {
   async ready(id, { hotwords = "" } = {}) {
     const e = this.entry(id);
     if (!e) throw new Error(`unknown voice model: ${id}`);
+    // The HTTP model (fork 2027-01-01): no worker needed, it uses the HTTP adapter directly.
+    if (e.http) throw new Error(`voice model ${e.name} runs on a remote HTTP front, not a local worker`);
     const found = detectModel(this.modelDir(e), e.engine);
     if (!found || !this.runtimeInstalled()) throw new Error(`voice model ${e.name} is not installed`);
     const words = found.hotwords ? hotwordList([...EXIT_HOTWORDS, hotwords].join(",")) : ""; // the exit words first (asr-text.js)

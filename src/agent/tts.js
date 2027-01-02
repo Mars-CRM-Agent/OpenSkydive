@@ -119,6 +119,11 @@ export class SpokenLines {
       if (byok) return this.speakGemini(run, text, { gen, apiKey: byok });
       return this.unavailable(run, this.offReason ?? "unavailable");
     }
+    // The HTTP front (fork 2027-01-01): with cfg.agent.ttsUrl / OPENSKYDIVE_TTS_URL set, the line is
+    // synthesized there instead of through the account's speech route — no account, no credits. The queue,
+    // supersede, cooldown and the voice events below are the same; without the URL nothing changes here.
+    const ttsUrl = this.runs.rt?.cfg?.agent?.ttsUrl;
+    if (ttsUrl) return this.speakHttp(run, text, { gen, ttsUrl });
     if (!account?.token || !api) {
       if (byok) return this.speakGemini(run, text, { gen, apiKey: byok });
       return this.unavailable(run, "signed_out");
@@ -169,6 +174,45 @@ export class SpokenLines {
     }
   }
 
+  // The HTTP front (voice-api on the Mac Studio): POST {text, voice, lang}, answered with raw PCM16 LE
+  // mono and its rate in the X-Sample-Rate header. {pcm: base64, rate}, or {error} like the other routes.
+  async httpSpeech(ask, ttsUrl) {
+    let res;
+    try {
+      res = await this.fetch(ttsUrl, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(ask),
+        signal: AbortSignal.timeout(30_000),
+      });
+    } catch { return { error: "network" }; }
+    if (!res.ok) return { error: speechError(res.status) };
+    try {
+      const pcm = Buffer.from(await res.arrayBuffer());
+      if (!pcm.length) return { error: "speech_failed" };
+      return { pcm: pcm.toString("base64"), rate: Number(res.headers.get("x-sample-rate")) || 24000 };
+    } catch { return { error: "network" }; }
+  }
+
+  // One line through the HTTP front, as the account route's audio reaches the apps: the same voice events,
+  // one generation per line, so playing, barge-in, echo filter and mute are the same.
+  async speakHttp(run, text, { gen = null, ttsUrl }) {
+    const voiceOut = this.runs.voice;
+    const fill = gen != null;
+    if (fill && voiceOut.isFlushed?.(run, gen)) return;
+    const voice = speechVoice(this.runs.rt?.cfg?.agent?.voice);
+    const asked = this.now();
+    const got = await this.httpSpeech({ text, ...(voice && { voice }), lang: /[\u3400-\u9fff]/.test(text) ? "zh-CN" : "en" }, ttsUrl);
+    if (got.error) return this.unavailable(run, got.error);
+    if (fill && voiceOut.isFlushed?.(run, gen)) return;
+    this.log(`tts: run ${run} first audio ${this.now() - asked} ms after the line was asked`);
+    if (!fill) voiceOut.hearRun(run, { serverContent: { outputTranscription: { text } } });
+    if (fill) voiceOut.fill(run, gen, got.pcm, got.rate);
+    else voiceOut.hearRun(run, { serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: `audio/pcm;rate=${got.rate}`, data: got.pcm } }] } } });
+    if (!fill) voiceOut.hearRun(run, { serverContent: { turnComplete: true } });
+    this.log(`tts: run ${run} spoke via the HTTP front at ${got.rate} Hz`);
+  }
+
   // Direct Gemini TTS API for a BYOK live run whose Live session returned text without audio (no system voice).
   async speakGemini(run, text, { gen = null, apiKey }) {
     const voiceOut = this.runs.voice;
@@ -214,6 +258,12 @@ export class SpokenLines {
   }
 
   async whole(ask) {
+    // The HTTP front answers a whole line the same way (fork 2027-01-01): raw PCM16 + X-Sample-Rate.
+    const ttsUrl = this.runs.rt?.cfg?.agent?.ttsUrl;
+    if (ttsUrl) {
+      const got = await this.httpSpeech(ask, ttsUrl);
+      return got.error ? got : { audio: got.pcm, rate: got.rate };
+    }
     const account = this.runs.rt?.account;
     const api = this.runs.rt?.cfg?.account?.api;
     if (!account?.token || !api) return { error: "signed_out" };

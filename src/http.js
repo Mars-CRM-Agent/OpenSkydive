@@ -28,6 +28,7 @@ import { Cloud } from "./account/cloud.js";
 import { accountRoute, accountCallback } from "./account/routes.js";
 import { VoiceModels } from "./voice/models.js";
 import { voiceRoute, voiceUpgrade } from "./voice/routes.js";
+import { SPEECH } from "./voice/speech-log.js";
 import { audioUpgrade } from "./agent/audio.js";
 import { doctorLines } from "./executor/native/doctor.js";
 import { guidesRoute } from "./guides.js";
@@ -132,7 +133,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
   rt.points.brain = () => runs.pointBrain(); // point shots sent to "the model" go to the planner (src/point/)
   if (traces) runs.subscribe((ev) => traces.event(ev));
   rt.lifecycle = startLifecycle(rt, { version: VERSION, check: () => doctorLines(rt.cfg.executor) });
-  const voice = new VoiceModels({ dir: process.env.OPENSKYDIVE_VOICE_DIR || join(platform.stateDir(), "voice"), log: (m) => rt.log(m) });
+  const voice = new VoiceModels({ dir: process.env.OPENSKYDIVE_VOICE_DIR || join(platform.stateDir(), "voice"), log: (m) => rt.log(m), sttUrl: rt.cfg?.agent?.sttUrl });
   const payKey = consentKey(process.env.OPENSKYDIVE_LOG_DIR || undefined); // shared by payment and high-risk consent UI
   const started = new Date().toISOString();
   serviceHost.state(); // read the parent while it lives (#224)
@@ -204,7 +205,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
     if (!auth.ok) { socket.end("HTTP/1.1 401 Unauthorized\r\n\r\n"); return; }
     if (auth.kind === "client") { socket.end("HTTP/1.1 403 Forbidden\r\n\r\n"); return; }
     const log = (m) => rt.log(m);
-    if (!voiceUpgrade(req, socket, url, voice, log, rt.account, (loud) => { runs.warmGate?.(); if (loud) runs.gateAhead?.loud(); }) && !audioUpgrade(req, socket, url, runs, log, { voice })) socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
+    if (!voiceUpgrade(req, socket, url, voice, log, rt.account, (loud) => { runs.warmGate?.(); if (loud) runs.gateAhead?.loud(); }, SPEECH, rt.cfg?.agent?.sttUrl) && !audioUpgrade(req, socket, url, runs, log, { voice })) socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
   });
   // Another program on the port: say so and exit with PORT_IN_USE, so the app picks a free port
   // (ServiceSupervisor) instead of restarting into the same wall.

@@ -69,7 +69,7 @@ export async function checkIntent(runs, text, options = {}) {
   // Its lead was opened from a partial, and the whole take is talk: the app opened for it is closed again.
   if (!verdict.instruction && early) runs.early.release(early, "the take was left out").catch(() => {});
   const how = verdict.gate?.model ? ` (live gate ${verdict.gate.model}, ${verdict.gate.tries} ${verdict.gate.tries > 1 ? "tries" : "try"}${verdict.ahead ? `, asked ahead ${verdict.gate.ms}ms` : ""})${callTime(verdict.gate.time)}` : "";
-  rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${how}${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${before ? ` (after a held take ${heldMs}ms old)` : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);
+  rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${how}${verdict.text !== undefined && verdict.text !== text.trim() ? ` (rewritten)` : ""}${before ? ` (after a held take ${heldMs}ms old)` : ""}${verdict.joined ? ` (joined with the take before)` : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""} — "${text.trim()}"`);
   const { gate: _g, ahead: _a, ...out } = verdict;
   return out;
 }
