@@ -163,7 +163,17 @@ fn scroll_screen(win: &Win, (x, y): (i32, i32), direction: &str, pages: f64) -> 
 }
 
 pub fn type_text(win: &Win, text: &str) -> Reply {
-    let f = focus_of(hwnd(win.hwnd));
+    let top = hwnd(win.hwnd);
+    let mut f = focus_of(top);
+    // A freshly started editor (e.g. Windows 11 Notepad) can expose its top-level frame briefly
+    // before its edit child receives focus; wait up to 500 ms for a child control to settle.
+    if f == top {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(500);
+        while f == top && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(40));
+            f = focus_of(top);
+        }
+    }
     match kind(f) {
         Kind::Chromium => brief_focus::type_text(win, text),
         k => {
