@@ -42,7 +42,8 @@ test("guard: an asked stop ends the recorder with SIGINT and finds nothing left 
   const f = fake("ok");
   const control = {};
   const run = guard({ parent: process.pid, maxS: 60, cmd: process.execPath, args: [f.script], openRecordings: f.openRecordings, ...quick, control });
-  setTimeout(() => control.stop("asked (SIGINT)"), 500);
+  while (!(await f.openRecordings()).size) await new Promise((ok) => setTimeout(ok, 20)); // ready for SIGINT, as in the next test
+  control.stop("asked (SIGINT)");
   const r = await run;
   assert.equal(r.code, 0);
   assert.match(r.reason, /asked \(SIGINT\)/);
