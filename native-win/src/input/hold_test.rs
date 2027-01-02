@@ -85,3 +85,37 @@ fn a_window_that_does_not_answer_gets_nothing() {
     assert!(keys.try_recv().is_err(), "a key was sent");
     post(h, WM_CLOSE, 0, 0).unwrap();
 }
+
+#[test]
+fn edit_readback_verifies_typed_text_and_reports_incomplete() {
+    const ES_MULTILINE: u32 = 0x0004;
+    const ES_READONLY: u32 = 0x0800;
+    let spawn_edit = |extra_style: u32| {
+        let (tx, rx) = channel();
+        std::thread::spawn(move || unsafe {
+            let h = CreateWindowExW(
+                WINDOW_EX_STYLE(0), w!("EDIT"), w!(""),
+                WINDOW_STYLE(ES_MULTILINE | extra_style),
+                0, 0, 200, 100, None, None, None, None,
+            ).unwrap();
+            tx.send(h.0 as isize).unwrap();
+            let mut m = MSG::default();
+            while GetMessageW(&mut m, None, 0, 0).as_bool() {
+                if m.message == WM_CLOSE { break; }
+                let _ = TranslateMessage(&m);
+                let _ = DispatchMessageW(&m);
+            }
+            let _ = DestroyWindow(h);
+        });
+        HWND(rx.recv().unwrap() as *mut _)
+    };
+
+    let writable = spawn_edit(0);
+    post::text(writable, "Run 1: hello 冷启动").unwrap();
+    post(writable, WM_CLOSE, 0, 0).unwrap();
+
+    let readonly = spawn_edit(ES_READONLY);
+    let err = post::text(readonly, "should not land").unwrap_err();
+    assert!(err.starts_with("incomplete:"), "{err}");
+    post(readonly, WM_CLOSE, 0, 0).unwrap();
+}

@@ -4,12 +4,15 @@
 use super::coords::pack;
 use super::hold::{post, posted, taken, with_mods};
 use super::keyname::{Key, Mod, Spec};
-use super::surface::client;
+use super::surface::{self, client};
 use std::thread::sleep;
-use std::time::Duration;
-use windows::Win32::Foundation::HWND;
+use std::time::{Duration, Instant};
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{MapVirtualKeyW, VkKeyScanW, MAPVK_VK_TO_VSC};
 use windows::Win32::UI::WindowsAndMessaging::*;
+
+const ES_PASSWORD: u32 = 0x0020;
+const EM_GETSEL: u32 = 0x00B0;
 
 const MK_LBUTTON: usize = 0x01;
 const MK_RBUTTON: usize = 0x02;
@@ -73,29 +76,145 @@ pub fn wheel(h: HWND, x: i32, y: i32, direction: &str, notches: u32) -> Result<(
     Ok(())
 }
 
+fn is_readable_edit(h: HWND) -> bool {
+    let cls = surface::class(h);
+    if !(cls.eq_ignore_ascii_case("Edit") || cls.starts_with("RichEdit")) {
+        return false;
+    }
+    let style = unsafe { GetWindowLongW(h, GWL_STYLE) } as u32;
+    (style & ES_PASSWORD) == 0
+}
+
+fn read_edit_text(h: HWND) -> Option<String> {
+    let mut len = 0usize;
+    if unsafe { SendMessageTimeoutW(h, WM_GETTEXTLENGTH, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG, 1000, Some(&mut len)) }.0 == 0 {
+        return None;
+    }
+    let mut buf = vec![0u16; len + 2];
+    let mut copied = 0usize;
+    if unsafe {
+        SendMessageTimeoutW(h, WM_GETTEXT, WPARAM(len + 1), LPARAM(buf.as_mut_ptr() as isize), SMTO_ABORTIFHUNG, 1000, Some(&mut copied))
+    }.0 == 0 {
+        return None;
+    }
+    Some(String::from_utf16_lossy(&buf[..copied.min(buf.len())]))
+}
+
+fn selection_len(h: HWND) -> usize {
+    let (mut start, mut end) = (0u32, 0u32);
+    let mut r = 0usize;
+    let ok = unsafe {
+        SendMessageTimeoutW(
+            h, EM_GETSEL,
+            WPARAM(&mut start as *mut u32 as usize),
+            LPARAM(&mut end as *mut u32 as isize),
+            SMTO_ABORTIFHUNG, 500, Some(&mut r),
+        )
+    }.0 != 0;
+    if ok && end >= start { (end - start) as usize } else { 0 }
+}
+
+fn normalize_newlines(s: &str) -> String {
+    s.replace("\r\n", "\n").replace('\r', "\n")
+}
+
+fn post_char(h: HWND, c: char) -> Result<(), String> {
+    match c {
+        '\n' => keyed(h, 0x0D),
+        '\r' => Ok(()),
+        '\t' => keyed(h, 0x09),
+        c => {
+            let mut b = [0u16; 2];
+            for u in c.encode_utf16(&mut b) {
+                post(h, WM_CHAR, *u as usize, 1)?;
+            }
+            Ok(())
+        }
+    }
+}
+
 /// Text as WM_CHAR, one per UTF-16 unit (surrogate pairs in order), `\n` and `\t` as keys, each
-/// with the text around it in order (settle). Returns once the target has taken the text, so that a key
-/// chord sent next is not read after its modifiers are gone (hold.rs).
+/// with the text around it in order (settle). For standard Edit and RichEdit controls, probes with
+/// the first character so a freshly started editor does not drop the leading characters, then reads
+/// the control back to verify that every character landed.
 pub fn text(h: HWND, s: &str) -> Result<(), String> {
-    let (mut n, before) = (0, posted());
-    for c in s.chars() {
-        match c {
-            '\n' => keyed(h, 0x0D)?,
-            '\r' => {}
-            '\t' => keyed(h, 0x09)?,
-            c => {
-                let mut b = [0u16; 2];
-                for u in c.encode_utf16(&mut b) {
-                    post(h, WM_CHAR, *u as usize, 1)?;
+    if s.is_empty() {
+        return Ok(());
+    }
+    let before = if is_readable_edit(h) { read_edit_text(h).map(|t| normalize_newlines(&t)) } else { None };
+    if let Some(before_text) = before {
+        let want = normalize_newlines(s);
+        let sel_len = selection_len(h);
+        let mut chars = want.chars();
+        if let Some(first) = chars.next() {
+            if sel_len == 0 {
+                let deadline = Instant::now() + Duration::from_secs(2);
+                let mut accepted = false;
+                while Instant::now() < deadline {
+                    let b0 = posted();
+                    post_char(h, first)?;
+                    taken(h, posted().wrapping_sub(b0), Duration::from_secs(2));
+                    let changed = |t: Option<String>| t.is_some_and(|v| normalize_newlines(&v) != before_text);
+                    if changed(read_edit_text(h)) {
+                        accepted = true;
+                        break;
+                    }
+                    sleep(Duration::from_millis(40));
+                    if changed(read_edit_text(h)) {
+                        accepted = true;
+                        break;
+                    }
+                    sleep(Duration::from_millis(80));
+                }
+                if !accepted {
+                    return Err(format!(
+                        "incomplete: target edit control did not accept the first of {} characters ({})",
+                        want.chars().count(), surface::class(h)
+                    ));
+                }
+            } else {
+                post_char(h, first)?;
+            }
+            let (mut n, before_rest) = (0usize, posted());
+            for c in chars {
+                post_char(h, c)?;
+                n += 1;
+                if n % 64 == 0 {
+                    sleep(Duration::from_millis(4));
                 }
             }
+            taken(h, posted().wrapping_sub(before_rest), Duration::from_secs(5));
+            let expected_min = before_text.chars().count().saturating_sub(sel_len) + want.chars().count();
+            let check = || {
+                let got = read_edit_text(h).map(|t| normalize_newlines(&t));
+                let ok = got.as_deref().is_some_and(|a| a.contains(&want) && a.chars().count() >= expected_min);
+                (ok, got)
+            };
+            let (mut ok, mut got) = check();
+            if !ok {
+                sleep(Duration::from_millis(120));
+                (ok, got) = check();
+            }
+            if !ok {
+                let base = before_text.chars().count().saturating_sub(sel_len);
+                let added = got.as_deref().map_or(0, |a| a.chars().count().saturating_sub(base));
+                return Err(format!(
+                    "incomplete: typed {} of {} characters into {}",
+                    added, want.chars().count(), surface::class(h)
+                ));
+            }
         }
+        return Ok(());
+    }
+    let (mut n, before_posted) = (0, posted());
+    for c in s.chars() {
+        post_char(h, c)?;
         n += 1;
         if n % 64 == 0 {
             sleep(Duration::from_millis(4));
         }
     }
-    taken(h, posted().wrapping_sub(before), Duration::from_secs(5));
+    taken(h, posted().wrapping_sub(before_posted), Duration::from_secs(5));
     Ok(())
 }
 
