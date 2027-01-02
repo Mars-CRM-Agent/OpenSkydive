@@ -7,6 +7,7 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 
 ### Improvements
 
+- **Lighter glass edges**: the command bar, its buttons, menus and cards now have one fine, even edge instead of a thick bevel with bright corners on Windows and a dark outline on the Mac. (macOS and Windows)
 - **Tasks start and finish sooner**: OpenSkydive plans the first step while it checks whether your sentence holds several tasks, and a typed task no longer pauses before it starts on a computer with many apps. (macOS and Windows)
 - On Windows, typing, keys and clicks reach an app without the 2 to 3 seconds of waiting before them. In Calculator, Escape and Enter now work in the background, and its buttons are pressed directly.
 - A sentence with several tasks starts about half a second sooner, and is split into its tasks more reliably. Spoken tasks connect to the hosted model while you are still speaking. (macOS and Windows)

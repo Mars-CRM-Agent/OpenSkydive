@@ -222,7 +222,7 @@ struct OutputCard: View {
                 .scaleEffect(0.5 + 0.5 * glyph)
                 .opacity(glyph)
                 .animation(closing ? .easeOut(duration: 0.12) : nil, value: closing)
-                .pillDisc()
+                .pillDisc(edge: apart)
                 .glassID("close", in: glass)
         }
         .buttonStyle(.plain)

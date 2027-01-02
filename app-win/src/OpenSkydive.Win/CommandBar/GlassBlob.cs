@@ -5,6 +5,7 @@ using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
+using OpenSkydive.Design.Glass;
 using Windows.Foundation;
 using Windows.UI;
 
@@ -36,13 +37,10 @@ sealed class GlassBlob
         shape.FillBrush = fillBrush;
         rim = compositor.CreateLinearGradientBrush();
         rim.MappingMode = CompositionMappingMode.Absolute;
-        // The same stops as HudGlass.RimBrush: light at the top, faint down the sides, light again at the bottom.
-        rim.ColorStops.Add(compositor.CreateColorGradientStop(0f, Color.FromArgb(64, 255, 255, 255)));
-        rim.ColorStops.Add(compositor.CreateColorGradientStop(0.35f, Color.FromArgb(26, 166, 166, 166)));
-        rim.ColorStops.Add(compositor.CreateColorGradientStop(0.65f, Color.FromArgb(26, 166, 166, 166)));
-        rim.ColorStops.Add(compositor.CreateColorGradientStop(1f, Color.FromArgb(43, 255, 255, 255)));
+        foreach (var (color, offset) in GlassBrushes.DarkRimStops)
+            rim.ColorStops.Add(compositor.CreateColorGradientStop((float)offset, color));
         shape.StrokeBrush = rim;
-        shape.StrokeThickness = 1;
+        shape.StrokeThickness = (float)GlassBrushes.DarkRimWidth;
         visual.Shapes.Add(shape);
         visual.IsVisible = false;
         ElementCompositionPreview.SetElementChildVisual(Host, visual);

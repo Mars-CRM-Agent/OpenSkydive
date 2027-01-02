@@ -35,6 +35,9 @@ struct GlassDropdown<Label: View, Rows: View>: View {
 
     @Namespace private var glass
     @State private var expansion: CGFloat = 0
+    /// How far the card's hairline shows. On a timing of its own: SwiftUI evaluates a formula of `expansion` only at its
+    /// ends, so the line would fade in from the start and cross the capsule while the two are one shape.
+    @State private var cardEdge: Double = 0
     /// Measured at rest, never per frame: the trigger in window coordinates (for clicks), its size in the
     /// dropdown's own coordinates (for the card) and the rows' natural size. The two trigger values differ
     /// when the bar is drawn scaled (ScaledContent): a card sized from the window frame grew past the capsule.
@@ -67,7 +70,7 @@ struct GlassDropdown<Label: View, Rows: View>: View {
         .onChange(of: isOpen) { _, now in animate(now) }
         .onDisappear {
             removeMonitors()
-            if isOpen || expansion > 0 { isOpen = false; expansion = 0; onRoomNeeded(false) }
+            if isOpen || expansion > 0 { isOpen = false; expansion = 0; cardEdge = 0; onRoomNeeded(false) }
         }
     }
 
@@ -91,7 +94,7 @@ struct GlassDropdown<Label: View, Rows: View>: View {
             // Glass pixels are drawn by the compositor and pass clicks through; this near-clear fill keeps them.
             .background(Color.black.opacity(0.01))
             .clipShape(shape)
-            .darkGlass(in: shape)
+            .darkGlass(in: shape, edge: cardEdge)
             .glassID("card", in: glass)
             .offset(y: (triggerSize.height + gap) * expansion)
             .allowsHitTesting(isOpen)
@@ -127,6 +130,7 @@ struct GlassDropdown<Label: View, Rows: View>: View {
         let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let spring: Animation = reduce ? .easeInOut(duration: 0.12)
             : open ? .spring(duration: 0.42, bounce: 0.22) : .spring(duration: 0.3, bounce: 0)
+        withAnimation(open && !reduce ? .easeOut(duration: 0.14).delay(0.2) : .easeOut(duration: 0.06)) { cardEdge = open ? 1 : 0 }
         withAnimation(spring, completionCriteria: .logicallyComplete) {
             expansion = open ? 1 : 0
         } completion: {

@@ -42,9 +42,7 @@ public sealed partial class GlassSurface : Grid
 
     /// <summary>
     /// A XAML brush that draws the whole glass body (the command bar's refractive liquid glass) in place of the
-    /// Composition fill; the sheen and shadow layers stay on top. While it is refractive liquid glass (not a drag's plain
-    /// fill) the rim layers (hairline, inset, side rim) hide: that brush draws its own rim one pixel inside the bounds
-    /// where these sit, and the two read as a double outline with a grey ring outside the glass.
+    /// Composition fill; the rim, sheen and shadow layers stay on top.
     /// </summary>
     public Brush? BodyBrush
     {
@@ -53,7 +51,6 @@ public sealed partial class GlassSurface : Grid
         {
             backdropHost.Background = value;
             backdrop.IsVisible = value is null;
-            foreach (var rim in new[] { inset, hairline, sideRim }) rim.Opacity = value is WinUI.Composition.Hlsl.LiquidGlassBrush ? 0 : 1;
         }
     }
 
@@ -211,14 +208,8 @@ public sealed partial class GlassSurface : Grid
                     var mid = spec.SheenMid is { A: > 0 } m ? m : top with { A = 0 };
                     sheen.Background = GlassBrushes.Gradient(true, (top, 0), (top with { A = 0 }, 0.45), (mid, 0.5), (bottom with { A = 0 }, 0.55), (bottom, 1));
                 }
-                hairline.BorderThickness = new Thickness(1);
-                hairline.BorderBrush = GlassBrushes.Gradient(true, (spec.Hairline, 0), (spec.SideRim, 0.35), (spec.SideRim, 0.65), (spec.Reflection, 1));
-                if (spec.InsetTop is { } insetTop && spec.InsetBottom is { } insetBottom)
-                {
-                    inset.BorderThickness = new Thickness(1);
-                    inset.BorderBrush = GlassBrushes.Gradient(true,
-                        (insetTop, 0), (insetTop with { A = 0 }, 0.08), (insetBottom with { A = 0 }, 0.92), (insetBottom, 1));
-                }
+                hairline.BorderThickness = new Thickness(PixelSafe(GlassBrushes.DarkRimWidth));
+                hairline.BorderBrush = GlassBrushes.DarkRim();
                 break;
 
             case GlassRimStyle.AccentCapsule:

@@ -28,11 +28,11 @@ extension View {
     }
 
     /// A round control as tall as a capsule (the gear, the output's close).
-    func pillDisc() -> some View {
+    func pillDisc(edge: Double = 1) -> some View {
         self.font(Pill.font)
             .frame(width: Pill.height, height: Pill.height)
             .contentShape(Circle())
-            .darkGlass(in: Circle())
+            .darkGlass(in: Circle(), edge: edge)
     }
 }
 

@@ -25,6 +25,7 @@ effective pixel (DIP). Rules shared by every screen (units, fonts, icons, glass,
 | Size | 560 × 56 pt capsule (radius 28) | `HUDView.swift:40-42` |
 | Insets | Leading 22 pt, trailing 8 pt; children 12 pt apart | `HUDView.swift:33-39` |
 | Surface | Dark glass: tint white 0.16 at opacity 0.78, dark colour scheme in both system appearances. Over an empty backdrop it composites to **#272727** (measured) | `Glass.swift:18-21` |
+| Edge | One inside hairline, 0.75 pt (never under one physical pixel), top to bottom: white 0.50, grey 0.82 at 0.27 (14 %), grey 0.65 at 0.14 (35-65 %), white 0.31. No bevel light, inner shade or drop shadow | `Glass.swift` `GlassEdge`; Windows `GlassBrushes.DarkRimStops` |
 | Input type | 17 pt medium; text white; placeholder measured **#686868** on #272727 | `HUDView.swift:65-67` |
 | Caption (above input) | 11 pt semibold, secondary; measured **#747474**; no gap to the input line | `HUDView.swift:63-64` |
 | Mic button | 38 pt circle, fill white 0.14 (measured **#454545**), glyph `waveform` 15 pt semibold, white | `HUDView.swift:100-106` |
