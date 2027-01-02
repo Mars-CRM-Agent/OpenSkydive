@@ -50,7 +50,7 @@ final class HUDModel: ObservableObject {
         menuOpen = !menusNeedingRoom.isEmpty
         expanded = menuOpen
     }
-    private var streaming = false
+    private(set) var streaming = false
     /// Under "I'm all ears…": the language, or what became of the last take (sent or left out).
     @Published var listeningLanguage = "" { didSet { listeningLocalModel = nil } }
     /// The on-device model hearing the take while the line is "Listening · <model> · on this computer" (set after the line).
@@ -73,7 +73,8 @@ final class HUDModel: ObservableObject {
     let supervisor: ServiceSupervisor
     let settings: AppSettings
     /// `(agentID, agentName, screenPoint, stepDescription)` for every acting agent.
-    var onStep: ((String, String, CGPoint?, String) -> Void)?
+    /// The last value: a step of this bar's own active run, not of another client's.
+    var onStep: ((String, String, CGPoint?, String, Bool) -> Void)?
     /// Passes the active agent id for this command bar's run when it finishes.
     var onRunEnded: ((String?) -> Void)?
     /// A task beside the bar's own ended (SideTasks.swift): its agent id, whether it is done, and its result.
@@ -379,19 +380,21 @@ final class HUDModel: ObservableObject {
         // Step events drive the on-screen cursors for every agent, including direct MCP clients and
         // runs started by other callers; only this bar's own active run updates `activity`.
         if case .step(let run, let agentID, let agent, let app, let action, let label, let point) = event {
+            if let run, ended.contains(run) { return } // a step that was on its way when its run ended moves no cursor
             let line = Self.describe(action: action, app: app, label: label)
             let name = Self.displayAgent(agent)
             let key = agentID ?? name
+            let own = phase == .running && mine(run)
             sideTasks.step(run: run, agentID: key)
             if let run, phase != .running, run != runID, run != lastRunID, !ended.contains(run) {
                 foreign.insert(run)
                 if foreign.count > 200 { foreign.removeAll() }
-            } else if let run, mine(run), phase == .running {
+            } else if run != nil, own {
                 activeAgentID = key
                 activity = line
                 note(line)
             }
-            onStep?(key, name, point, line)
+            onStep?(key, name, point, line, own)
             return
         }
         if case .final(let run, let ok, let text, _, _) = event, let id = sideTasks.ended(run) { onSideEnded?(id, ok, text); return }

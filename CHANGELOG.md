@@ -10,7 +10,7 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 - **Tasks start and finish sooner**: OpenSkydive plans the first step while it checks whether your sentence holds several tasks, and a typed task no longer pauses before it starts on a computer with many apps. (macOS and Windows)
 - On Windows, typing, keys and clicks reach an app without the 2 to 3 seconds of waiting before them. In Calculator, Escape and Enter now work in the background, and its buttons are pressed directly.
 - A sentence with several tasks starts about half a second sooner, and is split into its tasks more reliably. Spoken tasks connect to the hosted model while you are still speaking. (macOS and Windows)
-- **See which agent goes where**: on Windows, each agent's cursor now leaves the running badge in its own colour and flies to where it works. The badge and its Stop button are larger, and the badge moves aside when a step lands under it. (Windows) (#432)
+- **See which agent goes where**: each agent's cursor now leaves the running badge in its own colour and flies to where it works. The badge and its Stop button are larger, the command bar folds into the badge when a task starts, and the badge moves aside when a step lands under it. (macOS and Windows) (#432)
 
 ### Fixed
 
