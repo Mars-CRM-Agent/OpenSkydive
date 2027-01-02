@@ -38,7 +38,7 @@ import { SpokenLines } from "./tts.js"; import { mergeStepsOn, skipClosingOn } f
 import { refreshCatalog } from "./voiceconf.js"; import { typedStart } from "./typed-show.js";
 import { steerRun, voiceStart } from "./steer.js"; import { keptStart } from "./kept-apps.js";
 import { changeJudge } from "../consent/change/index.js"; import { runFlags } from "../telemetry/run-code.js";
-import { appRun } from "./direct.js"; import { mathRun } from "./math-direct.js"; import { aimRun } from "./aim.js"; import { planAhead } from "./split-ahead.js"; import { AppMemory } from "../apps/memory.js";
+import { appRun } from "./direct.js"; import { mathRun } from "./math-direct.js"; import { aimRun } from "./aim.js"; import { planAhead } from "./split-ahead.js"; import { closeJudgedOn } from "./close-judged.js"; import { AppMemory } from "../apps/memory.js";
 
 const KEEP_EVENTS = 2000;
 const KEEP_RUNS = 50;
@@ -188,7 +188,7 @@ export class RunManager {
       shortcutOnly, missingPermissions,
       system: systemOf(instruction),
     });
-    Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, side, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings), onFixVoice: (text) => { if (run.live && run.speak) this.lines.say(run.id, text); } }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
+    Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, side, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings), closeJudged: closeJudgedOn(settings), onFixVoice: (text) => { if (run.live && run.speak) this.lines.say(run.id, text); } }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
     aimRun(run, { apps: this.rt.apps, memory: this.appMemory, picture: canDraw ? this.rt.picture : null }); keptStart(run, context, words);
     voiceStart(run, context, this.brains.stage?.() ?? this.rt); // a spoken instruction works in front of the user (steer.js); after aim.js, whose refusals come first
     typedStart(run, context, settings); // a typed instruction shows the apps it works in, without taking the front (typed-show.js)
