@@ -67,7 +67,7 @@ test("a script that queues itself leaves too; restart and a run inside the queue
   assert.equal(sent.length, 1);
 });
 
-test("paths the test Mac would not have are named before anything is queued", async () => {
+test("paths the test Mac would not have are named before anything is queued", mac, async () => {
   const root = scratch(), other = scratch();
   assert.deepEqual(strays(["node", join(root, "a.js"), other, `--out=${other}/new.json`, "/bin/sh", "/agent", "-x"], root, []), [other, `${other}/new.json`]);
   assert.deepEqual(strays(["node", other], root, [other]), []);
@@ -82,7 +82,7 @@ test("paths are rewritten whole, the longest first", () => {
   assert.equal(map("/w/repository /x/w/repo /w/repo.bak"), "/w/repository /x/w/repo /w/repo.bak");
 });
 
-test("a pool that cannot start never falls back to this Mac", async () => {
+test("a pool that cannot start never falls back to this Mac", mac, async () => {
   const root = scratch();
   const code = await runOnTestMac({ pool: [join(root, "missing")] }, ["touch", "ran"], { cwd: root, env: clean(), log() {} });
   assert.equal(code, 127);
@@ -153,7 +153,7 @@ test("a script that opens windows outside the queue is refused on a routed host"
   assert.equal(run({ ...env, OPENSKYDIVE_QUEUE_ROUTE: join(h.top, "none.json") }).stdout, "opened\n");
 });
 
-test("the root is the checkout, or the folder itself outside one", () => {
+test("the root is the checkout, or the folder itself outside one", mac, () => {
   const dir = scratch();
   assert.equal(rootOf(dir), dir);
   assert.equal(rootOf(fileURLToPath(new URL(".", import.meta.url))), rootOf(fileURLToPath(new URL("..", import.meta.url))));
