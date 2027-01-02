@@ -7,9 +7,10 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = new URL("..", import.meta.url).pathname;
-const mac = (f) => readFileSync(join(root, "app/Sources/OpenSkydive", f), "utf8");
+const root = fileURLToPath(new URL("..", import.meta.url));
+const mac = (f) => readFileSync(join(root, "app/Sources/OpenSkydive", f), "utf8").replaceAll("\r\n", "\n");
 const win = (f) => readFileSync(join(root, "app-win/src/OpenSkydive.Win", f), "utf8").replaceAll("\r\n", "\n");
 
 test("Mac: cursors land on their targets and the badge leaves them free", { skip: process.platform !== "darwin" }, () => {
