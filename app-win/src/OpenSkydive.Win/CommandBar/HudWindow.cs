@@ -112,7 +112,7 @@ public sealed partial class HudWindow : IDisposable
     {
         if (flight.IsLanding) flight.Cancel();
         var fg = HudWin32.GetForegroundWindow();
-        if (fg != 0 && fg != hwnd) previousForeground = fg;
+        if (fg != hwnd) previousForeground = takeKey ? fg : 0;
 
         CreditsWatch.Poke(); CreditsWatch.BarOpened();
         HudWin32.SetNoActivate(hwnd, !takeKey);
@@ -155,12 +155,12 @@ public sealed partial class HudWindow : IDisposable
         if (Model.IsListening) Model.EndVoice(send: false); // a collapsed bar never keeps the microphone open
         visible = false;
         focusPending = false;
+        RestorePreviousForeground();
         var (w, h) = TargetPixelSize();
         flight.Land(placedX, placedY, w, h, () =>
         {
             HudWin32.ShowWindow(hwnd, HudWin32.SW_HIDE);
             backdrop.OnHidden();
-            RestorePreviousForeground();
             runBadge.Sync();
             outputFloat.BarChanged();
             CreditsWatch.BarClosed();
@@ -221,8 +221,8 @@ public sealed partial class HudWindow : IDisposable
 
     void FocusInputNow()
     {
-        if (!visible && !focusPending) return;
-        if (view.FocusInput() && HudWin32.GetForegroundWindow() == hwnd) focusPending = false;
+        if (!focusPending || HudWin32.GetForegroundWindow() != hwnd) return;
+        if (view.FocusInput()) focusPending = false;
     }
 
     // The blurred desktop shows only inside the glass shapes.
@@ -273,12 +273,6 @@ public sealed partial class HudWindow : IDisposable
         var dipH = BaseHeight + (expanded ? ExpandedExtra : 0) + board.HeightForItems()
             + (CreditsWatch.Left is null ? 0 : CreditsWatch.RowHeight);
         return ((int)Math.Ceiling(BaseWidth * scale * dpi / 96.0), (int)Math.Ceiling(dipH * scale * dpi / 96.0));
-    }
-
-    void RestorePreviousForeground()
-    {
-        if (previousForeground != 0 && previousForeground != hwnd)
-            HudWin32.SetForegroundWindow(previousForeground);
     }
 
     public void Dispose()
