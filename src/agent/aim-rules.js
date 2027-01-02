@@ -77,7 +77,7 @@ function onWindowButton(aim, args) {
 // refused once: the words may be about something shown inside that app.
 function otherWindow(aim, app, args) {
   const r = aim.request;
-  if (r?.verb !== "window" || r.browser || sameApp(r.app, app) || mentioned(aim, app)) return null;
+  if (r?.verb !== "window" || r.browser || r.unread || sameApp(r.app, app) || mentioned(aim, app)) return null;
   const button = onWindowButton(aim, args);
   if (!button && aim.refused.has("click")) return null;
   aim.refused.add("click"); if (button) aim.refused.add("window button");

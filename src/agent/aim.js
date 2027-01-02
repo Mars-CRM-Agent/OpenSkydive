@@ -12,10 +12,10 @@
 import { openApp } from "./tools.js";
 import { isGenericBrowser, whichBrowser } from "./browser.js";
 import { LEAVE_FULL, appRequest, isCorrection, mend, namedWindow, saysWeb, windowRequest, withoutBa, aboutSize, onlyAsksScreen } from "../apps/words.js";
-import { byId, describeApp, findApp, norm, sameApp } from "../apps/resolve.js";
+import { byId, describeApp, norm, sameApp } from "../apps/resolve.js";
+import { rejectLast } from "../apps/reject.js";
 import { changeOf, leaveFull, maximizes, undoChanges } from "../apps/undo.js";
 import { fillScreen, fullState, winMaximize } from "../apps/full.js";
-import { soundsLike } from "../apps/phonetic.js";
 import { systemHas } from "../apps/known.js";
 import { showApp } from "../apps/show.js";
 import { Desk, isOwn } from "../apps/desk.js";
@@ -25,6 +25,7 @@ import { resizeBar } from "./bar.js";
 import { dropDesk } from "./projection.js";
 import { spoken } from "./stage.js";
 import { boardWords } from "../point/board-words.js";
+import { findListed, unreadLine, wholeList } from "./first-list.js";
 import { readBehind, refuse } from "./aim-rules.js";
 import { notDone, notDoneClaim } from "./verify.js";
 
@@ -36,7 +37,6 @@ const MAX_APPS = 16;
 const ANSWER_NOW = "[The user only asks what is on the screen: this list and this picture are that. Answer from them now in one short sentence: the app in front and what it shows, then the other windows that can be seen. Leave out apps with no visible window and notices, unless asked. Call a tool only for a detail that cannot be read in them]";
 export const PICTURE_NOTE = "[The picture is the user's main screen now, to tell what they have in front of them; black areas are password managers. Never take a click position from it: observe the app first]";
 const AGAIN_MS = 5000; // the Start menu takes 2-3 s to read
-const COLD_MS = 20_000; // cold Windows Start menu scan before the first apps.json cache exists
 const FRONTS = new Set(["activate_app", "open_app", "quit_app", "press_key", "click", "draw"]);
 
 const within = (p, ms, other = null) => { let t; return Promise.race([Promise.resolve(p).catch(() => other), new Promise((ok) => { t = setTimeout(ok, ms, other); })]).finally(() => clearTimeout(t)); };
@@ -53,7 +53,7 @@ export class Aim {
   /** The lines before the user's first words. */
   async begin(text) {
     const t0 = Date.now(), [list, seen] = await Promise.all([within(this.apps.list({ fresh: true }), START_MS), this.look(!boardWords(text))]); // a board request brings its own look
-    this.list = list ?? this.apps.known ?? [];
+    this.list = list ?? this.apps.known ?? this.apps.kept?.() ?? [];
     this.sees(seen);
     await this.heed(text);
     this.times.start = Date.now() - t0;
@@ -146,20 +146,24 @@ export class Aim {
   }
 
   async find(name) {
-    const f = findApp(name, this.list, { os: this.os, memory: this.memory });
+    const f = await findListed(this, name);
     if (!f.browser) return f;
-    const b = await within(this.browser(), START_MS * 2), app = b?.app ? this.entry(b.app) : null;
-    return app ? { app, how: "the default browser" } : { none: true, near: [], browser: true };
+    const b = await within(this.browser(), START_MS * 2);
+    if (this.cold && b?.app && !this.entry(b.app)) await this.whole();
+    const app = b?.app ? this.entry(b.app) : null;
+    return app ? { app, how: "the default browser" } : this.cold ? { unread: true, browser: true } : { none: true, near: [], browser: true };
   }
+
+  /** No whole app list was read since the service started: a name this.list lacks may still be an app here. */
+  get cold() { return this.apps.ready === false; }
+  whole() { return wholeList(this, within); }
 
   /** A name the list lacks may be an app installed since it was read: one new read, before anyone is told it is not here. */
   async findNew(name) {
-    const t0 = Date.now(), waitMs = this.apps.ready === false ? COLD_MS : AGAIN_MS;
-    const list = await within(this.apps.again?.(), waitMs);
+    const t0 = Date.now(), list = await within(this.apps.again?.(), AGAIN_MS);
     if (list) this.list = list;
-    const f = list && this.apps.ready !== false ? await this.find(name) : {};
-    this.log(`aim: "not on the list" read again ${Date.now() - t0} ms, ${this.apps.ready === false ? "list not ready" : list ? (f.app ? "found" : "still not there") : "late"}`);
-    if (this.apps.ready === false) return { none: undefined, near: undefined };
+    const f = list ? await this.find(name) : {};
+    this.log(`aim: "not on the list" read again ${Date.now() - t0} ms, ${list ? (f.app ? "found" : "still not there") : "late"}`);
     return f.app || f.ask ? { none: undefined, near: undefined, ...f } : f;
   }
 
@@ -176,6 +180,7 @@ export class Aim {
     if (r?.app) out.push(`[The user's "${r.name}" is ${describeApp(r.app)}: use this id]`);
     else if (r?.ask) out.push(`[The user's "${r.name}" may be ${r.ask.map(describeApp).join(" or ")}: ask one short question naming these, unless the rest of the request settles it]`);
     else if (r?.none && !saysWeb(this.said)) out.push(`[No app on this computer is called "${r.name}"${r.near?.length ? ` (closest: ${r.near.map((a) => a.name).join(", ")})` : ""}. If the user means an app, tell them it was not found${r.near?.length ? " and ask in the same short sentence whether they mean one of these" : ""}, and open nothing]`);
+    else if (r?.unread) out.push(unreadLine(r.name));
     if (focus && !r?.app && r?.verb !== "window") out.push(`[Words that name no app are about ${focus.name} (${focus.id}), ${sameApp(focus, this.memory.lastApp) ? "the app you last worked in" : "the app in front"}, not about the command bar${aboutSize(this.said) ? `: 放大, 全屏 or "bigger" is that app's window filling the screen (press_key ${this.os === "win32" ? "F11 in a browser, else win+up" : "ctrl+cmd+f"})` : ""}]`);
     if (this.notes.length) out.push(`[Taken back before you start, do not do it again: ${this.notes.join("; ")}. Now do only what the user says they meant]`);
     return out.join("\n");
@@ -188,12 +193,10 @@ export class Aim {
       args = { ...args, app: "msedge.exe" };
     const a = args?.app;
     if (a && !isGenericBrowser(a) && !this.entry(a)) {
-      const cold = this.apps.ready === false, t0 = Date.now();
-      const read = cold && this.apps.again ? this.apps.again() : this.apps.list({ fresh: true });
-      this.list = (await within(read, cold ? COLD_MS : START_MS * 2)) ?? this.list; // cold: wait for initial scan; warm: running apps only
-      if (cold) this.log(`aim: waited ${Date.now() - t0} ms for app list (${this.list.length} apps, ready=${this.apps.ready !== false})`);
+      if (this.cold) await this.whole();
+      else this.list = (await within(this.apps.list({ fresh: true }), START_MS * 2)) ?? this.apps.known ?? this.list; // it may have started since
     }
-    return refuse(this, name, args, { known: async (id) => !!this.entry(id) || this.apps.ready === false || !!(await within(this.has(id, this.os), 3000, true)) });
+    return refuse(this, name, args, { known: async (id) => !!this.entry(id) || this.cold || !!(await within(this.has(id, this.os), 3000, true)) });
   }
 
   /** Opens for exec(): an app asked to the front is read back from the system. */
@@ -251,17 +254,6 @@ export class Aim {
 export const notShown = (app, zh) => (zh ? `没能把${app.name}切到最前面。` : `${app.name} did not come to the front.`);
 
 export const notFull = (app, zh) => (zh ? `没能把${app.name}全屏。` : `${app.name} did not go full screen.`);
-
-/** The user corrects the last pick with `name`: the app picked then is not what those words mean. */
-export function rejectLast(memory, last, name, list, os) {
-  const again = findApp(name, list, { os, memory });
-  // The same app named in full ("不对，是抖音全屏"): the app was right, something else was not.
-  if (again.app && sameApp(again.app, last.app) && norm(name) !== norm(last.said) && ["id", "name", "alias"].includes(again.how)) return false;
-  // "打开塔夫洛", "不对，是佐卡": another app was wanted, and 塔夫洛 still means what it did.
-  if (norm(name) === norm(last.said) || soundsLike(name, last.said) >= 0.55) memory.reject(last.said, last.app);
-  memory.reject(name, last.app);
-  return true;
-}
 
 /** Puts Aim into a run. Nothing changes when the runtime has no app list (unit tests with fakes). */
 export function aimRun(run, { apps, memory, ...deps }) {

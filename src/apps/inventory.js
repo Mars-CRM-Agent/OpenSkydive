@@ -16,6 +16,7 @@ const RUNNING_MS = 800;
 const INSTALLED_MS = 30_000;
 const NEW_MS = 1000; // how often a request looks for apps installed since that list was read
 const VERSION = 1; // of the cache file
+const NONE = { apps: [], front: null, dock: [] };
 const BATCH = 25; // bundles per call, so other scripts get their turn
 
 const lower = (s) => String(s ?? "").toLowerCase();
@@ -39,18 +40,21 @@ export class AppInventory {
     this.disk = null; // installed entries
     this.diskAt = 0;
     this.scan = null;
-    this.known = null; // the last whole list, for an answer without waiting
+    this.known = null; // the last list, for an answer without waiting
+    this.ran = false; // the running apps were read once
+    this.ready = false; // one whole list was read, installed and running apps both: until then a name it lacks may be here
   }
 
-  /** Whether the installed-app list has been read at least once (disk cache or scan). */
-  get ready() { return this.disk !== null; }
-
-  /** Reads the installed list in the background, so the first voice request finds it. */
-  warm() { return this.installed({ wait: true }).then(() => this.list()).catch(() => []); }
+  /** Reads both halves in the background, side by side, so the first request finds them. */
+  warm() { return Promise.all([this.installed({ wait: true }), this.running().catch(() => null)]).then(() => this.list()).catch(() => []); }
 
   running({ fresh = false } = {}) {
-    if (!fresh && this.live && this.now() - this.live.at < RUNNING_MS) return this.live.value;
-    const value = Promise.resolve().then(() => this.readRunning());
+    // The first read takes seconds on Windows (win-host.js compiles): whoever asks meanwhile gets that one, not another behind it.
+    if (this.live && (!this.ran || (!fresh && this.now() - this.live.at < RUNNING_MS))) return this.live.value;
+    const value = Promise.resolve().then(() => this.readRunning()).then((v) => {
+      if (!this.ran) { this.ran = true; if (this.live?.value === value) this.live.at = this.now(); } // seconds later, and as new as it gets
+      return v;
+    });
     this.live = { at: this.now(), value };
     value.catch(() => { if (this.live?.value === value) this.live = null; });
     return value;
@@ -76,7 +80,8 @@ export class AppInventory {
     this.newAt = this.now();
     return (this.looking = Promise.resolve().then(() => this.readNew()).then((apps) => {
       const ids = new Set(apps.map((a) => lower(a.id)));
-      if (ids.size) this.disk = [...(this.disk ?? []).filter((d) => !ids.has(lower(d.id))), ...apps];
+      // Shortcuts of the last hour alone are not the Start menu: they only add to a list that was read.
+      if (ids.size && (this.disk || this.os !== "win32")) this.disk = [...(this.disk ?? []).filter((d) => !ids.has(lower(d.id))), ...apps];
     }).catch((e) => this.log(`apps: could not look for new apps: ${e.message}`)));
   }
 
@@ -101,7 +106,16 @@ export class AppInventory {
 
   /** Every app, running ones first. */
   async list({ fresh = false } = {}) {
-    const [live, disk] = await Promise.all([this.running({ fresh }).catch(() => ({ apps: [], front: null, dock: [] })), this.installed()]);
+    const [live, disk] = await Promise.all([this.running({ fresh }).catch(() => null), this.installed()]);
+    this.known = this.join(live ?? NONE, disk);
+    if (live && this.disk) this.ready = true;
+    return this.known;
+  }
+
+  /** What is installed, as read from disk so far, for a request that comes before the first whole list. What runs is not known in it. */
+  kept() { return this.join(NONE, this.disk ?? []); }
+
+  join(live, disk) {
     const dock = new Set((live.dock ?? []).map((d) => lower(d.id)));
     const out = [];
     const used = new Set();
@@ -118,6 +132,6 @@ export class AppInventory {
       if (used.has(i) || this.own.test(d.id) || this.own.test(d.image ?? "")) return;
       out.push({ ...d, open: d.id, running: false, hidden: false, active: false, dock: !!d.dock || dock.has(lower(d.id)) });
     });
-    return (this.known = out);
+    return out;
   }
 }

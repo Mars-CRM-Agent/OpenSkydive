@@ -36,6 +36,7 @@ export function familyOf({ path = "", aumid = "" } = {}) {
 /** Start menu entries as inventory entries. A program opens by path, a Store app by its AppUserModelID. */
 export async function installedWin(exec) {
   const v = JSON.parse(await run(INSTALLED, exec));
+  if (!list(v.apps).length) throw new Error("the Start menu gave no apps"); // right after sign-in: no list, rather than an empty one
   const pinned = new Set(list(v.pins).map((p) => base(p.path)).filter(Boolean));
   const names = new Set(list(v.pins).map((p) => String(p.name).toLowerCase()));
   return list(v.apps).filter((a) => a?.name && !SKIP.test(a.name) && !/^https?:/i.test(a.aumid ?? "")).map((a) => {
