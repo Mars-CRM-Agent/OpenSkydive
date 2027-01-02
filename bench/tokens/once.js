@@ -4,6 +4,7 @@
 //   node bench/tokens/once.js --agent claude|codex|antigravity --tool osd|sky|ad|cua --task <name> [--rep n] [--out file]
 // Run it inside `openskydive queue --app <bundle id> -- …` (drive.js does), so the app is approved
 // for the computer-use runtime and no other live test drives it meanwhile.
+import "../../src/test-mac-only.js";
 import { spawn } from "node:child_process";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

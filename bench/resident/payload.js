@@ -9,9 +9,9 @@ import { enterLiveQueue } from "../../src/live-queue.js";
 import { imageSize } from "../../src/vision/grounding.js";
 
 const app = process.argv[2] || "com.lemon.lvpro";
-const url = process.argv[3] || "http://127.0.0.1:18790/mcp";
+const url = process.argv[3] || `${process.env.OPENSKYDIVE_TEST_URL || "http://127.0.0.1:18790"}/mcp`;
 const RUNS = Number(process.env.RUNS || 3);
-await enterLiveQueue("bench/resident/payload.js");
+await enterLiveQueue("bench/resident/payload.js", { serve: !process.argv[3] });
 const client = new Client({ name: "openskydive-bench", version: "0" }, { capabilities: {} });
 await client.connect(new StreamableHTTPClientTransport(new URL(url)));
 

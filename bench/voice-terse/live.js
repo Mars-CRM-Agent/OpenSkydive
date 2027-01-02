@@ -7,6 +7,7 @@
 // Clips: <dir>/<case>.wav (the case on one timeline, 6 s lead; make-clips.js) fed as OPENSKYDIVE_VOICE_FILE, and
 // <dir>/<case>-<n>.wav played aloud at the case's times for a `speaker` case (the app hears its own voice too).
 // Run it inside `openskydive queue --app <calculator>`; the speaker case needs the room (test-queue --need audio).
+import "../../src/test-mac-only.js";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync, readFileSync, readdirSync, existsSync, copyFileSync, openSync } from "node:fs";
 import { mux } from "./mux.js";

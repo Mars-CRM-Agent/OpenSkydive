@@ -6,6 +6,7 @@
 // A result line: {scenario, label, runs: [{run_id, instruction, ok, task, truth, false_fail, false_done, ms}], mixed
 // (a run reporting another task's work), in_order (same app: the later task acted only after the first ended),
 // stopped, ms, wall time}. All words, documents and apps are made up (scenarios.js).
+import "../../src/test-mac-only.js";
 import { SCENARIOS, closeAll } from "./scenarios.js";
 import { host } from "../steer-done/host.js";
 import { app2 } from "./apps.js";

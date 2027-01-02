@@ -6,8 +6,8 @@ import { execFileSync } from "node:child_process";
 import { approve, listApproved, revoke } from "../src/executor/approvals.js";
 import { enterLiveQueue } from "../src/live-queue.js";
 
-export async function liveSetup(label, apps = []) {
-  await enterLiveQueue(label);
+export async function liveSetup(label, apps = [], { serve = false } = {}) {
+  await enterLiveQueue(label, { serve });
   const before = new Set(listApproved());
   const added = apps.filter((id) => !before.has(id) && approve(id));
   const cleanup = () => { for (const id of added.splice(0)) try { revoke(id); } catch { /* best effort */ } };

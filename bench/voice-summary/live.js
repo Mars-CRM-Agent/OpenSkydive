@@ -7,6 +7,7 @@
 // plays in the room and the spoken answers loop back into the input as an echo would. Run it inside
 // `openskydive queue --app <calculator>`.
 // Instructions only touch the calculator and the clock: nothing is deleted, sent or bought.
+import "../../src/test-mac-only.js";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";

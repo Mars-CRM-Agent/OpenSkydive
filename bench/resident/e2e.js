@@ -5,10 +5,10 @@
 //   node bench/resident/e2e.js "BGM向后调整10秒" "再往前5秒" "再往前5秒"
 import { enterLiveQueue } from "../../src/live-queue.js";
 
-const base = process.env.BASE || "http://127.0.0.1:18790";
+const base = process.env.BASE || process.env.OPENSKYDIVE_TEST_URL || "http://127.0.0.1:18790";
 const said = process.argv.slice(2);
 if (!said.length) { console.error("usage: node bench/resident/e2e.js <instruction> ..."); process.exit(2); }
-await enterLiveQueue("bench/resident/e2e.js");
+await enterLiveQueue("bench/resident/e2e.js", { serve: !process.env.BASE });
 
 const seen = new Map(); // run_id -> [{at, ev}]: events may arrive before POST /agent answers
 const ctl = new AbortController();

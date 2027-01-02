@@ -5,6 +5,7 @@
 // click on the bar's capsule with --ui). The page reports every press, so "done" is what really happened. --agent
 // also runs the command bar's own agent on the mail page with the user's words: spelled out, nothing is asked;
 // written by the model, the question comes. Start it inside the live queue of the machine it runs on.
+import "../src/test-mac-only.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { execSync } from "node:child_process";

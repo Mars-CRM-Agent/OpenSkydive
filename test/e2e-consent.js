@@ -7,6 +7,7 @@
 // button, or closes the bar) instead of a request. --voice leaves the spoken answers to the app: <folder>/now.wav, its
 // OPENSKYDIVE_VOICE_FILE, gets the recording for the question that opened (<lang>-yes|no|vague.wav). The page is
 // opened in a browser, or as a native window with FakeShop.swift / FakeShop.cs. Start it inside the live queue of the machine it runs on.
+import "../src/test-mac-only.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { execSync } from "node:child_process";

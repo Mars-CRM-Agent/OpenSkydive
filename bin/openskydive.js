@@ -5,7 +5,7 @@
 //                                     of the service while it runs, so all agents share its queue
 //   openskydive restart [--port 18790] restart the service (the OpenSkydive app starts it again) and wait;
 //                                     waits first for a live test in the queue to finish
-//   openskydive queue [--app <bundle id>]... [-- <command>]
+//   openskydive queue [--app <bundle id>]... [--local "<why>"] [-- <command>]
 //                                     show the live-test queue, or run a command holding it; --app
 //                                     approves and starts that app for the run, revoked on exit
 //   openskydive presence stats        sum the presence gate log: minutes each judge would save
@@ -57,7 +57,7 @@ if (cmd === "serve") {
 } else if (cmd === "restart") {
   const { restart } = await import("../src/restart.js");
   const { enterLiveQueue } = await import("../src/live-queue.js");
-  await enterLiveQueue("openskydive restart");
+  await enterLiveQueue("openskydive restart", { here: true });
   process.exitCode = await restart(Number(flag("port", process.env.OPENSKYDIVE_PORT || 18790)));
 } else if (cmd === "channel") {
   const { runBridge } = await import("../src/channel/bridge.js");
