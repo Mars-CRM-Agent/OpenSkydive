@@ -66,7 +66,7 @@ public sealed partial class HudModel
             voiceContinuous,
             onPartial: partial =>
             {
-                Text = Vocabulary.Correct(partial, AppPrefs.Shared.Vocabulary); FieldHeard = Text.Length > 0;
+                Text = SpeechScript.Normalize(Vocabulary.Correct(partial, AppPrefs.Shared.Vocabulary)); FieldHeard = Text.Length > 0;
                 if (partial.Length > 0) speechBegan ??= DateTime.UtcNow;
                 if (Consent is not null) return; // an answer to a payment question starts and corrects nothing
                 SpeechOutput.Shared.BargeIn(partial); // the user talks over spoken feedback: it stops at once
@@ -77,7 +77,7 @@ public sealed partial class HudModel
             },
             onUtterance: utt =>
             {
-                var heard = Vocabulary.Correct(utt, AppPrefs.Shared.Vocabulary).Trim();
+                var heard = SpeechScript.Normalize(Vocabulary.Correct(utt, AppPrefs.Shared.Vocabulary)).Trim();
                 if (heard.Length == 0) return;
                 quickEmptyTakes = 0;
                 pointer = PointerContext.Capture() ?? pointer;
@@ -92,7 +92,7 @@ public sealed partial class HudModel
 
     void TakeEnded(string? final, string? error)
     {
-        var heard = Vocabulary.Correct(final ?? "", AppPrefs.Shared.Vocabulary).Trim();
+        var heard = SpeechScript.Normalize(Vocabulary.Correct(final ?? "", AppPrefs.Shared.Vocabulary)).Trim();
         var age = (DateTime.UtcNow - takeStarted).TotalSeconds;
         quickEmptyTakes = heard.Length == 0 && age < 1.5 ? quickEmptyTakes + 1 : 0;
         var (send, point) = pointMarks.Finish(heard);
@@ -147,7 +147,7 @@ public sealed partial class HudModel
                     if (HandledExit(generation, verdict)) return;
                     if (verdict?.Feedback is bool on) SetVoiceFeedback(on);
                     else if (verdict is { Instruction: false, By: "echo" }) { ListeningStatus = Loc.Format("Voice_NotForMe", heard); Notify(); }
-                    else Submit(verdict?.Text ?? heard, point, voice: true);
+                    else Submit(SpeechScript.Normalize(verdict?.Text ?? heard), point, voice: true);
                 });
             });
             return;
@@ -171,7 +171,7 @@ public sealed partial class HudModel
                     Notify();
                     return;
                 }
-                var sent = verdict?.Text ?? heard;
+                var sent = SpeechScript.Normalize(verdict?.Text ?? heard);
                 ListeningStatus = Loc.Format("Voice_Sent", sent);
                 Notify();
                 Submit(sent, point, voice: true);

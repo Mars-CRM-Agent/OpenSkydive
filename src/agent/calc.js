@@ -4,7 +4,7 @@
 // 2. calcPrecedenceRefusal: Windows Calculator defaults to Standard mode, which evaluates left-to-right without
 //    operator precedence ("3+4*5=" -> 35 instead of 23) and ignores parentheses. Scientific mode obeys precedence.
 import { evalCalcInstruction } from "./math-direct.js";
-import { speechLang } from "./narrate.js";
+import { answerLang } from "./narrate.js";
 
 const CALC_ID = /com\.apple\.calculator|windowscalculator|calculatorapp\.exe|^calc(?:\.exe)?$|^calculator(?:\.app)?$|^计算器$|^計算機$/i;
 const WIN_CALC_ID = /windowscalculator|calculatorapp\.exe|^calc(?:\.exe)?$|^calculator$|^计算器$|^計算機$/i;
@@ -110,7 +110,7 @@ export function settleCalcAnswer(run, text) {
   const said = run.said?.at(-1) ?? run.instruction ?? "";
   const expected = evalCalcInstruction(said)?.answer ?? null;
   if (expected == null) return null;
-  const lang = speechLang(said);
+  const lang = answerLang(said, run.uiLang);
   if (displayed !== expected) {
     return {
       ok: false,

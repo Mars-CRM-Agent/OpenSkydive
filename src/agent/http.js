@@ -59,6 +59,7 @@ import { agentSettings, saveAgentSettings } from "./settings.js";
 import { noteTake, keepLateReply } from "./echo-late.js";
 import { resolveShortcutReply } from "./shortcuts.js";
 import { stopAndWait } from "./stopwait.js";
+import { normalizeUiLang } from "./narrate.js";
 
 const json = (res, code, v) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(v)); };
 
@@ -95,7 +96,8 @@ export async function agentRoute(req, res, url, runs) {
       try {
         const gate = await assertCanRun(runs, body.provider, undefined, body.instruction);
         const context = await withPointShots(runs.rt?.points, body.instruction, body.context, runs.rt?.log);
-        run = await startScheduled(runs, body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread, speak: body.speak === true, shortcutOnly: !!gate?.shortcutOnly, missingPermissions: gate?.missing ?? null });
+        const uiLang = normalizeUiLang(body.ui_lang ?? body.lang ?? runs.rt?.cfg?.uiLang ?? process.env.OPENSKYDIVE_UI_LANG ?? process.env.OPENSKYDIVE_LANG);
+        run = await startScheduled(runs, body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread, speak: body.speak === true, uiLang, shortcutOnly: !!gate?.shortcutOnly, missingPermissions: gate?.missing ?? null });
       } catch (e) {
         if (own) onboarding(runs, "onboarding_own_done", { result: { ok: false, state: "error" }, message: e.message });
         throw e;

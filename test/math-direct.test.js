@@ -38,6 +38,11 @@ test("directMath evaluates precedence, parentheses, decimals, percentages, squar
   }
   assert.equal(directMath("計算 12 * 34 等於多少？")?.text, "結果是 408。");
   assert.equal(directMath("计算 12 * 34 等于多少？")?.text, "结果是 408。");
+  assert.equal(directMath("請幫我計算 12+44 等於多少", { uiLang: "zh-Hant" })?.text, "結果是 56。");
+  assert.equal(directMath("12加44是多少", { uiLang: "zh-Hant" })?.text, "結果是 56。");
+  assert.equal(directMath("请帮我计算 12+44 等于多少", { uiLang: "zh-Hant" })?.text, "結果是 56。");
+  assert.equal(directMath("請幫我計算：一百二十三加四百五十六等於多少？", { uiLang: "zh-Hant" })?.text, "結果是 579。");
+  assert.equal(directMath("What is 12 + 44?", { uiLang: "zh-Hant" })?.text, "56.");
 });
 
 test("directMath refuses Calculator requests, app actions, unit conversions, word problems and bare numbers", () => {
