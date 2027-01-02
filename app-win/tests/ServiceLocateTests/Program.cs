@@ -35,8 +35,10 @@ for (var i = 0; i < expected.Length; i++)
     backoff.MarkSpawned();
     var (delay, tok) = backoff.NextExitDelay(exitCode: 1);
     Check($"crash #{i + 1} backs off {expected[i]}s (got {delay}s)", delay == expected[i]);
-    Check($"crash #{i + 1} marks retry scheduled", backoff.RetryScheduled);
-    Check($"crash #{i + 1} consumes its own token once", backoff.Consume(tok) && !backoff.Consume(tok));
+    Check($"crash #{i + 1} marks retry scheduled", backoff.RetryScheduled && backoff.RetryActive);
+    Check($"crash #{i + 1} begins retry once and keeps RetryActive during probe", backoff.BeginRetry(tok) && !backoff.BeginRetry(tok) && !backoff.RetryScheduled && backoff.RetryActive);
+    backoff.EndRetry(tok);
+    Check($"crash #{i + 1} clears RetryActive on EndRetry", !backoff.RetryActive);
 }
 
 // A clean exit before becoming healthy still backs off instead of tight 0.3s looping
@@ -54,6 +56,13 @@ Check("exit 0 after healthy uses 0.3s clean restart", healthyZero == ServiceBack
 // Stale token invalidated by manual Reset or new MarkSpawned
 backoff.Reset();
 Check("stale retry token is rejected after Reset", !backoff.Consume(healthyTok) && !backoff.RetryScheduled);
+
+// Traditional Chinese speech script conversion (CommandBar/SpeechScript.cs)
+Check("zh-Hant UI + auto speech prefers Traditional", OpenSkydive.CommandBar.SpeechScript.PrefersTraditional("zh-Hant", ""));
+Check("zh-Hant UI + zh-CN speech keeps Simplified", !OpenSkydive.CommandBar.SpeechScript.PrefersTraditional("zh-Hant", "zh-CN"));
+Check("zh-Hans UI keeps Simplified", !OpenSkydive.CommandBar.SpeechScript.PrefersTraditional("zh-Hans", ""));
+var trad = OpenSkydive.CommandBar.SpeechScript.Normalize("请帮我计算：一百二十三加四百五十六等于多少？", "zh-Hant", "");
+Check($"zh-Hant speech normalization converts all chars including 于->於 (got {trad})", trad == "請幫我計算：一百二十三加四百五十六等於多少？");
 
 Console.WriteLine(failed == 0 ? "all checks passed" : $"{failed} failed");
 return failed == 0 ? 0 : 1;

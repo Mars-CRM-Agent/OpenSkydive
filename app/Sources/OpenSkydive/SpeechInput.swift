@@ -95,8 +95,8 @@ final class SpeechInput {
                 }
             }
         }
-        let partial: (String) -> Void = { text in onMain { $0.heard(partial: text, onPartial: onPartial) }() }
-        let utterance: (String) -> Void = { text in onMain { $0.heard(utterance: text, onPartial: onPartial, onUtterance: onUtterance) }() }
+        let partial: (String) -> Void = { text in onMain { $0.heard(partial: SpeechScript.normalize(text), onPartial: onPartial) }() }
+        let utterance: (String) -> Void = { text in onMain { $0.heard(utterance: SpeechScript.normalize(text), onPartial: onPartial, onUtterance: onUtterance) }() }
         let finished = onMain { $0.end(error: nil) }
         flush = { [weak self] in self?.flushSegments(onPartial: onPartial, onUtterance: onUtterance) }
         let failed: (String) -> Void = { message in onMain { $0.end(error: message) }() }

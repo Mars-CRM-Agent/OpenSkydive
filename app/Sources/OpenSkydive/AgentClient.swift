@@ -40,6 +40,7 @@ struct AgentClient {
         if onboarding { body["onboarding"] = "own" }
         // Voice feedback on: outside live video the service speaks the run's lines with Gemini TTS (src/agent/tts.js).
         body["speak"] = await MainActor.run { AppSettings.shared.speakReplies }
+        body["ui_lang"] = await MainActor.run { AppLanguage.running }
         do {
             let (status, json) = try await post("agent", body)
             if status == 404 { return .unavailable(String(ui: "the agent loop is not in this service yet")) }
@@ -68,6 +69,7 @@ struct AgentClient {
         var body: [String: Any] = ["text": text]
         if let runID { body["run_id"] = runID }
         if let context { body["context"] = context }
+        body["ui_lang"] = await MainActor.run { AppLanguage.running }
         guard let (status, json) = try? await post("agent/steer", body), (200..<300).contains(status) else { return nil }
         return json["run_id"] as? String
     }

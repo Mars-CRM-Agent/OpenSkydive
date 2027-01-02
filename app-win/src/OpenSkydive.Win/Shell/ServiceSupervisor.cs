@@ -38,6 +38,7 @@ public sealed partial class ServiceSupervisor : IDisposable
     private bool _stopping;
     private int _failures;
     private readonly ServiceBackoff _backoff = new();
+    private readonly object _spawnGate = new();
     private CancellationTokenSource? _retryCts;
     private string? _lastProbeError;
 
@@ -138,7 +139,7 @@ public sealed partial class ServiceSupervisor : IDisposable
         }
         _failures++;
         if (_failures >= 2) Health = null;
-        if (!OwnsService && !_backoff.RetryScheduled && _failures >= 7)
+        if (!OwnsService && !_backoff.RetryActive && _failures >= 7)
         {
             _failures = 0;
             await LocateOrSpawnAsync(ct);
@@ -151,76 +152,80 @@ public sealed partial class ServiceSupervisor : IDisposable
 
     public void Spawn()
     {
-        if (OwnsService) return;
-        var node = FindNodeBinary();
-        var script = FindServiceScript();
-        if (node == null || script == null)
+        lock (_spawnGate)
         {
-            SetState(ServiceMode.Down, Loc.T("Service_NotFound"));
-            return;
-        }
-
-        try
-        {
-            var workDir = Path.GetDirectoryName(Path.GetDirectoryName(script)) ?? AppContext.BaseDirectory;
-            var psi = new ProcessStartInfo
+            if (OwnsService) return;
+            var node = FindNodeBinary();
+            var script = FindServiceScript();
+            if (node == null || script == null)
             {
-                FileName = node,
-                Arguments = $"\"{script}\" serve --port {Port}",
-                WorkingDirectory = workDir,
-                CreateNoWindow = true,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            psi.Environment["OPENSKYDIVE_PORT"] = Port.ToString();
-            psi.Environment["OPENSKYDIVE_APP_PID"] = Environment.ProcessId.ToString();
-            ModelKeys.AddTo(psi.Environment); // keys pasted in Settings > Model (Credential Manager)
+                SetState(ServiceMode.Down, Loc.T("Service_NotFound"));
+                return;
+            }
 
-            var proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
-            var logPath = Path.Combine(AppPrefs.StateDir, "service-host.log");
-            Directory.CreateDirectory(AppPrefs.StateDir);
-            AppendLog(logPath, $"[{DateTime.Now:O}] spawn: {node} \"{script}\" serve --port {Port}");
-            proc.OutputDataReceived += (_, e) => AppendLog(logPath, e.Data);
-            proc.ErrorDataReceived += (_, e) => { AppendLog(logPath, e.Data); NoteFatal(e.Data); };
-            proc.Exited += (_, _) => OnChildExited(proc);
-
-            CancelPendingRetry();
-            _backoff.MarkSpawned();
-            _lastFatal = null;
-            proc.Start();
-            ChildJob.Adopt(proc);
-            proc.BeginOutputReadLine();
-            proc.BeginErrorReadLine();
-            _child = proc;
-            SetState(ServiceMode.Starting, "");
-
-            _ = Task.Run(async () =>
+            try
             {
-                for (var i = 0; i < 20 && !_cts.IsCancellationRequested; i++)
+                var workDir = Path.GetDirectoryName(Path.GetDirectoryName(script)) ?? AppContext.BaseDirectory;
+                var psi = new ProcessStartInfo
                 {
-                    await Task.Delay(500, _cts.Token).ContinueWith(_ => { });
-                    var h = await ProbeAsync(_cts.Token);
-                    if (h != null)
+                    FileName = node,
+                    Arguments = $"\"{script}\" serve --port {Port}",
+                    WorkingDirectory = workDir,
+                    CreateNoWindow = true,
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                };
+                psi.Environment["OPENSKYDIVE_PORT"] = Port.ToString();
+                psi.Environment["OPENSKYDIVE_APP_PID"] = Environment.ProcessId.ToString();
+                ModelKeys.AddTo(psi.Environment); // keys pasted in Settings > Model (Credential Manager)
+
+                var proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
+                var logPath = Path.Combine(AppPrefs.StateDir, "service-host.log");
+                Directory.CreateDirectory(AppPrefs.StateDir);
+                AppendLog(logPath, $"[{DateTime.Now:O}] spawn: {node} \"{script}\" serve --port {Port}");
+                proc.OutputDataReceived += (_, e) => AppendLog(logPath, e.Data);
+                proc.ErrorDataReceived += (_, e) => { AppendLog(logPath, e.Data); NoteFatal(e.Data); };
+                proc.Exited += (_, _) => OnChildExited(proc);
+
+                CancelPendingRetry();
+                _backoff.MarkSpawned();
+                _failures = 0;
+                _lastFatal = null;
+                proc.Start();
+                _child = proc;
+                ChildJob.Adopt(proc);
+                proc.BeginOutputReadLine();
+                proc.BeginErrorReadLine();
+                SetState(ServiceMode.Starting, "");
+
+                _ = Task.Run(async () =>
+                {
+                    for (var i = 0; i < 20 && !_cts.IsCancellationRequested; i++)
                     {
-                        Health = h;
-                        _backoff.MarkHealthy();
-                        SetState(ServiceMode.Owned, "");
-                        return;
+                        await Task.Delay(500, _cts.Token).ContinueWith(_ => { });
+                        var h = await ProbeAsync(_cts.Token);
+                        if (h != null)
+                        {
+                            Health = h;
+                            _backoff.MarkHealthy();
+                            SetState(ServiceMode.Owned, "");
+                            return;
+                        }
                     }
-                }
-                if (OwnsService)
-                {
-                    AppendLog(logPath, $"[{DateTime.Now:O}] health timeout on 127.0.0.1:{Port} (last probe: {_lastProbeError ?? "none"})");
-                    SetState(ServiceMode.Down, Loc.T("Service_HealthTimeout"));
-                }
-            });
-        }
-        catch (Exception ex)
-        {
-            AppendLog(Path.Combine(AppPrefs.StateDir, "service-host.log"), $"[{DateTime.Now:O}] spawn failed: {ex.GetType().Name}: {ex.Message}");
-            SetState(ServiceMode.Down, ex.Message);
-            ScheduleRetry(exitCode: 1);
+                    if (OwnsService)
+                    {
+                        AppendLog(logPath, $"[{DateTime.Now:O}] health timeout on 127.0.0.1:{Port} (last probe: {_lastProbeError ?? "none"})");
+                        SetState(ServiceMode.Down, Loc.T("Service_HealthTimeout"));
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                AppendLog(Path.Combine(AppPrefs.StateDir, "service-host.log"), $"[{DateTime.Now:O}] spawn failed: {ex.GetType().Name}: {ex.Message}");
+                SetState(ServiceMode.Down, ex.Message);
+                ScheduleRetry(exitCode: 1);
+            }
         }
     }
 
@@ -248,9 +253,18 @@ public sealed partial class ServiceSupervisor : IDisposable
         {
             try { await Task.Delay(TimeSpan.FromSeconds(delay), retryCts.Token); }
             catch (OperationCanceledException) { return; }
-            if (!_backoff.Consume(token)) return;
-            if (await ProbeAsync(_cts.Token) == null) Spawn();
-            else await LocateOrSpawnAsync(_cts.Token);
+            if (!_backoff.BeginRetry(token)) return;
+            try
+            {
+                _failures = 0;
+                SetState(ServiceMode.Probing, "");
+                if (await ProbeAsync(_cts.Token) == null) Spawn();
+                else await LocateOrSpawnAsync(_cts.Token);
+            }
+            finally
+            {
+                _backoff.EndRetry(token);
+            }
         });
     }
 

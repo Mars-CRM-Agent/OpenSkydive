@@ -90,9 +90,10 @@ public sealed partial class VoiceInput : IDisposable
         sendJoined = text => { if (!string.IsNullOrEmpty(scripted)) CrashLog.Write($"voice: sent \"{text}\"", null); onPartial(""); onUtterance(text); };
         void Level(double lvl) { var queued = VoiceTrace.Ms; var secs = chunkSeconds; OnMain(() => { if (VoiceTrace.On && VoiceTrace.Ms - queued > 150) VoiceTrace.Write($"level late {VoiceTrace.Ms - queued}ms"); joiner.Hear(lvl, secs); silentWatch.Hear(lvl, DateTime.UtcNow); onLevel(lvl); }); }
         void ReportPartial(string p) { if (p.Length > 0) silentWatch.NoteWords(); latest = continuous ? joiner.Partial(p) : p; lastChange = lastActivity = DateTime.UtcNow; onPartial(latest); }
-        void Partial(string p) => OnMain(() => ReportPartial(p));
+        void Partial(string p) => OnMain(() => ReportPartial(SpeechScript.Normalize(p)));
         void Utterance(string u) => OnMain(() =>
         {
+            u = SpeechScript.Normalize(u);
             if (u.Length > 0) silentWatch.NoteWords();
             if (!string.IsNullOrEmpty(scripted)) CrashLog.Write($"voice: heard \"{u}\" ({via})", null);
             lastActivity = DateTime.UtcNow;
@@ -112,7 +113,7 @@ public sealed partial class VoiceInput : IDisposable
             if (engine == "direct")
             {
                 // Subtitles only: never `latest`, so the take ends with no text to send (it already runs).
-                liveAudio = new LiveAudio(serviceUrl, sub => OnMain(() => { lastActivity = DateTime.UtcNow; onPartial(sub); }),
+                liveAudio = new LiveAudio(serviceUrl, sub => OnMain(() => { lastActivity = DateTime.UtcNow; onPartial(SpeechScript.Normalize(sub)); }),
                     id => OnMain(() => OnDirectStarted?.Invoke(id)), () => OnMain(() => End(null)), err => OnMain(() => End(err)));
                 feed = pcm => liveAudio?.AppendPcm(pcm);
             }

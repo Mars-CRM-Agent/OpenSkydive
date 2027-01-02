@@ -8,5 +8,6 @@
   <ItemGroup>
     <Compile Include="../../src/OpenSkydive.Win/Shell/ServiceLocate.cs" />
     <Compile Include="../../src/OpenSkydive.Win/Shell/ServiceBackoff.cs" />
+    <Compile Include="../../src/OpenSkydive.Win/CommandBar/SpeechScript.cs" />
   </ItemGroup>
 </Project>

@@ -159,7 +159,7 @@ extension HUDModel {
             pause: settings.voicePause,
             onPartial: { [weak self] in
                 guard let self else { return }
-                text = Vocabulary.correct($0, extra: fixes); fieldHeard = !text.isEmpty
+                text = SpeechScript.normalize(Vocabulary.correct($0, extra: fixes)); fieldHeard = !text.isEmpty
                 if voice.speechBegan == nil, !$0.isEmpty { voice.speechBegan = Date() }
                 guard consent == nil else { return } // an answer to a payment question starts and corrects nothing
                 SpeechOutput.shared.bargeIn($0) // the user talks over spoken feedback: it stops at once
@@ -204,7 +204,7 @@ extension HUDModel {
     /// A finished utterance in continuous mode (the recognizer's segments joined until the speaker pauses,
     /// SpeechInput+Pause.swift): deliver while the mic stays live.
     private func utteranceHeard(_ raw: String) {
-        let heard = Vocabulary.correct(raw, extra: settings.vocabulary).trimmingCharacters(in: .whitespacesAndNewlines)
+        let heard = SpeechScript.normalize(Vocabulary.correct(raw, extra: settings.vocabulary)).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !heard.isEmpty else { return }
         capturePointer()
         voice.quickEmptyTakes = 0
@@ -219,7 +219,7 @@ extension HUDModel {
     }
 
     private func takeEnded(_ final: String?, error: String?) {
-        let heard = Vocabulary.correct(final ?? "", extra: settings.vocabulary).trimmingCharacters(in: .whitespacesAndNewlines)
+        let heard = SpeechScript.normalize(Vocabulary.correct(final ?? "", extra: settings.vocabulary)).trimmingCharacters(in: .whitespacesAndNewlines)
         let age = Date().timeIntervalSince(voice.takeStarted)
         voice.quickEmptyTakes = heard.isEmpty && age < 1.5 ? voice.quickEmptyTakes + 1 : 0
         let (send, point) = pointMarks.finish(heard)
@@ -264,7 +264,7 @@ extension HUDModel {
                 if let exit = verdict?.exit { exitVoice(quitApp: exit == "app"); return }
                 if let on = verdict?.feedback { setVoiceFeedback(on); return }
                 if verdict?.onlyEcho == true { listeningLanguage = String(ui: "Not for me: \(heard)"); return }
-                submit(verdict?.text ?? heard, point: point, voice: true)
+                submit(SpeechScript.normalize(verdict?.text ?? heard), point: point, voice: true)
             }
             return
         }
@@ -292,7 +292,7 @@ extension HUDModel {
                 NSLog("OpenSkydive: voice take left out (\(verdict?.reason ?? ""))")
                 return
             }
-            let sent = verdict?.text ?? heard
+            let sent = SpeechScript.normalize(verdict?.text ?? heard)
             listeningLanguage = String(ui: "Sent: \(sent)")
             if sent != heard { NSLog("OpenSkydive: voice take rewritten: \(heard) -> \(sent)") }
             submit(sent, point: point, voice: true)

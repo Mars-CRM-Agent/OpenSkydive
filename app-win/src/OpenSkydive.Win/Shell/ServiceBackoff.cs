@@ -14,11 +14,17 @@ public sealed class ServiceBackoff
     private double _delaySec = InitialDelaySec;
     private bool _becameHealthy;
     private bool _retryScheduled;
+    private bool _retryInFlight;
     private long _generation;
 
     public bool RetryScheduled
     {
         get { lock (_gate) return _retryScheduled; }
+    }
+
+    public bool RetryActive
+    {
+        get { lock (_gate) return _retryScheduled || _retryInFlight; }
     }
 
     public double CurrentDelaySec
@@ -32,6 +38,7 @@ public sealed class ServiceBackoff
         {
             _becameHealthy = false;
             _retryScheduled = false;
+            _retryInFlight = false;
             _generation++;
         }
     }
@@ -43,6 +50,7 @@ public sealed class ServiceBackoff
             _becameHealthy = true;
             _delaySec = InitialDelaySec;
             _retryScheduled = false;
+            _retryInFlight = false;
         }
     }
 
@@ -53,6 +61,7 @@ public sealed class ServiceBackoff
             _delaySec = InitialDelaySec;
             _becameHealthy = false;
             _retryScheduled = false;
+            _retryInFlight = false;
             _generation++;
         }
     }
@@ -62,6 +71,7 @@ public sealed class ServiceBackoff
         lock (_gate)
         {
             _retryScheduled = true;
+            _retryInFlight = false;
             var token = ++_generation;
             if (exitCode == 0 && _becameHealthy) return (CleanRestartDelaySec, token);
             var delay = _delaySec;
@@ -70,13 +80,24 @@ public sealed class ServiceBackoff
         }
     }
 
-    public bool Consume(long token)
+    public bool BeginRetry(long token)
     {
         lock (_gate)
         {
             if (!_retryScheduled || token != _generation) return false;
             _retryScheduled = false;
+            _retryInFlight = true;
             return true;
         }
     }
+
+    public void EndRetry(long token)
+    {
+        lock (_gate)
+        {
+            if (token == _generation) _retryInFlight = false;
+        }
+    }
+
+    public bool Consume(long token) => BeginRetry(token);
 }

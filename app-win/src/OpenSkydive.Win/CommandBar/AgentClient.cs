@@ -63,6 +63,7 @@ public sealed partial class AgentClient
         if (onboarding) body["onboarding"] = "own"; // the onboarding own task: its start and end go to the usage log
         // Voice feedback on: outside live video the service speaks the run's lines with Gemini TTS (src/agent/tts.js).
         body["speak"] = OpenSkydive.Win.Shell.AppPrefs.Shared.SpeakReplies;
+        body["ui_lang"] = OpenSkydive.Win.Shell.Loc.CurrentLanguage;
         try
         {
             var (status, doc) = await PostAsync("agent", body, TimeSpan.FromSeconds(10));
@@ -79,6 +80,7 @@ public sealed partial class AgentClient
         var body = new Dictionary<string, object?> { ["text"] = text };
         if (runId is not null) body["run_id"] = runId;
         if (context is not null) body["context"] = context;
+        body["ui_lang"] = OpenSkydive.Win.Shell.Loc.CurrentLanguage;
         try
         {
             var (status, doc) = await PostAsync("agent/steer", body, TimeSpan.FromSeconds(10));

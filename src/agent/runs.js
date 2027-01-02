@@ -74,7 +74,7 @@ export class RunManager {
   }
 
   publish(e) {
-    const ev = { seq: ++this.seq, ...e, ...(e.type === "final" && !e.lang && wordsLang(this.runs.get(e.run_id)?.instruction)) };
+    const r = this.runs.get(e.run_id), ev = { seq: ++this.seq, ...e, ...(e.type === "final" && !e.lang && wordsLang(r?.instruction, r?.uiLang)) };
     this.events.push(ev);
     if (this.events.length > KEEP_EVENTS) this.events.splice(0, this.events.length - KEEP_EVENTS);
     for (const s of this.subs) s(ev);
@@ -151,12 +151,12 @@ export class RunManager {
   // Start a run on a thread ("continue": the current one unless idle; "new"; "same": the current
   // one even if idle). A run in progress is stopped first, and the new run waits for it to settle
   // before it touches the thread log.
-  start(instruction, { provider, maxTurns, context, thread = "continue", speak = false, shortcutOnly = false, missingPermissions = null, side = false, words, split } = {}) { // side: beside the task in progress; words: the whole sentence, when this is a part of it; split: {ask, onParts}, whether it holds several tasks (sched.js)
+  start(instruction, { provider, maxTurns, context, thread = "continue", speak = false, uiLang, shortcutOnly = false, missingPermissions = null, side = false, words, split } = {}) { // side: beside the task in progress; words: the whole sentence, when this is a part of it; split: {ask, onParts}, whether it holds several tasks (sched.js)
     if (typeof instruction !== "string" || !instruction.trim()) throw new Error("instruction is required");
     if (!MODES.includes(thread)) throw new Error(`thread must be "continue" or "new"`);
     context = this.early.into(instruction, context);
     const switched = clearRun(this, instruction) ?? (provider || side ? null : switchRun(this, instruction)); // "擦掉" also after a finished run (steer)
-    const direct = switched || shortcutOnly || side ? null : (appRun(this, instruction, { context, thread, speak }) ?? mathRun(this, instruction, { context, thread, speak })); // direct.js / math-direct.js
+    const direct = switched || shortcutOnly || side ? null : (appRun(this, instruction, { context, thread, speak }) ?? mathRun(this, instruction, { context, thread, speak, uiLang })); // direct.js / math-direct.js
     if (switched || direct) return switched ?? direct;
     const fast = side ? null : this.resident.tryStart(instruction, { context, thread, provider });
     if (fast) return fast;
@@ -188,7 +188,7 @@ export class RunManager {
       shortcutOnly, missingPermissions,
       system: systemOf(instruction),
     });
-    Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, side, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings), closeJudged: closeJudgedOn(settings), onFixVoice: (text) => { if (run.live && run.speak) this.lines.say(run.id, text); } }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
+    Object.assign(run, { provider: p.name, speak: !!speak, uiLang, live: !!p.realtime, side, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings), closeJudged: closeJudgedOn(settings), onFixVoice: (text) => { if (run.live && run.speak) this.lines.say(run.id, text); } }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
     aimRun(run, { apps: this.rt.apps, memory: this.appMemory, picture: canDraw ? this.rt.picture : null }); keptStart(run, context, words);
     voiceStart(run, context, this.brains.stage?.() ?? this.rt); // a spoken instruction works in front of the user (steer.js); after aim.js, whose refusals come first
     typedStart(run, context, settings); // a typed instruction shows the apps it works in, without taking the front (typed-show.js)

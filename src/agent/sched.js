@@ -151,7 +151,7 @@ export async function startScheduled(runs, instruction, opts = {}) {
   const several = on && JOINED.test(instruction) && bare(instruction).length >= 8;
   const beside = (first, parts) => {
     announce(runs, first, null);
-    for (const text of parts.slice(1, MAX_RUNS)) announce(runs, runs.start(text, { context: opts.context, side: true, speak: opts.speak, words: instruction }), first);
+    for (const text of parts.slice(1, MAX_RUNS)) announce(runs, runs.start(text, { context: opts.context, side: true, speak: opts.speak, uiLang: opts.uiLang, words: instruction }), first);
   };
   // The run plans while the split is asked (split-ahead.js); a request the program does itself never asks for one.
   if (several && canPlanAhead(instruction, opts.context)) return runs.start(instruction, { ...opts, words: instruction, split: { ask: () => schedulerOf(runs).split(instruction), onParts: beside } });

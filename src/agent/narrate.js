@@ -23,9 +23,26 @@ export function speechLang(text, fallback = "en") {
   return LANGS.has(fallback) ? fallback : "en";
 }
 
+/** Normalize an app/UI language code to "zh-Hant", "zh-Hans", "en", or undefined. */
+export function normalizeUiLang(raw) {
+  const s = String(raw ?? "").trim().toLowerCase().replaceAll("_", "-");
+  if (!s) return undefined;
+  if (s.startsWith("zh-hant") || s.startsWith("zh-tw") || s.startsWith("zh-hk") || s.startsWith("zh-mo")) return "zh-Hant";
+  if (s.startsWith("zh")) return "zh-Hans";
+  if (s.startsWith("en")) return "en";
+  return undefined;
+}
+
+/** Answer language for service-generated text: honors zh-Hant UI for any Chinese instruction (shared or Simplified CJK). */
+export function answerLang(text, uiLang) {
+  const ui = normalizeUiLang(uiLang);
+  const lang = speechLang(text, ui);
+  return ui === "zh-Hant" && lang === "zh-Hans" ? "zh-Hant" : lang;
+}
+
 /** {lang} of a run's words for its final event: the apps write the result card's own sentences in it, so a Chinese
  *  instruction gets an all-Chinese card whatever the interface language (v0.1.36 mixed them). null without letters. */
-export const wordsLang = (words) => (/[A-Za-z\u3400-\u9fff]/.test(String(words ?? "")) ? { lang: speechLang(words) } : null);
+export const wordsLang = (words, uiLang) => (/[A-Za-z\u3400-\u9fff]/.test(String(words ?? "")) ? { lang: answerLang(words, uiLang) } : null);
 
 /** The answer cut for speech: markdown and code dropped, the first sentences up to about ANSWER_MAX characters. A
  *  longer first sentence is finished (up to twice that): cut at a comma it sounds as if the voice broke off. */
