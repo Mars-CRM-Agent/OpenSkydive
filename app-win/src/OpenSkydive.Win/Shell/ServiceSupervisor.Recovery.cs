@@ -21,7 +21,6 @@ public sealed partial class ServiceSupervisor
     public void RestartOwnedService()
     {
         StopOwnedService();
-        _restartDelaySec = 2.0;
         _failures = 0;
         Spawn();
     }

@@ -35,6 +35,8 @@ final class ServiceSupervisor: ObservableObject {
     private var stopping = false
     private var failures = 0
     private var restartDelay: Double = 2
+    private var becameHealthy = false
+    private var retryTask: Task<Void, Never>?
     var checkedLegacyOrphan = false
     /// Where the current child began writing service.log: its exit reason is looked for after this (ServiceRecovery).
     var logStart: UInt64 = 0
@@ -117,8 +119,8 @@ final class ServiceSupervisor: ObservableObject {
         }
         failures += 1
         if failures >= 2 { health = nil }
-        // An external service that stays silent for ~20 s is gone; take over.
-        if child == nil, failures >= 7 { failures = 0; await locateOrSpawn() }
+        // An external service that stays silent for ~20 s is gone; take over unless a crash back-off retry is pending.
+        if child == nil, retryTask == nil, failures >= 7 { failures = 0; await locateOrSpawn() }
     }
 
     // MARK: Owned child
@@ -145,18 +147,22 @@ final class ServiceSupervisor: ObservableObject {
             Task { @MainActor in self?.childExited(proc) }
         }
         do {
+            retryTask?.cancel()
+            retryTask = nil
+            becameHealthy = false
             try p.run()
             child = p
             mode = .starting
             Task {
                 for _ in 0..<20 {
                     try? await Task.sleep(nanoseconds: 500_000_000)
-                    if let h = await probe() { health = h; mode = .owned; restartDelay = 2; return }
+                    if let h = await probe() { health = h; mode = .owned; becameHealthy = true; restartDelay = 2; return }
                 }
                 if child != nil { mode = .down(String(ui: "started, but /health does not answer")) }
             }
         } catch {
             mode = .down(String(ui: "could not start: \(error.localizedDescription)"))
+            scheduleRetry(status: 1)
         }
     }
 
@@ -170,20 +176,30 @@ final class ServiceSupervisor: ObservableObject {
         guard !stopping else { return }
         mode = .down(exitReason(status))
         if status == Self.portInUse, moveToFreePort() { return }
-        // A clean exit is a restart someone asked for (SIGTERM, `openskydive restart`): start again
-        // at once. A crash backs off.
-        if status == 0 {
-            Task {
-                try? await Task.sleep(nanoseconds: 300_000_000)
-                if await probe() == nil { spawn() } else { await locateOrSpawn() }
-            }
-            return
+        scheduleRetry(status: status)
+    }
+
+    /// Schedules a single pending restart with exponential back-off (2 -> 4 -> ... -> 60 s) so a startup crash
+    /// never multiplies concurrent retry timers. Only a clean exit after the service became healthy restarts in 0.3 s.
+    private func scheduleRetry(status: Int32) {
+        retryTask?.cancel()
+        let clean = status == 0 && becameHealthy
+        let delay: Double
+        if clean {
+            delay = 0.3
+        } else {
+            delay = restartDelay
+            restartDelay = min(restartDelay * 2, 60)
         }
-        let delay = restartDelay
-        restartDelay = min(restartDelay * 2, 60)
-        Task {
+        retryTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(delay * 1e9))
-            await locateOrSpawn()
+            guard !Task.isCancelled, let self else { return }
+            self.retryTask = nil
+            if clean {
+                if await self.probe() == nil { self.spawn() } else { await self.locateOrSpawn() }
+            } else {
+                await self.locateOrSpawn()
+            }
         }
     }
 
@@ -191,6 +207,9 @@ final class ServiceSupervisor: ObservableObject {
 
     /// SIGTERM, never SIGKILL: the service drops its app bindings (js_reset) on the way out.
     func stopOwnedService() {
+        retryTask?.cancel()
+        retryTask = nil
+        becameHealthy = false
         Self.stopNestedHelper()
         guard let p = child else { return }
         stopping = true
