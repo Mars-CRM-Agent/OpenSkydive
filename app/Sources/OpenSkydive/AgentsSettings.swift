@@ -103,6 +103,7 @@ struct AgentsSettings: View {
                     } else {
                         Text(a.unit == "runs" ? "\(a.calls) runs" : "\(a.calls) calls").monospacedDigit()
                     }
+                    if a.stopped > 0 { Text("· \(a.stopped) stopped").foregroundStyle(.secondary).monospacedDigit() }
                     if a.failures > 0 { Text("· \(a.failures) failed").foregroundStyle(.orange).monospacedDigit() }
                 }
             }

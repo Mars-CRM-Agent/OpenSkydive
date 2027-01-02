@@ -185,6 +185,7 @@
 "Last: %@ · %@" = "最近：%1$@ · %2$@";
 "%lld runs" = "%lld 次執行";
 "%lld calls" = "%lld 次呼叫";
+"· %lld stopped" = "· %lld 次停止";
 "· %lld failed" = "· %lld 次失敗";
 "Connected agents" = "已連線的代理程式";
 "Reload" = "重新載入";

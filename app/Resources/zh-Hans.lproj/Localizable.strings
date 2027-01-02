@@ -185,6 +185,7 @@
 "Last: %@ · %@" = "最近：%1$@ · %2$@";
 "%lld runs" = "%lld 次运行";
 "%lld calls" = "%lld 次调用";
+"· %lld stopped" = "· %lld 次停止";
 "· %lld failed" = "· %lld 次失败";
 "Connected agents" = "已连接的智能体";
 "Reload" = "重新载入";

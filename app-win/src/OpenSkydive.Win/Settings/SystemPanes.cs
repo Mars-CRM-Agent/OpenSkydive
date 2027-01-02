@@ -49,6 +49,8 @@ internal static class SystemPanes
                 var countText = a.Calls == 0
                     ? Loc.T("Agents_Connected")
                     : a.Unit == "runs" ? Loc.Format("Agents_Runs", a.Calls) : Loc.Format("Agents_Calls", a.Calls);
+                if (a.Stopped > 0) countText += " " + Loc.Format("Agents_Stopped", a.Stopped);
+                if (a.Failures > 0) countText += " " + Loc.Format("Agents_Failed", a.Failures);
                 var badge = WindowChrome.MakePillBadge(countText, a.Failures > 0 ? WindowChrome.StatusAmber : WindowChrome.StatusGreen);
                 listHost.Children.Add(WindowChrome.MakeLabeledRow(
                     a.Client, badge, $"{a.LastCall} · {ConnectedAgentsStore.DisplayTime(a.LastSeen)}"));
