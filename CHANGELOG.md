@@ -22,6 +22,21 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 - Signing in from the website no longer fails when you turn a VPN or proxy off (or on) after OpenSkydive started: the app now follows the change on its next try instead of reporting that it could not reach the server. (macOS and Windows)
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
 
+## [v0.1.88](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.88) - 2027-01-02
+
+### What's New
+
+- **Watch each agent set off.** When a task starts, the command bar folds into a larger running badge, and each agent's cursor leaves it in its own colour and flies to where it works. The badge moves aside when a step lands under it, and Stop holds back the cursors that have not left yet. (macOS and Windows)
+
+### Improvements
+
+- **Tasks finish sooner.** When the last step is typing, a key or a click, the answer shows about 1.5 seconds earlier, as soon as a check of the screen confirms the result. (macOS and Windows)
+- The command bar's glass no longer shows an older picture of the desktop around its edge, and it flies to and from the tray cleanly. (Windows)
+
+### Fixed
+
+- Opening or switching the voice and model menus no longer makes the buttons under the command bar flicker. (Windows)
+
 ## [v0.1.87](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.87) - 2027-01-01
 
 ### Fixed
