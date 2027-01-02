@@ -134,7 +134,7 @@ public sealed partial class HudWindow : IDisposable
         HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, 0, 0, 0, 0,
             HudWin32.SWP_NOMOVE | HudWin32.SWP_NOSIZE | HudWin32.SWP_NOACTIVATE | HudWin32.SWP_SHOWWINDOW);
         visible = true;
-        MarkShown();
+        MarkShown(); backdrop.OnShown();
         if (anchor is null) UpdateBackdropShapes();
         flight.Launch(placedX, placedY, flightW, flightH);
         runBadge.Sync();
@@ -228,9 +228,8 @@ public sealed partial class HudWindow : IDisposable
     // The blurred desktop shows only inside the glass shapes.
     void UpdateBackdropShapes()
     {
-        // A folding bar is already "away" but still on screen: its plain blur shrinks with it. Liquid glass scales with
-        // the content by itself, and a region set here trails it by a frame and cuts the bar's ends.
-        if ((!visible && !(flight.IsFolding && backdrop.PlainBlur)) || scaleHost.XamlRoot is not { } root) return;
+        // A bar flying to the tray, or folding into the running badge, is already "away" but still on screen.
+        if ((!visible && !flight.IsLanding) || scaleHost.XamlRoot is not { } root) return;
         var (wPx, hPx) = TargetPixelSize();
         backdrop.SetShapes(HudGlass.Shapes(scaleHost, root.RasterizationScale), new System.Numerics.Vector2(wPx, hPx), root.RasterizationScale);
     }

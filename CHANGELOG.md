@@ -15,11 +15,18 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 ### Fixed
 
 - When OpenSkydive refuses to work in an app, its answer now says why, instead of describing a step that never ran. (macOS and Windows)
+- Opening the voice or model menu in the command bar no longer makes the two buttons under the bar flicker, and the arrow turns as the menu opens, as on macOS. (Windows) (#434)
 - **Ready sooner after opening**: on Windows, OpenSkydive no longer waits about 23 seconds after it opens before it starts working, also after an update. Signing in from the website in that time no longer ends on a page that cannot connect. (Windows)
 - Interrupting a drawing (a new instruction or Stop) no longer leaves the left mouse button held down; the pointer and the window you were in come back. (Windows) (#399)
 - Signing in from the website now also works when your computer's proxy setting lets the browser through but not OpenSkydive: after a failed try, OpenSkydive tries once more without the proxy. (macOS and Windows)
 - Signing in from the website no longer fails when you turn a VPN or proxy off (or on) after OpenSkydive started: the app now follows the change on its next try instead of reporting that it could not reach the server. (macOS and Windows)
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
+
+## [v0.1.87](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.87) - 2027-01-01
+
+### Fixed
+
+- **Windows shortcuts in the background.** Ctrl+N and other shortcuts sent to a busy app, such as Notepad, no longer type a letter into your document. Notepad opens the new tab as asked.
 
 ## [v0.1.86](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.86) - 2027-01-01
 

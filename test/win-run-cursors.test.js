@@ -18,8 +18,9 @@ test("the badge comes up above the bar that folds into it", () => {
   assert.match(sync.slice(show), /SetWindowPos\(hwnd, HudWin32\.FloatLayer, 0, 0, 0, 0,\n\s+HudWin32\.SWP_NOMOVE \| HudWin32\.SWP_NOSIZE \| HudWin32\.SWP_NOACTIVATE/);
 });
 
-test("the plain blur shrinks with the folding bar, liquid glass is left alone", () => {
-  assert.match(body(win("CommandBar/HudWindow.cs"), "void UpdateBackdropShapes()"), /if \(\(!visible && !\(flight\.IsFolding && backdrop\.PlainBlur\)\) \|\|/);
+test("the glass shrinks with the folding bar", () => {
+  assert.match(body(win("CommandBar/HudWindow.cs"), "void UpdateBackdropShapes()"), /if \(\(!visible && !flight\.IsLanding\) \|\|/);
+  assert.match(win("CommandBar/PanelFlight.cs"), /public void Fold\(Action done\)\n    \{\n        IsLanding = IsFolding = true;/);
 });
 
 test("a step with no point keeps its agent's cursor and never makes one", () => {

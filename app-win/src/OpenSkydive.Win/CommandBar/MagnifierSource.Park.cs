@@ -33,9 +33,10 @@ sealed partial class MagnifierSource
     /// while it still shows nothing (its region stays empty until the first frame) and the magnifier is hidden, for
     /// <see cref="ResumeGate.ArmExpect"/>. Always true, so it reads as part of the resume test it sits in.
     /// </summary>
-    bool Preshow()
+    bool Preshow(bool thumbnail)
     {
         Volatile.Write(ref shownAt, long.MaxValue); // nothing is drawn before the thumbnail is there to check it against
+        if (!thumbnail) return true; // the bar is on screen already (the end of a flight): Resume opens it
         byte[]? desktop = null;
         var p = new POINT();
         if (!ClientToScreen(target.Hwnd, ref p) || !GetClientRect(target.Hwnd, out var rc) || rc.R <= 0 || rc.B <= 0) return true; // Follow draws nothing then either
