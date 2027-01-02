@@ -24,6 +24,12 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 - Signing in from the website no longer fails when you turn a VPN or proxy off (or on) after OpenSkydive started: the app now follows the change on its next try instead of reporting that it could not reach the server. (macOS and Windows)
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
 
+## [v0.1.90](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.90) - 2027-01-02
+
+### Improvements
+
+- **Cleaner glass edges.** The command bar, its buttons, menus and cards now have one fine, even edge, instead of a thick bevel with bright corners on Windows and a dark outline on the Mac. On Windows, the highlight no longer follows the pointer around the edge. On the Mac, a menu's edge appears once the menu has opened clear of its button.
+
 ## [v0.1.89](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.89) - 2027-01-02
 
 ### Fixed
