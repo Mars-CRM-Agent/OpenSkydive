@@ -88,6 +88,10 @@ in `context.input`: `typed`, `voice`, or `dictated` (words of a voice take sent 
   always goes in a turn of its own. Both add their notes and fields only to requests whose tools can use
   them, so other requests are unchanged. Measured 2026-12-24 (13 tasks on macOS and Windows, 5 runs per
   side): every median faster (QuickTime 12.1 to 3.1 s), 0 false "done" in 18 failing or partial tasks.
+- `closeJudged` (on by default; `false` or `OPENSKYDIVE_CLOSE_JUDGED=0` turns it off; needs `skipClosingCall`): typing,
+  keys, clicks and opening an app take a `done_message` too (`src/agent/close-judged.js`). The run ends on it only when
+  the check every answer gets, a fresh look at the changed apps and a judge blind to the run, says DONE. A request that
+  asks to read or tell something, a number the app does not show, a failed step or no verdict goes on as before.
 
 ## Switching by typing
 
