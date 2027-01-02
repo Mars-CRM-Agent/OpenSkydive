@@ -14,6 +14,7 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 
 ### Fixed
 
+- A task sent right after OpenSkydive opens, such as "open Calculator and work out 128 × 46", no longer ends with "Calculator was not found on this computer": OpenSkydive now looks in the app list it kept, or waits until it has read which apps you have. (Windows; the same rule on macOS)
 - When OpenSkydive refuses to work in an app, its answer now says why, instead of describing a step that never ran. (macOS and Windows)
 - Opening the voice or model menu in the command bar no longer makes the two buttons under the bar flicker, and the arrow turns as the menu opens, as on macOS. (Windows) (#434)
 - **Ready sooner after opening**: on Windows, OpenSkydive no longer waits about 23 seconds after it opens before it starts working, also after an update. Signing in from the website in that time no longer ends on a page that cannot connect. (Windows)
