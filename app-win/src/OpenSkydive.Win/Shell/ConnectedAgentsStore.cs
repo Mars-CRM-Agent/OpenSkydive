@@ -7,6 +7,8 @@ public sealed class AgentUsage
     public string Client { get; set; } = "";
     public int Calls { get; set; }
     public int Failures { get; set; }
+    /// <summary>Runs the user stopped; never part of <see cref="Failures"/>.</summary>
+    public int Stopped { get; set; }
     public string LastSeen { get; set; } = "";
     public string LastCall { get; set; } = "";
     public string Unit { get; set; } = "calls";
@@ -52,7 +54,7 @@ public static class ConnectedAgentsStore
     public static List<AgentUsage> Parse(string text)
     {
         var byClient = new Dictionary<string, AgentUsage>(StringComparer.Ordinal);
-        var builtInRuns = new Dictionary<string, bool>(StringComparer.Ordinal);
+        var builtInRuns = new Dictionary<string, string>(StringComparer.Ordinal); // run id -> "error", "stopped" or "" (neither)
         var builtIn = new AgentUsage { Client = Loc.T("Agents_BuiltIn") };
 
         foreach (var rawLine in text.Split('\n'))
@@ -61,9 +63,9 @@ public static class ConnectedAgentsStore
             var f = line.Split(' ', 7, StringSplitOptions.RemoveEmptyEntries);
             if (f.Length >= 5 && f[2] == "agent")
             {
-                builtInRuns.TryAdd(f[3], true);
+                builtInRuns.TryAdd(f[3], "");
                 if (f[4] == "status" && f.Length >= 6 && (f[5] == "error" || f[5] == "stopped"))
-                    builtInRuns[f[3]] = false;
+                    builtInRuns[f[3]] = f[5];
                 builtIn.LastSeen = f[0];
                 continue;
             }
@@ -94,7 +96,8 @@ public static class ConnectedAgentsStore
         if (builtInRuns.Count > 0)
         {
             builtIn.Calls = builtInRuns.Count;
-            builtIn.Failures = builtInRuns.Values.Count(ok => !ok);
+            builtIn.Failures = builtInRuns.Values.Count(end => end == "error");
+            builtIn.Stopped = builtInRuns.Values.Count(end => end == "stopped");
             builtIn.LastCall = "run";
             builtIn.Unit = "runs";
             byClient[builtIn.Client] = builtIn;

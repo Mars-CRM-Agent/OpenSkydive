@@ -8,6 +8,7 @@ struct AgentUsage: Identifiable {
     var client: String
     var calls = 0
     var failures = 0
+    var stopped = 0 // runs the user stopped; never part of `failures`
     var lastSeen = ""
     var lastCall = ""
     var unit = "calls"
@@ -28,15 +29,15 @@ enum ConnectedAgents {
 
     static func parse(_ text: String) -> [AgentUsage] {
         var byClient: [String: AgentUsage] = [:]
-        var builtInRuns: [String: Bool] = [:] // run id -> finished ok
+        var builtInRuns: [String: String] = [:] // run id -> "error", "stopped" or "" (neither)
         var builtIn = AgentUsage(client: String(ui: "OpenSkydive command bar (built-in agent)"))
         for line in text.split(separator: "\n") {
             let s = String(line)
             let f = line.split(separator: " ", maxSplits: 6).map(String.init)
             // Built-in agent: "<time> <pid> agent <run id> <event> …"
             if f.count >= 5, f[2] == "agent" {
-                if builtInRuns[f[3]] == nil { builtInRuns[f[3]] = true }
-                if f[4] == "status", f.count >= 6, ["error", "stopped"].contains(f[5]) { builtInRuns[f[3]] = false }
+                if builtInRuns[f[3]] == nil { builtInRuns[f[3]] = "" }
+                if f[4] == "status", f.count >= 6, ["error", "stopped"].contains(f[5]) { builtInRuns[f[3]] = f[5] }
                 builtIn.lastSeen = f[0]
                 continue
             }
@@ -62,7 +63,8 @@ enum ConnectedAgents {
         }
         if !builtInRuns.isEmpty {
             builtIn.calls = builtInRuns.count
-            builtIn.failures = builtInRuns.values.filter { !$0 }.count
+            builtIn.failures = builtInRuns.values.filter { $0 == "error" }.count
+            builtIn.stopped = builtInRuns.values.filter { $0 == "stopped" }.count
             builtIn.lastCall = "run"
             builtIn.unit = "runs"
             byClient[builtIn.client] = builtIn

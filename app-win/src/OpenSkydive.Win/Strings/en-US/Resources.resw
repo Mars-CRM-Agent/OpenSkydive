@@ -145,6 +145,8 @@
   <data name="Agents_Unnamed" xml:space="preserve"><value>Unnamed MCP client</value></data>
   <data name="Agents_Runs" xml:space="preserve"><value>{0} runs</value></data>
   <data name="Agents_Calls" xml:space="preserve"><value>{0} calls</value></data>
+  <data name="Agents_Stopped" xml:space="preserve"><value>· {0} stopped</value></data>
+  <data name="Agents_Failed" xml:space="preserve"><value>· {0} failed</value></data>
   <data name="Agents_Connected" xml:space="preserve"><value>Connected</value></data>
   <data name="Agents_EndpointHint" xml:space="preserve"><value>Register an agent with its MCP config pointing at http://127.0.0.1:{0}/mcp.</value></data>
   <data name="Requirements_Checking" xml:space="preserve"><value>Checking Windows environment…</value></data>

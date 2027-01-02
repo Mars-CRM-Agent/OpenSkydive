@@ -145,6 +145,8 @@
   <data name="Agents_Unnamed" xml:space="preserve"><value>未命名 MCP 客户端</value></data>
   <data name="Agents_Runs" xml:space="preserve"><value>{0} 次运行</value></data>
   <data name="Agents_Calls" xml:space="preserve"><value>{0} 次调用</value></data>
+  <data name="Agents_Stopped" xml:space="preserve"><value>· {0} 次停止</value></data>
+  <data name="Agents_Failed" xml:space="preserve"><value>· {0} 次失败</value></data>
   <data name="Agents_Connected" xml:space="preserve"><value>已连接</value></data>
   <data name="Agents_EndpointHint" xml:space="preserve"><value>在智能体的 MCP 配置中填入 http://127.0.0.1:{0}/mcp 即可连接。</value></data>
   <data name="Requirements_Checking" xml:space="preserve"><value>正在检查 Windows 运行环境…</value></data>
