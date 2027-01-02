@@ -37,7 +37,8 @@ public sealed partial class ServiceSupervisor : IDisposable
     private Process? _child;
     private bool _stopping;
     private int _failures;
-    private double _restartDelaySec = 2.0;
+    private readonly ServiceBackoff _backoff = new();
+    private CancellationTokenSource? _retryCts;
     private string? _lastProbeError;
 
     public int Port { get; } = AppPrefs.Shared.ServicePort;
@@ -137,7 +138,7 @@ public sealed partial class ServiceSupervisor : IDisposable
         }
         _failures++;
         if (_failures >= 2) Health = null;
-        if (!OwnsService && _failures >= 7)
+        if (!OwnsService && !_backoff.RetryScheduled && _failures >= 7)
         {
             _failures = 0;
             await LocateOrSpawnAsync(ct);
@@ -184,6 +185,8 @@ public sealed partial class ServiceSupervisor : IDisposable
             proc.ErrorDataReceived += (_, e) => { AppendLog(logPath, e.Data); NoteFatal(e.Data); };
             proc.Exited += (_, _) => OnChildExited(proc);
 
+            CancelPendingRetry();
+            _backoff.MarkSpawned();
             _lastFatal = null;
             proc.Start();
             ChildJob.Adopt(proc);
@@ -201,7 +204,7 @@ public sealed partial class ServiceSupervisor : IDisposable
                     if (h != null)
                     {
                         Health = h;
-                        _restartDelaySec = 2.0;
+                        _backoff.MarkHealthy();
                         SetState(ServiceMode.Owned, "");
                         return;
                     }
@@ -217,6 +220,7 @@ public sealed partial class ServiceSupervisor : IDisposable
         {
             AppendLog(Path.Combine(AppPrefs.StateDir, "service-host.log"), $"[{DateTime.Now:O}] spawn failed: {ex.GetType().Name}: {ex.Message}");
             SetState(ServiceMode.Down, ex.Message);
+            ScheduleRetry(exitCode: 1);
         }
     }
 
@@ -231,19 +235,37 @@ public sealed partial class ServiceSupervisor : IDisposable
         AppendLog(Path.Combine(AppPrefs.StateDir, "service-host.log"), $"[{DateTime.Now:O}] exited: code {code}");
         SetState(ServiceMode.Down, ExitReason(code));
         if (code == PortInUse && MoveToFreePort()) return;
-        var delay = code == 0 ? 0.3 : _restartDelaySec;
-        if (code != 0) _restartDelaySec = Math.Min(_restartDelaySec * 2, 60.0);
+        ScheduleRetry(code);
+    }
+
+    private void ScheduleRetry(int exitCode)
+    {
+        CancelPendingRetry();
+        var (delay, token) = _backoff.NextExitDelay(exitCode);
+        var retryCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+        _retryCts = retryCts;
         _ = Task.Run(async () =>
         {
-            try { await Task.Delay(TimeSpan.FromSeconds(delay), _cts.Token); }
+            try { await Task.Delay(TimeSpan.FromSeconds(delay), retryCts.Token); }
             catch (OperationCanceledException) { return; }
+            if (!_backoff.Consume(token)) return;
             if (await ProbeAsync(_cts.Token) == null) Spawn();
             else await LocateOrSpawnAsync(_cts.Token);
         });
     }
 
+    private void CancelPendingRetry()
+    {
+        var prev = Interlocked.Exchange(ref _retryCts, null);
+        if (prev == null) return;
+        try { prev.Cancel(); } catch { }
+        prev.Dispose();
+    }
+
     public void StopOwnedService()
     {
+        CancelPendingRetry();
+        _backoff.Reset();
         var proc = _child;
         if (proc == null) return;
         _stopping = true;

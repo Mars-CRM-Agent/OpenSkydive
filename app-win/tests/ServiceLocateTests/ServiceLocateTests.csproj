@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/OpenSkydive.Win/Shell/ServiceLocate.cs" />
+    <Compile Include="../../src/OpenSkydive.Win/Shell/ServiceBackoff.cs" />
   </ItemGroup>
 </Project>

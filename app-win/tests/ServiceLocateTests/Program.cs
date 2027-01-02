@@ -27,5 +27,33 @@ Check("a held port that answers late still gets ten tries", slow is { Health: "u
 var held = await Run(_ => false);
 Check("a held port that never answers ends after ten tries", held is { Health: null, Probes: 10 });
 
+// Exponential back-off and single-flight retry scheduling (ServiceBackoff.cs)
+var backoff = new ServiceBackoff();
+var expected = new[] { 2.0, 4.0, 8.0, 16.0, 32.0, 60.0, 60.0 };
+for (var i = 0; i < expected.Length; i++)
+{
+    backoff.MarkSpawned();
+    var (delay, tok) = backoff.NextExitDelay(exitCode: 1);
+    Check($"crash #{i + 1} backs off {expected[i]}s (got {delay}s)", delay == expected[i]);
+    Check($"crash #{i + 1} marks retry scheduled", backoff.RetryScheduled);
+    Check($"crash #{i + 1} consumes its own token once", backoff.Consume(tok) && !backoff.Consume(tok));
+}
+
+// A clean exit before becoming healthy still backs off instead of tight 0.3s looping
+backoff.Reset();
+backoff.MarkSpawned();
+var (unhealthyZero, _) = backoff.NextExitDelay(exitCode: 0);
+Check("exit 0 before healthy uses back-off", unhealthyZero == ServiceBackoff.InitialDelaySec);
+
+// A clean exit after becoming healthy restarts quickly (0.3s) and resets back-off
+backoff.MarkSpawned();
+backoff.MarkHealthy();
+var (healthyZero, healthyTok) = backoff.NextExitDelay(exitCode: 0);
+Check("exit 0 after healthy uses 0.3s clean restart", healthyZero == ServiceBackoff.CleanRestartDelaySec);
+
+// Stale token invalidated by manual Reset or new MarkSpawned
+backoff.Reset();
+Check("stale retry token is rejected after Reset", !backoff.Consume(healthyTok) && !backoff.RetryScheduled);
+
 Console.WriteLine(failed == 0 ? "all checks passed" : $"{failed} failed");
 return failed == 0 ? 0 : 1;
