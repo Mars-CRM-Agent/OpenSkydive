@@ -128,9 +128,9 @@ internal sealed partial class RunBadge : IDisposable
             CornerRadius = new CornerRadius(CapsuleHeight / 2),
             Background = HudGlass.TintBrush(),
             BorderBrush = HudGlass.RimBrush(),
-            BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
+        HudGlass.FitRim(capsuleHost);
         // Only this pill needs the native blur. A run never needs its own desktop capture.
         HudGlass.Register(capsuleHost, CapsuleHeight / 2);
         capsuleHost.Children.Add(capsuleRow);

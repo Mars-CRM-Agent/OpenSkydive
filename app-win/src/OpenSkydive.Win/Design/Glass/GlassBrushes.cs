@@ -15,6 +15,22 @@ static class GlassBrushes
         M41 = 0, M42 = 0, M43 = 0, M44 = 1, M51 = 0, M52 = 0, M53 = 0, M54 = 0,
     };
 
+    /// <summary>
+    /// The dark-glass hairline, top to bottom: brightest on the top edge, faint down the sides, light again at the bottom.
+    /// The one definition for the command bar's XAML rims, its merged shape (GlassBlob) and <see cref="GlassSurface"/>.
+    /// </summary>
+    public static readonly (Color Color, double Offset)[] DarkRimStops =
+    [
+        (Color.FromArgb(128, 255, 255, 255), 0), (Color.FromArgb(70, 210, 210, 210), 0.14),
+        (Color.FromArgb(36, 166, 166, 166), 0.35), (Color.FromArgb(36, 166, 166, 166), 0.65),
+        (Color.FromArgb(80, 255, 255, 255), 1),
+    ];
+
+    /// <summary>Width of the dark-glass hairline in DIPs; never under one physical pixel.</summary>
+    public const double DarkRimWidth = 0.75;
+
+    public static LinearGradientBrush DarkRim() => Gradient(true, DarkRimStops);
+
     public static LinearGradientBrush Edges(Color color, bool vertical) =>
         Gradient(vertical, (color, 0), (color with { A = 0 }, 0.3), (color with { A = 0 }, 0.7), (color, 1));
 

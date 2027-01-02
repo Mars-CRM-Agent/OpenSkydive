@@ -41,43 +41,28 @@ static class HudGlass
         if (!LiquidGlass.Enabled) return bare ? new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)) : TintBrush();
         var brush = bare ? LiquidGlass.Frost(radius) : LiquidGlass.Dark(radius, reading);
         LiquidGlass.Bind(element, brush);
-        if (!bare && brush is WinUI.Composition.Hlsl.LiquidGlassBrush glass) GlassLight.Track(element, glass);
         return brush;
     }
 
-    /// <summary>
-    /// The XAML rim, unless liquid glass draws its own (<see cref="LiquidGlassLook.XamlRim"/>). The stand-in is one shared
-    /// brush, so a rim left out for the shader is told apart from a bare one and comes back whenever the shader's fill is
-    /// not showing (a drag's live blur, a fallback to blur).
-    /// </summary>
-    static Brush Rim() => LiquidGlass.Enabled && !LiquidGlassLook.XamlRim ? ShaderRim : RimBrush();
+    /// <summary>The dark-glass hairline (<see cref="GlassBrushes.DarkRimStops"/>).</summary>
+    public static Brush RimBrush() => GlassBrushes.DarkRim();
 
-    static readonly Brush ShaderRim = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
+    /// <summary>The hairline's width on <paramref name="el"/>'s monitor: at least one physical pixel.</summary>
+    public static double RimWidth(FrameworkElement el) =>
+        Math.Max(GlassBrushes.DarkRimWidth, 1 / Math.Max(el.XamlRoot?.RasterizationScale ?? 1, 1));
 
-    /// <summary>Shows the XAML rim on a shape whose rim was left to the shader (<paramref name="show"/>), or leaves it out again.</summary>
-    static void ShowRim(FrameworkElement el, bool show)
+    /// <summary>Sets the hairline's width now and again once the element knows its monitor's scale.</summary>
+    public static void FitRim(FrameworkElement el)
     {
-        var current = el switch { Grid g => g.BorderBrush, StackPanel s => s.BorderBrush, Ellipse e => e.Stroke, _ => null };
-        Brush next;
-        if (show && ReferenceEquals(current, ShaderRim)) { next = RimBrush(); shownRims.AddOrUpdate(el, next); }
-        else if (!show && shownRims.TryGetValue(el, out var mine) && ReferenceEquals(current, mine)) { next = ShaderRim; shownRims.Remove(el); }
-        else return;
-        if (el is Grid grid) grid.BorderBrush = next;
-        else if (el is StackPanel stack) stack.BorderBrush = next;
-        else if (el is Ellipse disc) disc.Stroke = next;
-    }
-
-    static readonly ConditionalWeakTable<FrameworkElement, Brush> shownRims = new();
-
-    /// <summary>Dark-glass rim: a 1 DIP edge, light at the top and fading down the sides (Mars composer DarkEdge).</summary>
-    public static Brush RimBrush()
-    {
-        var rim = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
-        rim.GradientStops.Add(new GradientStop { Color = Color.FromArgb(64, 255, 255, 255), Offset = 0 });
-        rim.GradientStops.Add(new GradientStop { Color = Color.FromArgb(26, 166, 166, 166), Offset = 0.35 });
-        rim.GradientStops.Add(new GradientStop { Color = Color.FromArgb(26, 166, 166, 166), Offset = 0.65 });
-        rim.GradientStops.Add(new GradientStop { Color = Color.FromArgb(43, 255, 255, 255), Offset = 1 });
-        return rim;
+        void Fit()
+        {
+            var width = RimWidth(el);
+            if (el is Grid grid) grid.BorderThickness = new Thickness(width);
+            else if (el is StackPanel stack) stack.BorderThickness = new Thickness(width);
+            else if (el is Ellipse disc) disc.StrokeThickness = width;
+        }
+        Fit();
+        el.Loaded += (_, _) => Fit();
     }
 
     /// <summary>
@@ -87,8 +72,9 @@ static class HudGlass
     public static void Dress(Panel host, double radius, bool reading = false)
     {
         host.Background = Fill(host, radius, bare: false, reading);
-        if (host is Grid grid) { grid.BorderBrush = Rim(); grid.BorderThickness = new Thickness(1); }
-        else if (host is StackPanel stack) { stack.BorderBrush = Rim(); stack.BorderThickness = new Thickness(1); }
+        if (host is Grid grid) grid.BorderBrush = RimBrush();
+        else if (host is StackPanel stack) stack.BorderBrush = RimBrush();
+        FitRim(host);
         Register(host, radius, reading);
     }
 
@@ -100,7 +86,7 @@ static class HudGlass
     {
         var (radius, reading) = Of(host);
         host.Background = Fill(host, radius, bare, reading);
-        var border = bare ? new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)) : Rim();
+        var border = bare ? new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)) : RimBrush();
         if (host is Grid grid) grid.BorderBrush = border;
         else if (host is StackPanel stack) stack.BorderBrush = border;
     }
@@ -109,8 +95,8 @@ static class HudGlass
     public static void Dress(Ellipse disc)
     {
         disc.Fill = Fill(disc, disc.Width / 2, bare: false, reading: false);
-        disc.Stroke = Rim();
-        disc.StrokeThickness = 1;
+        disc.Stroke = RimBrush();
+        FitRim(disc);
         Register(disc, disc.Width / 2);
     }
 
@@ -148,9 +134,9 @@ static class HudGlass
             if (suspended)
             {
                 if (el is Panel p && p.Background is WinUI.Composition.Hlsl.LiquidGlassBrush pb)
-                { suspendedBrushes.AddOrUpdate(el, pb); p.Background = DragFill(); ShowRim(el, true); }
+                { suspendedBrushes.AddOrUpdate(el, pb); p.Background = DragFill(); }
                 else if (el is Ellipse e && e.Fill is WinUI.Composition.Hlsl.LiquidGlassBrush eb)
-                { suspendedBrushes.AddOrUpdate(el, eb); e.Fill = DragFill(); ShowRim(el, true); }
+                { suspendedBrushes.AddOrUpdate(el, eb); e.Fill = DragFill(); }
             }
             else if (suspendedBrushes.TryGetValue(el, out var saved))
             {
@@ -159,7 +145,6 @@ static class HudGlass
                 if (rasterScale > 0 && saved is WinUI.Composition.Hlsl.LiquidGlassBrush lg) lg.RasterizationScale = rasterScale;
                 if (el is Panel p) p.Background = saved;
                 else if (el is Ellipse e) e.Fill = saved;
-                ShowRim(el, false);
             }
         }
         foreach (var weak in surfaces)
@@ -189,7 +174,6 @@ static class HudGlass
             suspendedBrushes.Remove(el);
             if (el is Panel p && p.Background is WinUI.Composition.Hlsl.LiquidGlassBrush) p.Background = TintBrush();
             else if (el is Ellipse e && e.Fill is WinUI.Composition.Hlsl.LiquidGlassBrush) e.Fill = TintBrush();
-            ShowRim(el, true);
         }
         foreach (var weak in surfaces)
             if (weak.TryGetTarget(out var s)) { suspendedBrushes.Remove(s); s.BodyBrush = null; }

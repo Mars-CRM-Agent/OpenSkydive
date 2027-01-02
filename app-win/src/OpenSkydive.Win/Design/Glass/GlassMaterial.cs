@@ -44,7 +44,6 @@ public static class GlassShadows
 
     public static readonly GlassShadow Dialog = new(0, 12, 36, Rgba(0, 0, 0, 0.18));
     public static readonly GlassShadow FloatingControl = new(0, 4, 14, Rgba(0, 0, 0, 0.10));
-    public static readonly GlassShadow CommandBar = new(0, 8, 24, Rgba(0, 0, 0, 0.34));
     public static readonly GlassShadow Menu = new(0, 12, 32, Rgba(16, 18, 23, 0.18));
     public static readonly GlassShadow Notice = new(0, 8, 24, Rgba(0, 0, 0, 0.12));
 }
@@ -115,9 +114,9 @@ public sealed record GlassSpec(
         (GlassFamily.Draft, true) => Dark(6, 1.6f, Hex(0x2C2C2E), GlassShadow.None, sheen: false),
 
         // OpenSkydive command bar: macOS darkGlass tint (white 0.16 at 0.78) over the window's blurred desktop
-        // backdrop (CommandBar/HudBackdrop), with the Mars composer's dark rim and sheen. Blur 0 here: the blur
+        // backdrop (CommandBar/HudBackdrop), with the Mars composer's dark rim and sheen and no drop shadow. Blur 0 here: the blur
         // comes from the window backdrop, which XAML's in-window backdrop brush cannot see.
-        (GlassFamily.CommandBar, _) => Dark(0, 1.0f, Rgba(41, 41, 41, 0.78), GlassShadows.CommandBar, sheen: true, composerSheen: true),
+        (GlassFamily.CommandBar, _) => Dark(0, 1.0f, Rgba(41, 41, 41, 0.78), GlassShadow.None, sheen: true, composerSheen: true),
 
         _ => throw new ArgumentOutOfRangeException(nameof(family)),
     };
@@ -137,11 +136,8 @@ public sealed record GlassSpec(
         SheenTop: sheen ? Rgba(26, 26, 26, 0.17) : null,
         SheenMid: sheen ? (composerSheen ? Rgba(100, 100, 100, 0.025) : Color.FromArgb(0, 0, 0, 0)) : null,
         SheenBottom: sheen ? Rgba(153, 153, 153, composerSheen ? 0.07 : 0.10) : null,
-        Hairline: Rgba(255, 255, 255, 0.25),
-        SideRim: Rgba(166, 166, 166, 0.10),
-        Reflection: Rgba(255, 255, 255, 0.17),
-        InsetTop: Rgba(255, 255, 255, 0.17),
-        InsetBottom: Rgba(255, 255, 255, 0.10));
+        // The edge is GlassBrushes.DarkRim, one hairline with no inset line beside it.
+        Hairline: default, SideRim: default, Reflection: default, InsetTop: null, InsetBottom: null);
 
     static GlassSpec AccentCapsule() => new(
         Blur: 0, Saturation: 1.0f, Fill: Hex(0x007AFF),

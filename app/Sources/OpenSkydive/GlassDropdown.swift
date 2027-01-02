@@ -91,7 +91,8 @@ struct GlassDropdown<Label: View, Rows: View>: View {
             // Glass pixels are drawn by the compositor and pass clicks through; this near-clear fill keeps them.
             .background(Color.black.opacity(0.01))
             .clipShape(shape)
-            .darkGlass(in: shape)
+            // Closed, the card lies under the trigger: only the trigger shows a hairline then.
+            .darkGlass(in: shape, edge: max(0, expansion * 1.7 - 0.7))
             .glassID("card", in: glass)
             .offset(y: (triggerSize.height + gap) * expansion)
             .allowsHitTesting(isOpen)

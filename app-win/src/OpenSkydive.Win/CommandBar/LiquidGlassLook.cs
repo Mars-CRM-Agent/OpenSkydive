@@ -12,18 +12,14 @@ namespace OpenSkydive.CommandBar;
 /// <item>a circular bezel profile (the reference's height <c>sqrt(1-(1-t)^2)</c> and pull <c>1-sqrt((2-x)x)</c>),
 /// so the backdrop bends hardest at the very rim and the middle stays flat;</item>
 /// <item>colours read apart only over the outer part of the bezel (the reference splits along 0.2 of the pull);</item>
-/// <item>a thin rim light from the upper left whose far side keeps about half its strength (the reference's studio
-/// light: lit side 0.9, far side 0.55), a faint Fresnel glow and a shallow inner shade just inside the rim;</item>
-/// <item>more saturated colour through the glass (vibrancy), and a light that leans towards the pointer
-/// (<see cref="GlassLight"/>, the reference's cursor light at 0.4).</item>
+/// <item>more saturated colour through the glass (vibrancy).</item>
 /// </list>
+/// The shader draws no edge of its own: its bevel light, glare, Fresnel glow and inner shade made a 3 px rim with two
+/// bright arcs. The edge is the thin hairline of <see cref="HudGlass.RimBrush"/>, as on the web glass.
 /// <c>OPENSKYDIVE_GLASS_TUNE="Name=value;…"</c> overrides any brush property by name for tuning runs.
 /// </summary>
 static class LiquidGlassLook
 {
-    /// <summary>Light from the upper left, as an angle in window space (y down): atan2(-0.81, -0.58).</summary>
-    public const double LightAngle = -2.19;
-
     /// <summary>The bar's tint over the glass (macOS darkGlass grey 0.16).</summary>
     const double Grey = 41 / 255.0;
 
@@ -77,21 +73,12 @@ static class LiquidGlassLook
         RefractionStrength = 18,
         DispersionStrength = 1.0,
         DispersionRange = 0.7,
-        BorderThickness = 1.2,
-        HighlightStrength = 0.55,
-        HighlightSharpness = 2.5,
-        SpecularWidth = 1.2,
-        LightAngle = LightAngle,
-        RefFresnelFactor = 12,
-        RefFresnelRange = 8,
-        RefFresnelHardness = 30,
-        GlareFactor = 18,
-        GlareRange = 6,
-        GlareHardness = 40,
-        GlareConvergence = 45,
-        GlareOppositeFactor = 55,
-        GlareAngle = GlareAngleFor(LightAngle),
-        InnerShadowStrength = 0.12,
+        BorderThickness = 0,
+        HighlightStrength = 0,
+        RefFresnelFactor = 0,
+        GlareFactor = 0,
+        GlareOppositeFactor = 0,
+        InnerShadowStrength = 0,
         TintRed = Grey, TintGreen = Grey, TintBlue = Grey,
         TintOpacity = reading ? ReadingTint : BarTint,
         FallbackColor = HudGlass.Tint,
@@ -112,26 +99,7 @@ static class LiquidGlassLook
         FallbackColor = Windows.UI.Color.FromArgb(0, 0, 0, 0),
     };
 
-    /// <summary>
-    /// The shader's glare direction in degrees for a light angle in radians: its glare reads the normal against
-    /// (sin g, cos g) where the specular light reads it against (cos a, sin a), so g = 90° − a.
-    /// </summary>
-    public static double GlareAngleFor(double lightAngle)
-    {
-        var g = 90 - lightAngle * 180 / Math.PI;
-        while (g > 180) g -= 360;
-        while (g < -180) g += 360;
-        return g;
-    }
-
     static string? tune = Environment.GetEnvironmentVariable("OPENSKYDIVE_GLASS_TUNE");
-
-    /// <summary>
-    /// Whether a thin XAML rim is drawn over the glass as well as the shader's own (tune <c>XamlRim=1</c>). Off: the XAML
-    /// rim sits on the element's bounds while the shader's glass ends one pixel inside them, so the two read as a double
-    /// outline with a dark gap, and half the XAML rim lay outside the glass as a grey ring (Windows test PC captures, 2026-12-31).
-    /// </summary>
-    public static bool XamlRim => (tune ?? "").Contains("XamlRim=1", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Applies <c>OPENSKYDIVE_GLASS_TUNE</c> (diagnostics only). A name prefixed <c>Bar.</c> or <c>Reading.</c> tunes only
